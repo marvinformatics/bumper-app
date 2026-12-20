@@ -1,0 +1,34 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  brain:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that brain/ is a well-formed OKF folder, with the runner's Kotlin
+        run: kotlin scripts/check-brain.main.kts brain
+
+  ci:
+    needs: [brain]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail unless the brain check passed
+        env:
+          BRAIN_RESULT: ${{ needs.brain.result }}
+        run: test "${BRAIN_RESULT}" = success
