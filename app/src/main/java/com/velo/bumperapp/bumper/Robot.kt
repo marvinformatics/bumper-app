@@ -18,7 +18,10 @@ import com.velo.bumperapp.model.Overview
 import com.velo.bumperapp.model.Status
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Water
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -59,7 +62,21 @@ class Robot(
         if (e.reason is Reason.Robot) null else throw e
       }
 
-  suspend fun status(): Status = coroutineScope {
+  /** Runs a read; a response the parsers cannot handle becomes a [Reason.BadResponse]. */
+  private suspend fun <T> parsed(block: suspend CoroutineScope.() -> T): T =
+      try {
+        coroutineScope(block)
+      } catch (e: BumperException) {
+        throw e
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: IOException) {
+        throw BumperException(Reason.BadResponse(e.toString()), e)
+      } catch (e: RuntimeException) {
+        throw BumperException(Reason.BadResponse(e.toString()), e)
+      }
+
+  suspend fun status(): Status = parsed {
     val clean = async { read("getCleanInfo_V2") }
     val charge = async { readIfSupported("getChargeState") }
     val battery = async { readIfSupported("getBattery") }
@@ -68,7 +85,7 @@ class Robot(
     Responses.status(clean.await(), charge.await(), battery.await(), error.await(), stats.await())
   }
 
-  suspend fun overview(): Overview = coroutineScope {
+  suspend fun overview(): Overview = parsed {
     val reads =
         listOf(
                 "getSpeed",
@@ -97,12 +114,12 @@ class Robot(
   }
 
   /** The map in use, or null when the robot has not built one yet. */
-  suspend fun map(): RobotMap? = coroutineScope {
+  suspend fun map(): RobotMap? = parsed {
     val current =
         read("getCachedMapInfo")
             .getAsJsonArray("info")
             ?.map { it.asJsonObject }
-            ?.firstOrNull { it.int("using") == 1 } ?: return@coroutineScope null
+            ?.firstOrNull { it.int("using") == 1 } ?: return@parsed null
     val mid = current.text("mid")
     val rooms = async { rooms(mid) }
     val zones = async { zones(mid) }
@@ -131,13 +148,14 @@ class Robot(
   private suspend fun rooms(mid: String): List<Room> =
       subsets(mid, "ar").map { o ->
         val raw = o.text("value")
-        val text = if (o.int("compress") == 1) String(EcovacsLzma.decode(raw)) else raw
+        val text = if (o.int("compress") == 1) String(EcovacsLzma.decode(raw, ROOM_BYTES)) else raw
         val polygon = Geometry.parseRoom(text)
         Room(o.text("mssid"), polygon, Responses.center(o) ?: Geometry.centroid(polygon))
       }
 
-  suspend fun zones(mid: String): List<NoGoZone> =
-      subsets(mid, "vw").map { NoGoZone(it.text("mssid"), Geometry.parseZone(it.text("value"))) }
+  suspend fun zones(mid: String): List<NoGoZone> = parsed {
+    subsets(mid, "vw").map { NoGoZone(it.text("mssid"), Geometry.parseZone(it.text("value"))) }
+  }
 
   private suspend fun subsets(mid: String, type: String): List<JsonObject> = coroutineScope {
     val set = read("getMapSet", mapOf("mid" to mid, "type" to type))
@@ -155,10 +173,11 @@ class Robot(
         .awaitAll()
   }
 
-  suspend fun positions(mid: String): Positions =
-      Responses.positions(
-          read("getPos_V2", mapOf("mid" to mid, "type" to listOf("chargePos", "deebotPos")))
-      )
+  suspend fun positions(mid: String): Positions = parsed {
+    Responses.positions(
+        read("getPos_V2", mapOf("mid" to mid, "type" to listOf("chargePos", "deebotPos")))
+    )
+  }
 
   suspend fun cleanAll() = clean(mapOf("type" to "auto"))
 
@@ -226,5 +245,6 @@ class Robot(
   companion object {
     const val EMPTY_PIECE = "1295764014"
     private const val PARALLEL_CALLS = 4
+    private const val ROOM_BYTES = 1 shl 20
   }
 }

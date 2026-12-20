@@ -61,32 +61,62 @@ class MapGridTest {
   }
 
   @Test
-  fun givenFrame_whenRendered_thenRowsRunRightAndColumnsRunUp() {
+  fun givenOffDiagonalCell_whenRendered_thenRowsRunRightAndColumnsRunUp() {
     val underTest = MapGrid()
     underTest.place(
         27,
-        TestLzma.piece { row, col -> if (row == 99 && col == 99) MapGrid.WALL else 0 },
+        TestLzma.piece { row, col -> if (row == 98 && col == 99) MapGrid.WALL else 0 },
     )
     val frame = MapFrame(398, 399, 398, 399)
 
     val pixels = underTest.pixels(frame, intArrayOf(0, 1, 2, 3), unknown = -1)
 
-    assertThat(pixels).containsExactly(0, 2, 0, 0)
+    assertThat(pixels).containsExactly(2, 0, 0, 0)
   }
 
   @Test
-  fun givenOriginInMillimetres_whenMappedToTheImage_thenLandsOnCell400() {
+  fun givenCentreOfACell_whenMappedToTheImage_thenLandsInThePixelThatDrawsIt() {
+    val frame = MapFrame(398, 399, 398, 399)
+    val centreOfRow398Column399 = PointMm(-75, -25)
+
+    assertThat(frame.toImage(centreOfRow398Column399)).isEqualTo(ImagePoint(0.5f, 0.5f))
+  }
+
+  @Test
+  fun givenOriginInMillimetres_whenMappedToTheImage_thenLandsOnTheCornerOfCell400() {
     val frame = MapFrame(rowMin = 300, rowMax = 500, colMin = 350, colMax = 450)
 
-    assertThat(frame.toImage(PointMm(0, 0))).isEqualTo(ImagePoint(100f, 50f))
-    assertThat(frame.toImage(PointMm(500, 1000))).isEqualTo(ImagePoint(110f, 30f))
+    assertThat(frame.toImage(PointMm(0, 0))).isEqualTo(ImagePoint(100f, 51f))
+    assertThat(frame.toImage(PointMm(500, 1000))).isEqualTo(ImagePoint(110f, 31f))
   }
 
   @Test
   fun givenImagePoint_whenMappedToMillimetresAndBack_thenRoundTrips() {
     val frame = MapFrame(rowMin = 300, rowMax = 500, colMin = 350, colMax = 450)
-    val point = PointMm(-3975, 2425)
+    val point = PointMm(-1000, 2000)
 
     assertThat(frame.toMm(frame.toImage(point))).isEqualTo(point)
+  }
+
+  @Test
+  fun givenTwoFramesOfTheSameMap_whenTheSameSpotIsTapped_thenEachUsesItsOwnCrop() {
+    val before = MapFrame(rowMin = 300, rowMax = 500, colMin = 350, colMax = 450)
+    val after = MapFrame(rowMin = 320, rowMax = 500, colMin = 350, colMax = 470)
+    val viewport = Viewport(scale = 2f, offsetX = 10f, offsetY = 20f)
+
+    assertThat(viewport.toMm(before, 210f, 122f)).isEqualTo(PointMm(0, 0))
+    assertThat(viewport.toMm(after, 210f, 122f)).isEqualTo(PointMm(1000, 1000))
+  }
+
+  @Test
+  fun givenFrame_whenFitted_thenCentresItAndRoundTripsThroughTheScreen() {
+    val frame = MapFrame(rowMin = 300, rowMax = 399, colMin = 350, colMax = 399)
+
+    val underTest = Viewport.fit(frame, width = 400f, height = 400f)
+
+    assertThat(underTest).isEqualTo(Viewport(4f, 0f, 100f))
+    val point = PointMm(-1000, 500)
+    val screen = underTest.toScreen(frame, point)
+    assertThat(underTest.toMm(frame, screen.x, screen.y)).isEqualTo(point)
   }
 }

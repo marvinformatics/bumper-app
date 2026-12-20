@@ -51,6 +51,8 @@ object Geometry {
     return inside
   }
 
-  fun centroid(polygon: List<PointMm>) =
-      PointMm(polygon.sumOf { it.x } / polygon.size, polygon.sumOf { it.y } / polygon.size)
+  fun centroid(polygon: List<PointMm>): PointMm {
+    require(polygon.isNotEmpty()) { "a room with no outline has no centre" }
+    return PointMm(polygon.sumOf { it.x } / polygon.size, polygon.sumOf { it.y } / polygon.size)
+  }
 }

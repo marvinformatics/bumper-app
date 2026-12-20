@@ -1,0 +1,15 @@
+---
+title: Home
+nav_order: 1
+---
+
+# bumper-app
+
+An Android app that fully controls Ecovacs robot vacuums through a self-hosted [Bumper](https://github.com/MVladislav/bumper) server.
+
+Bumper replaces the Ecovacs cloud on your local network. Once the robots are cut off from the internet, the official Ecovacs app stops working; this app talks only to your Bumper server instead. It controls every robot the server lists, found automatically.
+
+- [Using the app](usage.md): connecting, the home controls, the map and the settings.
+- [Building](building.md): the toolchain, the Gradle commands and CI.
+
+Install it with [Obtainium](https://github.com/ImranR98/Obtainium) from the signed APKs on the GitHub releases.

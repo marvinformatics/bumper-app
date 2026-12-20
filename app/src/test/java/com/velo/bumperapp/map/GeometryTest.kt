@@ -20,14 +20,14 @@ class GeometryTest {
 
   @Test
   fun givenNoGoZone_whenParsed_thenGivesTheFourCorners() {
-    val underTest = Geometry.parseZone("[1750,-500,1750,250,2900,250,2900,-500]")
+    val underTest = Geometry.parseZone("[1000,-500,1000,500,2000,500,2000,-500]")
 
     assertThat(underTest)
         .containsExactly(
-            PointMm(1750, -500),
-            PointMm(1750, 250),
-            PointMm(2900, 250),
-            PointMm(2900, -500),
+            PointMm(1000, -500),
+            PointMm(1000, 500),
+            PointMm(2000, 500),
+            PointMm(2000, -500),
         )
   }
 
@@ -45,9 +45,9 @@ class GeometryTest {
 
   @Test
   fun givenCorners_whenZoneRectangle_thenGivesTheRobotsFourCornerList() {
-    val underTest = Geometry.zoneRectangle(PointMm(2900, 250), PointMm(1750, -500))
+    val underTest = Geometry.zoneRectangle(PointMm(2000, 500), PointMm(1000, -500))
 
-    assertThat(underTest).isEqualTo("[1750,-500,1750,250,2900,250,2900,-500]")
+    assertThat(underTest).isEqualTo("[1000,-500,1000,500,2000,500,2000,-500]")
     assertThat(Geometry.parseZone(underTest)).hasSize(4)
   }
 

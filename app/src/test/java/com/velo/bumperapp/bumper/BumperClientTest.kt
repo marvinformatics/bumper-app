@@ -29,7 +29,7 @@ class BumperClientTest {
     val header = payload.getAsJsonObject("header")
     assertThat(header.get("pri").asString).isEqualTo("1")
     assertThat(header.get("ts").asString).isEqualTo("1700000000000")
-    assertThat(header.get("tzm").asInt).isEqualTo(-180)
+    assertThat(header.get("tzm").asInt).isEqualTo(330)
     assertThat(header.get("ver").asString).isEqualTo("0.0.50")
     assertThat(payload.getAsJsonObject("body").getAsJsonObject("data").get("speed").asInt)
         .isEqualTo(1000)
@@ -59,6 +59,17 @@ class BumperClientTest {
     val expected = "Basic " + Base64.getEncoder().encodeToString("user:secret".toByteArray())
     assertThat(fake.requests.single().headers()["Authorization"]).containsExactly(expected)
     assertThat(fake.requests.single().url()).isEqualTo("http://bumper.test/api/appsvr/app.do")
+  }
+
+  @Test
+  fun givenNonAsciiPassword_whenSent_thenBasicAuthIsUtf8() {
+    val fake = FakeBumper { _, _ -> 200 to """{"devices":[]}""" }
+
+    fake.client(Server("http://bumper.test", "usuário", "senhaçã")).devices()
+
+    val expected =
+        "Basic " + Base64.getEncoder().encodeToString("usuário:senhaçã".toByteArray(Charsets.UTF_8))
+    assertThat(fake.requests.single().headers()["Authorization"]).containsExactly(expected)
   }
 
   @Test

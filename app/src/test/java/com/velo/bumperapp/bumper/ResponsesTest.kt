@@ -157,26 +157,27 @@ class ResponsesTest {
   fun givenLifeSpans_whenMapped_thenGivesPercentLeft() {
     val life =
         JsonParser.parseString(
-            """[{"type":"sideBrush","left":259,"total":9000},{"type":"heap","left":6526,"total":7200}]"""
+            """[{"type":"sideBrush","left":100,"total":4000},{"type":"heap","left":3000,"total":4000}]"""
         )
 
     val underTest = Responses.consumables(life)
 
     assertThat(underTest.map { it.type to it.percent })
-        .containsExactly(ConsumableType.SIDE_BRUSH to 2, ConsumableType.FILTER to 90)
+        .containsExactly(ConsumableType.SIDE_BRUSH to 2, ConsumableType.FILTER to 75)
   }
 
   @Test
   fun givenSchedule_whenMapped_thenReadsTheCleanTypeFromTheNestedJson() {
     val sched =
         JsonParser.parseString(
-            """[{"enable":1,"repeat":"1111111","hour":2,"minute":0,
+            """[{"enable":1,"repeat":"0101010","hour":9,"minute":30,
               "content":{"name":"clean","jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}}]"""
         )
 
     val underTest = Responses.schedules(sched).single()
 
-    assertThat(underTest.time).isEqualTo(ClockTime(2, 0))
+    assertThat(underTest.time).isEqualTo(ClockTime(9, 30))
+    assertThat(underTest.repeat).isEqualTo("0101010")
     assertThat(underTest.type).isEqualTo("auto")
     assertThat(underTest.enabled).isTrue()
   }

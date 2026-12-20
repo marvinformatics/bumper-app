@@ -40,7 +40,7 @@ class FakeBumper(private val answer: (String, JsonObject) -> Pair<Int, String>) 
           server,
           this,
           clock = { 1_700_000_000_000 },
-          timeZone = TimeZone.getTimeZone("America/Sao_Paulo"),
+          timeZone = TimeZone.getTimeZone("GMT+05:30"),
       )
 
   companion object {

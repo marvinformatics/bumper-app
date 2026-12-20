@@ -96,10 +96,11 @@ fun ConnectionScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier
       if (state.connecting) CircularProgressIndicator()
     }
 
-    if (state.server != null && !state.connecting) {
+    val devices = state.candidate?.devices ?: state.devices.takeIf { state.server != null }
+    if (devices != null && !state.connecting) {
       Text(stringResource(R.string.connection_robots), style = MaterialTheme.typography.titleMedium)
-      if (state.devices.isEmpty()) Text(stringResource(R.string.connection_no_robots))
-      state.devices.forEach { device ->
+      if (devices.isEmpty()) Text(stringResource(R.string.connection_no_robots))
+      devices.forEach { device ->
         ListItem(
             headlineContent = { Text(device.label) },
             supportingContent = {

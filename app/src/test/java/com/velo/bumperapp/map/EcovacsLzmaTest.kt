@@ -4,6 +4,7 @@ import java.util.Base64
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.tukaani.xz.MemoryLimitException
 
 class EcovacsLzmaTest {
 
@@ -31,10 +32,10 @@ class EcovacsLzmaTest {
   @Test
   fun givenCompressedRoomOutline_whenDecoded_thenParsesToItsPoints() {
     val underTest =
-        String(EcovacsLzma.decode(TestLzma.ecovacs("-3975,-2425;100,200".toByteArray())))
+        String(EcovacsLzma.decode(TestLzma.ecovacs("-1000,-2000;100,200".toByteArray())))
 
     assertThat(Geometry.parseRoom(underTest))
-        .containsExactly(PointMm(-3975, -2425), PointMm(100, 200))
+        .containsExactly(PointMm(-1000, -2000), PointMm(100, 200))
   }
 
   @Test
@@ -42,5 +43,26 @@ class EcovacsLzmaTest {
     assertThatThrownBy { EcovacsLzma.decode("AAAA") }
         .isInstanceOf(IllegalArgumentException::class.java)
         .hasMessageContaining("no header")
+  }
+
+  @Test
+  fun givenBlobLargerThanAPiece_whenDecoded_thenRejected() {
+    assertThatThrownBy { EcovacsLzma.decode(TestLzma.ecovacs(ByteArray(10_001))) }
+        .isInstanceOf(IllegalArgumentException::class.java)
+        .hasMessageContaining("more than 10000 bytes")
+  }
+
+  @Test
+  fun givenBlobWithALargerLimit_whenDecoded_thenAccepted() {
+    val text = ByteArray(20_000) { '7'.code.toByte() }
+
+    assertThat(EcovacsLzma.decode(TestLzma.ecovacs(text), maxBytes = 20_000)).isEqualTo(text)
+  }
+
+  @Test
+  fun givenBlobThatNeedsAHugeDictionary_whenDecoded_thenRejectedForMemory() {
+    val blob = TestLzma.ecovacs(ByteArray(100), dictionary = 8 shl 20)
+
+    assertThatThrownBy { EcovacsLzma.decode(blob) }.isInstanceOf(MemoryLimitException::class.java)
   }
 }

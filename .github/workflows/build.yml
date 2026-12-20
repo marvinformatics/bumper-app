@@ -136,10 +136,15 @@ jobs:
           path: ${{ runner.temp }}/format-fix
           retention-days: 7
 
-      - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+      - name: Install reviewdog 0.21.3, checked by sha256
         if: steps.check.outcome == 'failure' && github.event.pull_request.head.repo.full_name == github.repository
-        with:
-          reviewdog_version: v0.21.3
+        run: |
+          archive="${RUNNER_TEMP}/reviewdog.tar.gz"
+          curl -fsSL -o "${archive}" https://github.com/reviewdog/reviewdog/releases/download/v0.21.3/reviewdog_0.21.3_Linux_x86_64.tar.gz
+          echo "7029c2faf54e1237454cae8f1adf876c965b3d13d054f1a392206459091af4a1  ${archive}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/reviewdog-bin"
+          tar -xzf "${archive}" -C "${RUNNER_TEMP}/reviewdog-bin" reviewdog
+          echo "${RUNNER_TEMP}/reviewdog-bin" >> "${GITHUB_PATH}"
 
       - name: Post the fix as review suggestions
         if: steps.check.outcome == 'failure' && github.event.pull_request.head.repo.full_name == github.repository
@@ -244,23 +249,27 @@ jobs:
         run: |
           runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build.yml/runs?branch=main&event=push&status=completed&per_page=50" \
             --jq '.workflow_runs[] | [.id, .html_url] | @tsv')"
+          seen_warm_up=false
           while IFS=$'\t' read -r id url; do
             [[ -n "${id}" ]] || continue
             jobs="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" \
               --jq '.jobs[] | [.name, .conclusion] | @tsv')"
-            tests="$(awk -F '\t' '$1 == "test" {print $2}' <<<"${jobs}")"
-            case "${tests}" in
-              success)
-                echo "main's tests are green: ${url}"
-                exit 0
-                ;;
-              "" | skipped | cancelled)
-                continue
-                ;;
-              *)
-                echo "::error::main's tests are ${tests} in its latest finished push run (${url}). Only the pull request that fixes them merges, with admin bypass."
-                exit 1
-                ;;
-            esac
+            warm_up="$(awk -F '\t' '$1 == "warm-up" {print $2}' <<<"${jobs}")"
+            [[ -n "${warm_up}" ]] || continue
+            seen_warm_up=true
+            tests="$(awk -F '\t' '$1 ~ /^test( \(|$)/ {print $2}' <<<"${jobs}" | sort -u | paste -sd ' ')"
+            if [[ "${tests}" == success ]]; then
+              echo "main's tests are green: ${url}"
+              exit 0
+            fi
+            if [[ "${warm_up}" == skipped && "${tests}" == skipped ]] || [[ "${tests}" == cancelled ]]; then
+              continue
+            fi
+            echo "::error::main's tests are '${tests:-missing}' (warm-up ${warm_up}) in its latest finished push run (${url}). Only the pull request that fixes them merges, with admin bypass."
+            exit 1
           done <<<"${runs}"
-          echo "::notice::none of main's last 50 finished push runs ran the tests yet, so nothing shows them red."
+          if [[ "${seen_warm_up}" == true ]]; then
+            echo "::error::none of main's last 50 finished push runs that built the app shows its tests green or red."
+            exit 1
+          fi
+          echo "::notice::no push run on main has built the app yet, so nothing shows its tests red."

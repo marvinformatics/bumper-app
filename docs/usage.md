@@ -1,0 +1,37 @@
+---
+title: Using the app
+nav_order: 2
+---
+
+# Using the app
+
+## Connect
+
+1. Enter the Bumper server URL, starting with `http://` or `https://`.
+2. If the server sits behind HTTP basic auth, enter the user and password; otherwise leave them empty. With an `http://` URL the app warns that the credentials would travel unencrypted.
+3. Tap **Connect** and pick a robot from the list the server returns.
+
+The app remembers the server and the robot in its private storage. The pencil at the top switches server or robot.
+
+## Home
+
+- The card shows what the robot is doing (cleaning, paused, returning to dock, charging, docked, idle), its battery, the area and time of the current job, and any error codes.
+- **Clean all**, **Pause** or **Resume**, **Stop**, **Return to dock** and **Locate** (the robot plays a sound).
+- Quick settings: suction (quiet, standard, max, max+), water flow (1 to 4, only while the mop is attached) and passes (1 or 2).
+
+The status refreshes every few seconds while the app is open.
+
+## Map
+
+Pinch to zoom; drag with one finger to pan in **Rooms** and **Delete no-go** modes. **Reload map** fetches it again.
+
+- **Rooms:** tap rooms to select them, then **Clean selected**. With one room selected, **Rename** gives it a name; names are kept on the phone, per map.
+- **Zone:** drag a rectangle, then **Clean zone**.
+- **No-go:** drag a rectangle, then **Add no-go zone**.
+- **Delete no-go:** tap a no-go zone and confirm.
+
+The dock is the green dot and the robot the blue one; the robot's position refreshes while it cleans.
+
+## Settings
+
+Do-not-disturb (on or off, start and end), volume, continuous cleaning, advanced mode, TrueDetect, auto-empty, consumables with the life left and a reset (confirmed first, for after replacing the part), lifetime totals, schedules (read only) and the robot's network. Settings a robot does not report are hidden.

@@ -25,9 +25,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,8 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.map.Geometry
-import com.velo.bumperapp.map.ImagePoint
 import com.velo.bumperapp.map.PointMm
+import com.velo.bumperapp.map.Viewport
 import kotlin.math.abs
 
 private enum class MapMode(val label: Int, val hint: Int, val drawsRectangle: Boolean) {
@@ -255,18 +255,18 @@ private fun MapCanvas(
   val textMeasurer = rememberTextMeasurer()
   val labelStyle =
       MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = Color(0xFF1D1D1F))
-  var scale by remember(ui.map.mid) { mutableFloatStateOf(0f) }
-  var offset by remember(ui.map.mid) { mutableStateOf(Offset.Zero) }
+  var view by remember(frame) { mutableStateOf<Viewport?>(null) }
   var dragging by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
+  val currentFrame by rememberUpdatedState(frame)
+  val currentOnTap by rememberUpdatedState(onTap)
+  val currentOnRectangle by rememberUpdatedState(onRectangle)
 
-  fun toImage(screen: Offset) = (screen - offset) / scale
+  fun Viewport.toMm(screen: Offset) = toMm(currentFrame, screen.x, screen.y)
 
-  fun toMm(screen: Offset) = toImage(screen).let { frame.toMm(ImagePoint(it.x, it.y)) }
-
-  fun toScreen(p: PointMm) = frame.toImage(p).let { Offset(it.x, it.y) * scale + offset }
+  fun Viewport.toScreen(p: PointMm) = toScreen(frame, p).let { Offset(it.x, it.y) }
 
   Canvas(
-      Modifier.fillMaxSize().clipToBounds().pointerInput(mode, ui.map.mid) {
+      Modifier.fillMaxSize().clipToBounds().pointerInput(mode) {
         awaitEachGesture {
           val start = awaitFirstDown().position
           var last = start
@@ -276,38 +276,53 @@ private fun MapCanvas(
             val event = awaitPointerEvent()
             val pressed = event.changes.filter { it.pressed }
             if (pressed.isEmpty()) break
-            if (pressed.size > 1) {
+            val current = view
+            if (current != null && pressed.size > 1) {
               multiTouch = true
               dragging = null
               val zoom = event.calculateZoom()
               val centroid = event.calculateCentroid()
-              val newScale = scale * zoom
-              offset = centroid - (centroid - offset) * zoom + event.calculatePan()
-              scale = newScale
-            } else if (!multiTouch) {
+              val pan = event.calculatePan()
+              view =
+                  Viewport(
+                      current.scale * zoom,
+                      centroid.x - (centroid.x - current.offsetX) * zoom + pan.x,
+                      centroid.y - (centroid.y - current.offsetY) * zoom + pan.y,
+                  )
+            } else if (current != null && !multiTouch) {
               val position = pressed.first().position
               if ((position - start).getDistance() > viewConfiguration.touchSlop) moved = true
               if (moved) {
-                if (mode.drawsRectangle) dragging = start to position else offset += position - last
+                if (mode.drawsRectangle) {
+                  dragging = start to position
+                } else {
+                  val delta = position - last
+                  view =
+                      current.copy(
+                          current.scale,
+                          current.offsetX + delta.x,
+                          current.offsetY + delta.y,
+                      )
+                }
               }
               last = position
             }
             event.changes.forEach { it.consume() }
           }
           dragging = null
+          val current = view ?: return@awaitEachGesture
           when {
             multiTouch -> {}
-            !moved -> onTap(toMm(start))
-            mode.drawsRectangle -> onRectangle(toMm(start), toMm(last))
+            !moved -> currentOnTap(current.toMm(start))
+            mode.drawsRectangle -> currentOnRectangle(current.toMm(start), current.toMm(last))
           }
         }
       }
   ) {
-    if (scale == 0f) {
-      scale = minOf(size.width / frame.width, size.height / frame.height)
-      offset =
-          Offset((size.width - frame.width * scale) / 2, (size.height - frame.height * scale) / 2)
-    }
+    val viewport = view ?: Viewport.fit(frame, size.width, size.height).also { view = it }
+    fun toScreen(p: PointMm) = viewport.toScreen(p)
+    val scale = viewport.scale
+    val offset = Offset(viewport.offsetX, viewport.offsetY)
     drawImage(
         ui.image,
         dstOffset = IntOffset(offset.x.toInt(), offset.y.toInt()),

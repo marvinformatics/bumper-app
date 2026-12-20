@@ -39,10 +39,15 @@ jobs:
           fi
           echo "number=${pr}" >> "${GITHUB_OUTPUT}"
 
-      - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+      - name: Install reviewdog 0.21.3, checked by sha256
         if: steps.pr.outputs.number != ''
-        with:
-          reviewdog_version: v0.21.3
+        run: |
+          archive="${RUNNER_TEMP}/reviewdog.tar.gz"
+          curl -fsSL -o "${archive}" https://github.com/reviewdog/reviewdog/releases/download/v0.21.3/reviewdog_0.21.3_Linux_x86_64.tar.gz
+          echo "7029c2faf54e1237454cae8f1adf876c965b3d13d054f1a392206459091af4a1  ${archive}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/reviewdog-bin"
+          tar -xzf "${archive}" -C "${RUNNER_TEMP}/reviewdog-bin" reviewdog
+          echo "${RUNNER_TEMP}/reviewdog-bin" >> "${GITHUB_PATH}"
 
       - name: Post the fix as review suggestions
         if: steps.pr.outputs.number != ''

@@ -7,9 +7,10 @@ import org.tukaani.xz.LZMAOutputStream
 
 /** Builds Ecovacs LZMA blobs: LZMA-alone with the 8-byte size field cut to 4 bytes. */
 object TestLzma {
-  fun ecovacs(data: ByteArray): String {
+  fun ecovacs(data: ByteArray, dictionary: Int = 1 shl 18): String {
     val out = ByteArrayOutputStream()
-    LZMAOutputStream(out, LZMA2Options(), data.size.toLong()).use { it.write(data) }
+    val options = LZMA2Options().apply { dictSize = dictionary }
+    LZMAOutputStream(out, options, data.size.toLong()).use { it.write(data) }
     val alone = out.toByteArray()
     return Base64.getEncoder()
         .encodeToString(alone.copyOfRange(0, 9) + alone.copyOfRange(13, alone.size))

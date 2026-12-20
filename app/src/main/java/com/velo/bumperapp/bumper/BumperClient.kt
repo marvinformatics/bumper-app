@@ -34,7 +34,9 @@ class BumperClient(
           .options(Request.Options(10, TimeUnit.SECONDS, 40, TimeUnit.SECONDS, true))
           .apply {
             if (server.user.isNotEmpty()) {
-              requestInterceptor(BasicAuthRequestInterceptor(server.user, server.password))
+              requestInterceptor(
+                  BasicAuthRequestInterceptor(server.user, server.password, Charsets.UTF_8)
+              )
             }
           }
           .target(BumperApi::class.java, server.url.trimEnd('/'))

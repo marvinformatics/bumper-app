@@ -26,8 +26,12 @@ import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Water
 import com.velo.bumperapp.store.AppStore
 import java.io.IOException
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,10 +53,14 @@ sealed interface Message {
   data class Done(@param:StringRes val text: Int) : Message
 }
 
+/** A server just connected to, not saved until one of its robots is selected. */
+data class Candidate(val server: Server, val devices: List<Device>)
+
 /** Everything the screens show. */
 data class UiState(
     val server: Server? = null,
     val devices: List<Device> = emptyList(),
+    val candidate: Candidate? = null,
     val device: Device? = null,
     val editingConnection: Boolean = false,
     val connecting: Boolean = false,
@@ -73,6 +81,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
   val state: StateFlow<UiState> = _state.asStateFlow()
 
   private var robot: Robot? = null
+  private var robotJob: Job? = null
   private var poller: Job? = null
   private var foreground = false
 
@@ -90,24 +99,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     if (device == null) _state.update { it.copy(editingConnection = true) } else select(device)
   }
 
+  /** Lists the robots of `server`; it is saved only once one of them is selected. */
   fun connect(server: Server) = launchSafely {
-    _state.update { it.copy(connecting = true, devices = emptyList()) }
+    _state.update { it.copy(connecting = true, candidate = null) }
     val devices = withContext(Dispatchers.IO) { BumperClient(server).devices() }
-    store.server = server
-    _state.update { it.copy(server = server, devices = devices, connecting = false) }
+    _state.update { it.copy(candidate = Candidate(server, devices), connecting = false) }
   }
 
-  fun editConnection(editing: Boolean) = _state.update { it.copy(editingConnection = editing) }
+  fun editConnection(editing: Boolean) = _state.update {
+    it.copy(editingConnection = editing, candidate = null)
+  }
 
   fun select(device: Device) {
-    val server = _state.value.server ?: return
+    val current = _state.value
+    val server = current.candidate?.server ?: current.server ?: return
+    val devices = current.candidate?.devices ?: current.devices
+    store.server = server
     store.deviceId = device.did
+    robotJob?.cancel()
+    robotJob = SupervisorJob(viewModelScope.coroutineContext[Job])
     robot = Robot(BumperClient(server), device)
     _state.update {
-      UiState(server = server, devices = it.devices, device = device, message = it.message)
+      UiState(server = server, devices = devices, device = device, message = it.message)
     }
     restartPolling()
-    launchSafely { loadOverview() }
+    launchForRobot { loadOverview() }
   }
 
   fun setForeground(value: Boolean) {
@@ -118,27 +134,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
   private fun restartPolling() {
     poller?.cancel()
     val robot = robot ?: return
+    val robotJob = robotJob ?: return
     if (!foreground) return
-    poller = viewModelScope.launch {
-      while (isActive) {
-        try {
-          val status = robot.status()
-          _state.update { it.copy(status = status, statusError = null) }
-          val map = _state.value.map
-          if (map != null && status.activity.busy) {
-            val positions = robot.positions(map.map.mid)
-            _state.update { s ->
-              s.copy(
-                  map = s.map?.let { MapUi(it.map.withPositions(positions), it.frame, it.image) }
-              )
+    poller =
+        viewModelScope.launch(robotJob) {
+          while (isActive) {
+            try {
+              val status = robot.status()
+              _state.update { it.copy(status = status, statusError = null) }
+              val map = _state.value.map
+              if (map != null && status.activity.busy) {
+                val positions = robot.positions(map.map.mid)
+                _state.update { s ->
+                  s.copy(
+                      map =
+                          s.map?.let { MapUi(it.map.withPositions(positions), it.frame, it.image) }
+                  )
+                }
+              }
+            } catch (e: BumperException) {
+              _state.update { it.copy(statusError = e.reason) }
             }
+            delay(POLL_MILLIS)
           }
-        } catch (e: BumperException) {
-          _state.update { it.copy(statusError = e.reason) }
         }
-        delay(POLL_MILLIS)
-      }
-    }
   }
 
   private suspend fun loadOverview() {
@@ -146,14 +165,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     _state.update { it.copy(overview = overview) }
   }
 
-  fun refreshOverview() = launchSafely { loadOverview() }
+  fun refreshOverview() = launchForRobot { loadOverview() }
 
   fun loadMap(force: Boolean = false) {
     val current = _state.value
     if (current.mapLoading || (!force && (current.map != null || current.mapEmpty))) return
     val robot = robot ?: return
     _state.update { it.copy(mapLoading = true) }
-    launchSafely {
+    launchForRobot {
       try {
         val map = robot.map()
         val ui = map?.let { withContext(Dispatchers.Default) { render(it) } }
@@ -165,7 +184,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
           )
         }
       } finally {
-        _state.update { it.copy(mapLoading = false) }
+        if (currentCoroutineContext().isActive) _state.update { it.copy(mapLoading = false) }
       }
     }
   }
@@ -206,7 +225,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
   private fun zoneCommand(block: suspend Robot.(String) -> Unit) {
     val robot = robot ?: return
     val mid = _state.value.map?.map?.mid ?: return
-    launchSafely {
+    launchForRobot {
       robot.block(mid)
       val zones = robot.zones(mid)
       _state.update { s ->
@@ -234,8 +253,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
   fun setAutoEmpty(on: Boolean) = setting({ copy(autoEmpty = on) }) { setAutoEmpty(on) }
 
-  fun resetConsumable(type: ConsumableType) = launchSafely {
-    robot?.resetConsumable(type) ?: return@launchSafely
+  fun resetConsumable(type: ConsumableType) = launchForRobot {
+    robot?.resetConsumable(type) ?: return@launchForRobot
     loadOverview()
   }
 
@@ -243,7 +262,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun setting(change: Settings.() -> Settings, block: suspend Robot.() -> Unit) {
     val robot = robot ?: return
-    launchSafely {
+    launchForRobot {
       robot.block()
       _state.update { s ->
         s.copy(overview = s.overview?.let { it.copy(settings = it.settings.change()) })
@@ -253,24 +272,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun command(@StringRes done: Int? = null, block: suspend Robot.() -> Unit) {
     val robot = robot ?: return
-    launchSafely {
+    launchForRobot {
       robot.block()
       if (done != null) _state.update { it.copy(message = Message.Done(done)) }
       _state.update { it.copy(status = robot.status()) }
     }
   }
 
-  private fun launchSafely(block: suspend () -> Unit) = viewModelScope.launch {
-    try {
-      block()
-    } catch (e: BumperException) {
-      fail(e.reason)
-    } catch (e: IOException) {
-      fail(BumperException.Reason.BadResponse(e.toString()))
-    } catch (e: IllegalArgumentException) {
-      fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
-    }
+  /** Runs work for the selected robot; selecting another robot cancels it. */
+  private fun launchForRobot(block: suspend () -> Unit) {
+    val job = robotJob ?: return
+    launchSafely(job, block)
   }
+
+  private fun launchSafely(
+      context: CoroutineContext = EmptyCoroutineContext,
+      block: suspend () -> Unit,
+  ) =
+      viewModelScope.launch(context) {
+        try {
+          block()
+        } catch (e: BumperException) {
+          fail(e.reason)
+        } catch (e: IOException) {
+          fail(BumperException.Reason.BadResponse(e.toString()))
+        } catch (e: IllegalArgumentException) {
+          fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
+        }
+      }
 
   private fun fail(reason: BumperException.Reason) = _state.update {
     it.copy(connecting = false, message = Message.Failure(reason))

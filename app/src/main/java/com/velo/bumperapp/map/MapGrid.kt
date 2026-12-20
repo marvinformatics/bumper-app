@@ -86,15 +86,39 @@ data class MapFrame(val rowMin: Int, val rowMax: Int, val colMin: Int, val colMa
   val height: Int
     get() = colMax - colMin + 1
 
+  /** Pixel x spans cell row `rowMin + x`, pixel y spans cell column `colMax - y`, edge to edge. */
   fun toImage(p: PointMm) =
       ImagePoint(
           MapGrid.ORIGIN + p.x.toFloat() / MapGrid.MM_PER_CELL - rowMin,
-          colMax - (MapGrid.ORIGIN + p.y.toFloat() / MapGrid.MM_PER_CELL),
+          colMax + 1 - (MapGrid.ORIGIN + p.y.toFloat() / MapGrid.MM_PER_CELL),
       )
 
   fun toMm(p: ImagePoint) =
       PointMm(
           ((p.x + rowMin - MapGrid.ORIGIN) * MapGrid.MM_PER_CELL).roundToInt(),
-          ((colMax - p.y - MapGrid.ORIGIN) * MapGrid.MM_PER_CELL).roundToInt(),
+          ((colMax + 1 - p.y - MapGrid.ORIGIN) * MapGrid.MM_PER_CELL).roundToInt(),
       )
+}
+
+/** How the map image sits on screen: screen = offset + image × scale. */
+data class Viewport(val scale: Float, val offsetX: Float, val offsetY: Float) {
+  fun toMm(frame: MapFrame, screenX: Float, screenY: Float) =
+      frame.toMm(ImagePoint((screenX - offsetX) / scale, (screenY - offsetY) / scale))
+
+  fun toScreen(frame: MapFrame, p: PointMm): ImagePoint {
+    val image = frame.toImage(p)
+    return ImagePoint(offsetX + image.x * scale, offsetY + image.y * scale)
+  }
+
+  companion object {
+    /** The viewport that fits the whole frame in a `width` × `height` view, centred. */
+    fun fit(frame: MapFrame, width: Float, height: Float): Viewport {
+      val scale = minOf(width / frame.width, height / frame.height)
+      return Viewport(
+          scale,
+          (width - frame.width * scale) / 2,
+          (height - frame.height * scale) / 2,
+      )
+    }
+  }
 }
