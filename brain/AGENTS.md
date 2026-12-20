@@ -51,8 +51,7 @@ sources:
 `type` and `title` are required. `updated` and `sources` are added where they
 help. Owner quotes are cited as `owner <date and time>`.
 
-Dates in the brain, `log.md` headings included, are São Paulo local dates
-(UTC−3).
+Dates in the brain, `log.md` headings included, are UTC−3 local dates.
 
 Links between docs are the relationships: a decision links the concepts it
 shapes and the master-plan area it serves; a concept links the decisions behind
