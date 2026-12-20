@@ -1,6 +1,6 @@
 # Log
 
-Append-only. Dates are São Paulo local dates.
+Append-only. Dates are UTC−3 local dates.
 
 ## 2026-12-20
 
@@ -16,3 +16,5 @@ Append-only. Dates are São Paulo local dates.
 - Ingested the toolchain answer: [toolchain](decisions/toolchain.md).
 - Ingested the pieces answer, signed APK releases, Dependabot with the bot app, and a docs site: [releases](decisions/obtainium-releases.md), [Dependabot](decisions/dependabot.md), [docs site](decisions/docs-site.md); the [master plan](plan/master-plan.md) lists them.
 - Session logistics, not a project decision: the owner first chose to continue in a fresh session, then replaced that with "Get the work going here".
+- The brain PR [#1](https://github.com/marvinformatics/bumper-app/pull/1) merged; the [master plan](plan/master-plan.md) marks the brain done.
+- The schema's and this log's date note now says "UTC−3 local dates" instead of naming a city, so the brain does not reveal where the owner lives.
