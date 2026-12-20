@@ -45,6 +45,12 @@ tasks.withType<Test>().configureEach {
   }
 }
 
+tasks.register("resolveDependencies") {
+  description = "Downloads every dependency of this project, so CI can fill its cache once."
+  val resolvable = configurations.filter { it.isCanBeResolved }
+  doLast { resolvable.forEach { it.incoming.artifactView { lenient(true) }.files.files } }
+}
+
 dependencies {
   brainValidator(libs.kotlin.compiler)
   brainValidator(libs.kotlin.scripting.compiler)

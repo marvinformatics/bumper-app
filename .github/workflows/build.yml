@@ -65,8 +65,32 @@ jobs:
       - name: Check that brain/ is a well-formed OKF folder, with the runner's Kotlin
         run: kotlin scripts/check-brain.main.kts brain
 
-  format:
+  warm-up:
     needs: changes
+    if: needs.changes.outputs.markdown-only != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: false
+
+      - name: Download every dependency once, for the jobs that read this cache
+        run: ./gradlew resolveDependencies
+
+      - name: Download the formatter
+        run: ./gradlew spotlessApply
+
+  format:
+    needs: [changes, warm-up]
     if: needs.changes.outputs.markdown-only != 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -83,6 +107,8 @@ jobs:
           java-version-file: .java-version
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
 
       - name: Check formatting
         id: check
@@ -130,7 +156,7 @@ jobs:
           exit 1
 
   test:
-    needs: changes
+    needs: [changes, warm-up]
     if: needs.changes.outputs.markdown-only != 'true'
     runs-on: ubuntu-24.04
     steps:
@@ -144,6 +170,8 @@ jobs:
           java-version-file: .java-version
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
 
       - name: Run the unit tests
         run: ./gradlew test
@@ -156,7 +184,7 @@ jobs:
           retention-days: 7
 
   assemble:
-    needs: changes
+    needs: [changes, warm-up]
     if: needs.changes.outputs.markdown-only != 'true'
     runs-on: ubuntu-24.04
     steps:
@@ -170,6 +198,8 @@ jobs:
           java-version-file: .java-version
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
 
       - name: Build the debug APK
         run: ./gradlew assembleDebug
@@ -182,7 +212,7 @@ jobs:
           retention-days: 7
 
   ci:
-    needs: [changes, brain, format, test, assemble]
+    needs: [changes, brain, warm-up, format, test, assemble]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -194,9 +224,9 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           BRAIN_RESULT: ${{ needs.brain.result }}
           MARKDOWN_ONLY: ${{ needs.changes.outputs.markdown-only }}
-          BUILD_RESULTS: ${{ needs.format.result }} ${{ needs.test.result }} ${{ needs.assemble.result }}
+          BUILD_RESULTS: ${{ needs.warm-up.result }} ${{ needs.format.result }} ${{ needs.test.result }} ${{ needs.assemble.result }}
         run: |
-          echo "changes ${CHANGES_RESULT}, brain ${BRAIN_RESULT}, markdown only ${MARKDOWN_ONLY}, format/test/assemble ${BUILD_RESULTS}"
+          echo "changes ${CHANGES_RESULT}, brain ${BRAIN_RESULT}, markdown only ${MARKDOWN_ONLY}, warm-up/format/test/assemble ${BUILD_RESULTS}"
           test "${CHANGES_RESULT}" = success
           test "${BRAIN_RESULT}" = success
           expected=success
