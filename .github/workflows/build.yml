@@ -13,6 +13,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      markdown-only: ${{ steps.filter.outputs.markdown-only || 'false' }}
+    steps:
+      - name: Find whether the pull request changes only markdown
+        id: filter
+        if: github.event_name == 'pull_request'
+        env:
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          git init -q .
+          git remote add origin "${REPOSITORY}"
+          git fetch -q --depth 2 --filter=blob:none origin "${SHA}"
+          git checkout -q FETCH_HEAD -- .github/scripts/markdown-only.sh
+          changed="$(git diff --name-only --no-renames FETCH_HEAD^1 FETCH_HEAD)"
+          markdown_only="$(.github/scripts/markdown-only.sh <<<"${changed}")"
+          echo "Markdown only: ${markdown_only}; changed: ${changed//$'\n'/, }"
+          echo "markdown-only=${markdown_only}" >> "${GITHUB_OUTPUT}"
+
   brain:
     runs-on: ubuntu-24.04
     steps:
@@ -36,16 +57,141 @@ jobs:
       - name: Check that brain/ is a well-formed OKF folder, with the runner's Kotlin
         run: kotlin scripts/check-brain.main.kts brain
 
+  format:
+    needs: changes
+    if: needs.changes.outputs.markdown-only != 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Check formatting
+        id: check
+        continue-on-error: true
+        run: ./gradlew spotlessCheck
+
+      - name: Apply the formatter to build the suggested fix
+        if: steps.check.outcome == 'failure'
+        run: ./gradlew spotlessApply
+
+      - name: Save the fix as a patch
+        if: steps.check.outcome == 'failure'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/format-fix"
+          git diff > "${RUNNER_TEMP}/format-fix/format.patch"
+          echo "${PR_NUMBER}" > "${RUNNER_TEMP}/format-fix/pr-number"
+          git diff --stat
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.check.outcome == 'failure' && github.event_name == 'pull_request'
+        with:
+          name: format-fix
+          path: ${{ runner.temp }}/format-fix
+          retention-days: 7
+
+      - uses: reviewdog/action-setup@d8a7baabd7f3e8544ee4dbde3ee41d0011c3a93f # v1.5.0
+        if: steps.check.outcome == 'failure' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          reviewdog_version: v0.21.3
+
+      - name: Post the fix as review suggestions
+        if: steps.check.outcome == 'failure' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          reviewdog -name=ktfmt -f=diff -f.diff.strip=1 -reporter=github-pr-review \
+            -filter-mode=diff_context -fail-level=none < "${RUNNER_TEMP}/format-fix/format.patch"
+
+      - name: Fail on formatting problems
+        if: steps.check.outcome == 'failure'
+        run: |
+          echo "::error::Kotlin formatting is off. Apply the suggestions posted on the pull request, or run: ./gradlew spotlessApply"
+          exit 1
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.markdown-only != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Run the unit tests
+        run: ./gradlew test
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: test-reports
+          path: app/build/reports/tests
+          retention-days: 7
+
+  assemble:
+    needs: changes
+    if: needs.changes.outputs.markdown-only != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Build the debug APK
+        run: ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
   ci:
-    needs: [brain]
+    needs: [changes, brain, format, test, assemble]
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Fail unless every needed job succeeded
+      - name: Fail unless the brain check passed, and every build job passed too unless only markdown changed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BRAIN_RESULT: ${{ needs.brain.result }}
+          MARKDOWN_ONLY: ${{ needs.changes.outputs.markdown-only }}
+          BUILD_RESULTS: ${{ needs.format.result }} ${{ needs.test.result }} ${{ needs.assemble.result }}
         run: |
-          echo "Results: ${RESULTS}"
-          for result in ${RESULTS}; do
-            test "${result}" = success
+          echo "changes ${CHANGES_RESULT}, brain ${BRAIN_RESULT}, markdown only ${MARKDOWN_ONLY}, format/test/assemble ${BUILD_RESULTS}"
+          test "${CHANGES_RESULT}" = success
+          test "${BRAIN_RESULT}" = success
+          expected=success
+          if [[ "${MARKDOWN_ONLY}" == true ]]; then
+            expected=skipped
+          fi
+          for result in ${BUILD_RESULTS}; do
+            test "${result}" = "${expected}"
           done

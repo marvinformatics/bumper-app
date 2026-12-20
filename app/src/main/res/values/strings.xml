@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Bumper</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_settings">Settings</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+
+    <string name="connection_title">Connect to Bumper</string>
+    <string name="connection_url">Server URL</string>
+    <string name="connection_url_hint">https://bumper.example.com</string>
+    <string name="connection_user">User (only with basic auth)</string>
+    <string name="connection_password">Password (only with basic auth)</string>
+    <string name="connection_connect">Connect</string>
+    <string name="connection_invalid_url">Enter a URL that starts with http:// or https://</string>
+    <string name="connection_robots">Robots</string>
+    <string name="connection_no_robots">The server lists no robots.</string>
+    <string name="connection_offline">offline</string>
+    <string name="connection_change">Change server or robot</string>
+
+    <string name="activity_cleaning">Cleaning</string>
+    <string name="activity_paused">Paused</string>
+    <string name="activity_returning">Returning to dock</string>
+    <string name="activity_charging">Charging</string>
+    <string name="activity_docked">Docked</string>
+    <string name="activity_idle">Idle</string>
+    <string name="activity_unknown">Unknown</string>
+
+    <string name="clean_type_auto">Whole home</string>
+    <string name="clean_type_rooms">Rooms</string>
+    <string name="clean_type_zone">Zone</string>
+
+    <string name="home_battery">Battery %1$d%%</string>
+    <string name="home_progress">%1$d m² · %2$d min</string>
+    <string name="home_errors">Error codes: %1$s</string>
+    <string name="home_status_failed">Status unavailable: %1$s</string>
+    <string name="home_clean_all">Clean all</string>
+    <string name="home_pause">Pause</string>
+    <string name="home_resume">Resume</string>
+    <string name="home_stop">Stop</string>
+    <string name="home_dock">Return to dock</string>
+    <string name="home_locate">Locate</string>
+    <string name="home_suction">Suction</string>
+    <string name="home_water">Water flow</string>
+    <string name="home_water_no_mop">Attach the mop to change the water flow.</string>
+    <string name="home_passes">Passes</string>
+
+    <string name="suction_quiet">Quiet</string>
+    <string name="suction_standard">Standard</string>
+    <string name="suction_max">Max</string>
+    <string name="suction_max_plus">Max+</string>
+    <string name="water_low">Low</string>
+    <string name="water_medium">Medium</string>
+    <string name="water_high">High</string>
+    <string name="water_ultra">Ultra</string>
+
+    <string name="map_loading">Loading the map…</string>
+    <string name="map_empty">The robot has no map yet.</string>
+    <string name="map_reload">Reload map</string>
+    <string name="map_mode_rooms">Rooms</string>
+    <string name="map_mode_zone">Zone</string>
+    <string name="map_mode_no_go">No-go</string>
+    <string name="map_mode_delete">Delete no-go</string>
+    <string name="map_hint_rooms">Tap rooms to select them.</string>
+    <string name="map_hint_zone">Drag to draw the area to clean.</string>
+    <string name="map_hint_no_go">Drag to draw a no-go zone.</string>
+    <string name="map_hint_delete">Tap a no-go zone to delete it.</string>
+    <string name="map_clean_selected">Clean selected (%1$d)</string>
+    <string name="map_rename">Rename</string>
+    <string name="map_clean_zone">Clean zone</string>
+    <string name="map_add_no_go">Add no-go zone</string>
+    <string name="map_room_default">Room %1$s</string>
+    <string name="map_room_name">Room name</string>
+    <string name="map_delete_no_go">Delete this no-go zone?</string>
+
+    <string name="settings_dnd">Do not disturb</string>
+    <string name="settings_dnd_start">Start</string>
+    <string name="settings_dnd_end">End</string>
+    <string name="settings_volume">Volume</string>
+    <string name="settings_continuous">Continuous cleaning</string>
+    <string name="settings_continuous_detail">Resume the job after recharging</string>
+    <string name="settings_advanced">Advanced mode</string>
+    <string name="settings_true_detect">TrueDetect</string>
+    <string name="settings_true_detect_detail">Obstacle avoidance</string>
+    <string name="settings_auto_empty">Auto-empty</string>
+    <string name="settings_consumables">Consumables</string>
+    <string name="settings_consumable_left">%1$d%% left</string>
+    <string name="settings_reset">Reset</string>
+    <string name="settings_reset_title">Reset %1$s?</string>
+    <string name="settings_reset_detail">Only do this after replacing the part.</string>
+    <string name="settings_totals">Lifetime</string>
+    <string name="settings_totals_line">%1$d m² · %2$d h · %3$d cleanings</string>
+    <string name="settings_schedules">Schedules (read only)</string>
+    <string name="settings_no_schedules">No schedules.</string>
+    <string name="settings_schedule_off">off</string>
+    <string name="settings_every_day">Every day</string>
+    <string name="settings_network">Network</string>
+    <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
+
+    <string name="consumable_main_brush">Main brush</string>
+    <string name="consumable_side_brush">Side brush</string>
+    <string name="consumable_filter">Filter</string>
+    <string name="consumable_unit_care">Unit care</string>
+    <string name="consumable_fragrance">Fragrance module</string>
+
+    <string name="error_unauthorized">Wrong user or password.</string>
+    <string name="error_unreachable">Can\'t reach the server: %1$s</string>
+    <string name="error_http">The server answered HTTP %1$d.</string>
+    <string name="error_bad_response">Unexpected answer from the server: %1$s</string>
+    <string name="error_robot">The robot did not accept %1$s: %2$s</string>
+
+    <string name="done_started">Cleaning started.</string>
+    <string name="done_locate">The robot is playing a sound.</string>
+</resources>

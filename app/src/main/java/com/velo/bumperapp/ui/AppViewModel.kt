@@ -1,0 +1,290 @@
+package com.velo.bumperapp.ui
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.velo.bumperapp.R
+import com.velo.bumperapp.bumper.BumperClient
+import com.velo.bumperapp.bumper.BumperException
+import com.velo.bumperapp.bumper.Robot
+import com.velo.bumperapp.map.MapFrame
+import com.velo.bumperapp.map.MapGrid
+import com.velo.bumperapp.map.PointMm
+import com.velo.bumperapp.map.RobotMap
+import com.velo.bumperapp.model.ConsumableType
+import com.velo.bumperapp.model.Device
+import com.velo.bumperapp.model.Dnd
+import com.velo.bumperapp.model.Overview
+import com.velo.bumperapp.model.Server
+import com.velo.bumperapp.model.Settings
+import com.velo.bumperapp.model.Status
+import com.velo.bumperapp.model.Suction
+import com.velo.bumperapp.model.Water
+import com.velo.bumperapp.store.AppStore
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** A map ready to draw: the model, its crop and the floor image. */
+class MapUi(val map: RobotMap, val frame: MapFrame, val image: ImageBitmap)
+
+/** Something to tell the user once, in a snackbar. */
+sealed interface Message {
+  /** A call failed. */
+  data class Failure(val reason: BumperException.Reason) : Message
+
+  /** A command was accepted. */
+  data class Done(@param:StringRes val text: Int) : Message
+}
+
+/** Everything the screens show. */
+data class UiState(
+    val server: Server? = null,
+    val devices: List<Device> = emptyList(),
+    val device: Device? = null,
+    val editingConnection: Boolean = false,
+    val connecting: Boolean = false,
+    val status: Status? = null,
+    val statusError: BumperException.Reason? = null,
+    val overview: Overview? = null,
+    val map: MapUi? = null,
+    val mapLoading: Boolean = false,
+    val mapEmpty: Boolean = false,
+    val roomNames: Map<String, String> = emptyMap(),
+    val message: Message? = null,
+)
+
+/** Holds the connection to the chosen robot and polls it while the app is in the foreground. */
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+  private val store = AppStore(app)
+  private val _state = MutableStateFlow(UiState(server = store.server))
+  val state: StateFlow<UiState> = _state.asStateFlow()
+
+  private var robot: Robot? = null
+  private var poller: Job? = null
+  private var foreground = false
+
+  init {
+    val server = store.server
+    val did = store.deviceId
+    if (server != null && did != null) reconnect(server, did)
+  }
+
+  private fun reconnect(server: Server, did: String) = launchSafely {
+    _state.update { it.copy(connecting = true) }
+    val devices = withContext(Dispatchers.IO) { BumperClient(server).devices() }
+    val device = devices.find { it.did == did }
+    _state.update { it.copy(devices = devices, connecting = false) }
+    if (device == null) _state.update { it.copy(editingConnection = true) } else select(device)
+  }
+
+  fun connect(server: Server) = launchSafely {
+    _state.update { it.copy(connecting = true, devices = emptyList()) }
+    val devices = withContext(Dispatchers.IO) { BumperClient(server).devices() }
+    store.server = server
+    _state.update { it.copy(server = server, devices = devices, connecting = false) }
+  }
+
+  fun editConnection(editing: Boolean) = _state.update { it.copy(editingConnection = editing) }
+
+  fun select(device: Device) {
+    val server = _state.value.server ?: return
+    store.deviceId = device.did
+    robot = Robot(BumperClient(server), device)
+    _state.update {
+      UiState(server = server, devices = it.devices, device = device, message = it.message)
+    }
+    restartPolling()
+    launchSafely { loadOverview() }
+  }
+
+  fun setForeground(value: Boolean) {
+    foreground = value
+    restartPolling()
+  }
+
+  private fun restartPolling() {
+    poller?.cancel()
+    val robot = robot ?: return
+    if (!foreground) return
+    poller = viewModelScope.launch {
+      while (isActive) {
+        try {
+          val status = robot.status()
+          _state.update { it.copy(status = status, statusError = null) }
+          val map = _state.value.map
+          if (map != null && status.activity.busy) {
+            val positions = robot.positions(map.map.mid)
+            _state.update { s ->
+              s.copy(
+                  map = s.map?.let { MapUi(it.map.withPositions(positions), it.frame, it.image) }
+              )
+            }
+          }
+        } catch (e: BumperException) {
+          _state.update { it.copy(statusError = e.reason) }
+        }
+        delay(POLL_MILLIS)
+      }
+    }
+  }
+
+  private suspend fun loadOverview() {
+    val overview = robot?.overview() ?: return
+    _state.update { it.copy(overview = overview) }
+  }
+
+  fun refreshOverview() = launchSafely { loadOverview() }
+
+  fun loadMap(force: Boolean = false) {
+    val current = _state.value
+    if (current.mapLoading || (!force && (current.map != null || current.mapEmpty))) return
+    val robot = robot ?: return
+    _state.update { it.copy(mapLoading = true) }
+    launchSafely {
+      try {
+        val map = robot.map()
+        val ui = map?.let { withContext(Dispatchers.Default) { render(it) } }
+        _state.update {
+          it.copy(
+              map = ui,
+              mapEmpty = ui == null,
+              roomNames = map?.let { m -> store.roomNames(m.mid) }.orEmpty(),
+          )
+        }
+      } finally {
+        _state.update { it.copy(mapLoading = false) }
+      }
+    }
+  }
+
+  private fun render(map: RobotMap): MapUi? {
+    val frame = map.grid.frame() ?: return null
+    val pixels = map.grid.pixels(frame, PALETTE, UNKNOWN_CELL)
+    val bitmap = Bitmap.createBitmap(pixels, frame.width, frame.height, Bitmap.Config.ARGB_8888)
+    return MapUi(map, frame, bitmap.asImageBitmap())
+  }
+
+  fun renameRoom(mssid: String, name: String) {
+    val mid = _state.value.map?.map?.mid ?: return
+    store.renameRoom(mid, mssid, name)
+    _state.update { it.copy(roomNames = store.roomNames(mid)) }
+  }
+
+  fun cleanAll() = command(R.string.done_started) { cleanAll() }
+
+  fun cleanRooms(mssids: Set<String>) = command(R.string.done_started) { cleanRooms(mssids) }
+
+  fun cleanZone(a: PointMm, b: PointMm) = command(R.string.done_started) { cleanZone(a, b) }
+
+  fun pause() = command { pause() }
+
+  fun resume() = command { resume() }
+
+  fun stop() = command { stop() }
+
+  fun returnToDock() = command { returnToDock() }
+
+  fun locate() = command(R.string.done_locate) { locate() }
+
+  fun addNoGoZone(a: PointMm, b: PointMm) = zoneCommand { mid -> addNoGoZone(mid, a, b) }
+
+  fun deleteNoGoZone(mssid: String) = zoneCommand { mid -> deleteNoGoZone(mid, mssid) }
+
+  private fun zoneCommand(block: suspend Robot.(String) -> Unit) {
+    val robot = robot ?: return
+    val mid = _state.value.map?.map?.mid ?: return
+    launchSafely {
+      robot.block(mid)
+      val zones = robot.zones(mid)
+      _state.update { s ->
+        s.copy(map = s.map?.let { MapUi(it.map.withZones(zones), it.frame, it.image) })
+      }
+    }
+  }
+
+  fun setSuction(value: Suction) = setting({ copy(suction = value) }) { setSuction(value) }
+
+  fun setWater(value: Water) = setting({ copy(water = value) }) { setWater(value) }
+
+  fun setPasses(value: Int) = setting({ copy(passes = value) }) { setPasses(value) }
+
+  fun setDnd(value: Dnd) = setting({ copy(dnd = value) }) { setDnd(value) }
+
+  fun setVolume(value: Int) = setting({ copy(volume = value) }) { setVolume(value) }
+
+  fun setContinuousCleaning(on: Boolean) =
+      setting({ copy(continuousCleaning = on) }) { setContinuousCleaning(on) }
+
+  fun setAdvancedMode(on: Boolean) = setting({ copy(advancedMode = on) }) { setAdvancedMode(on) }
+
+  fun setTrueDetect(on: Boolean) = setting({ copy(trueDetect = on) }) { setTrueDetect(on) }
+
+  fun setAutoEmpty(on: Boolean) = setting({ copy(autoEmpty = on) }) { setAutoEmpty(on) }
+
+  fun resetConsumable(type: ConsumableType) = launchSafely {
+    robot?.resetConsumable(type) ?: return@launchSafely
+    loadOverview()
+  }
+
+  fun messageShown() = _state.update { it.copy(message = null) }
+
+  private fun setting(change: Settings.() -> Settings, block: suspend Robot.() -> Unit) {
+    val robot = robot ?: return
+    launchSafely {
+      robot.block()
+      _state.update { s ->
+        s.copy(overview = s.overview?.let { it.copy(settings = it.settings.change()) })
+      }
+    }
+  }
+
+  private fun command(@StringRes done: Int? = null, block: suspend Robot.() -> Unit) {
+    val robot = robot ?: return
+    launchSafely {
+      robot.block()
+      if (done != null) _state.update { it.copy(message = Message.Done(done)) }
+      _state.update { it.copy(status = robot.status()) }
+    }
+  }
+
+  private fun launchSafely(block: suspend () -> Unit) = viewModelScope.launch {
+    try {
+      block()
+    } catch (e: BumperException) {
+      fail(e.reason)
+    } catch (e: IOException) {
+      fail(BumperException.Reason.BadResponse(e.toString()))
+    } catch (e: IllegalArgumentException) {
+      fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
+    }
+  }
+
+  private fun fail(reason: BumperException.Reason) = _state.update {
+    it.copy(connecting = false, message = Message.Failure(reason))
+  }
+
+  private companion object {
+    const val POLL_MILLIS = 3_000L
+    const val UNKNOWN_CELL = 0xFFFF00FF.toInt()
+    val PALETTE =
+        IntArray(4).also {
+          it[MapGrid.EMPTY] = 0x00000000
+          it[MapGrid.FLOOR] = 0xFFD6E2F0.toInt()
+          it[MapGrid.WALL] = 0xFF3C4048.toInt()
+          it[MapGrid.CARPET] = 0xFFAA8CC8.toInt()
+        }
+  }
+}
