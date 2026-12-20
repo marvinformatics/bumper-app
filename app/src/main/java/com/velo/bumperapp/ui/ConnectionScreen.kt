@@ -71,6 +71,13 @@ fun ConnectionScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth(),
     )
+    if (url.trim().startsWith("http://") && (user.isNotBlank() || password.isNotEmpty())) {
+      Text(
+          stringResource(R.string.connection_cleartext_warning),
+          color = MaterialTheme.colorScheme.error,
+          style = MaterialTheme.typography.bodyMedium,
+      )
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,

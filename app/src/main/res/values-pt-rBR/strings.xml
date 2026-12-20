@@ -15,6 +15,7 @@
     <string name="connection_password">Senha (só com basic auth)</string>
     <string name="connection_connect">Conectar</string>
     <string name="connection_invalid_url">Informe uma URL que comece com http:// ou https://</string>
+    <string name="connection_cleartext_warning">Esta URL usa http://, então o usuário e a senha trafegam sem criptografia. Qualquer pessoa na rede pode lê-los. Use https:// se o servidor aceitar.</string>
     <string name="connection_robots">Robôs</string>
     <string name="connection_no_robots">O servidor não lista nenhum robô.</string>
     <string name="connection_offline">offline</string>

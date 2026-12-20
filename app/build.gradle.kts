@@ -58,7 +58,6 @@ dependencies {
   implementation(libs.lifecycle.runtime.compose)
   implementation(libs.lifecycle.viewmodel.compose)
   implementation(libs.coroutines.android)
-  implementation(libs.security.crypto)
   implementation(libs.feign.core)
   implementation(libs.feign.gson)
   implementation(libs.xz)

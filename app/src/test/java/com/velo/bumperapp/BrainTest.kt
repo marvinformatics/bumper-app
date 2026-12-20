@@ -61,6 +61,8 @@ class BrainTest {
     assertThat(underTest.exitCode).isEqualTo(1)
     assertThat(underTest.output)
         .containsPattern("no-type.md: no frontmatter with a type and a title")
+        .containsPattern("no-title.md: no frontmatter with a type and a title")
+        .containsPattern("no-frontmatter.md: no frontmatter with a type and a title")
         .containsPattern("index.md: broken link to .*/missing.md")
         .containsPattern("index.md: does not list .*/unlisted.md")
   }

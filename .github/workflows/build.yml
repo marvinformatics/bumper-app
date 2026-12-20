@@ -185,6 +185,9 @@ jobs:
     needs: [changes, brain, format, test, assemble]
     if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     steps:
       - name: Fail unless the brain check passed, and every build job passed too unless only markdown changed
         env:
@@ -203,3 +206,31 @@ jobs:
           for result in ${BUILD_RESULTS}; do
             test "${result}" = "${expected}"
           done
+
+      - name: Reject the pull request while main's tests are red, unless only markdown changed
+        if: github.event_name == 'pull_request' && needs.changes.outputs.markdown-only != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/build.yml/runs?branch=main&event=push&status=completed&per_page=50" \
+            --jq '.workflow_runs[] | [.id, .html_url] | @tsv')"
+          while IFS=$'\t' read -r id url; do
+            [[ -n "${id}" ]] || continue
+            jobs="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" \
+              --jq '.jobs[] | [.name, .conclusion] | @tsv')"
+            tests="$(awk -F '\t' '$1 == "test" {print $2}' <<<"${jobs}")"
+            case "${tests}" in
+              success)
+                echo "main's tests are green: ${url}"
+                exit 0
+                ;;
+              "" | skipped | cancelled)
+                continue
+                ;;
+              *)
+                echo "::error::main's tests are ${tests} in its latest finished push run (${url}). Only the pull request that fixes them merges, with admin bypass."
+                exit 1
+                ;;
+            esac
+          done <<<"${runs}"
+          echo "::notice::none of main's last 50 finished push runs ran the tests yet, so nothing shows them red."
