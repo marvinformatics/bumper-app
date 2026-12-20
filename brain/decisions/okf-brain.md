@@ -39,5 +39,5 @@ Nothing; the repo had no record of decisions before.
 ## Applied
 
 - `brain/`, `scripts/check-brain.main.kts` and `.github/workflows/build.yml`,
-  in the brain PR.
+  in [#1](https://github.com/marvinformatics/bumper-app/pull/1).
 - The Brain section of the root [AGENTS.md](../../AGENTS.md#brain).

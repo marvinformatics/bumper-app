@@ -23,7 +23,7 @@ Assistant, installed on the phone through Obtainium
 | Area | Status | PR |
 |:-----|:-------|:---|
 | Bootstrap: README, LICENSE, AGENTS.md | done | commit `dcbe3d9`, pushed to `main` |
-| OKF brain and the CI `brain` and `ci` jobs ([decision](../decisions/okf-brain.md)) | in review | the brain PR |
+| OKF brain and the CI `brain` and `ci` jobs ([decision](../decisions/okf-brain.md)) | in review | [#1](https://github.com/marvinformatics/bumper-app/pull/1) |
 | Gradle build, JUnit tests, the format job, and the brain check as a JUnit test ([toolchain](../decisions/toolchain.md)) | planned | |
 | Robot discovery: every robot the Bumper server lists | planned | |
 | Status and controls: state, battery, start, pause, stop, return to dock | planned | |
