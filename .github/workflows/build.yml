@@ -20,6 +20,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check that the validator accepts a valid fixture
+        run: kotlin scripts/check-brain.main.kts scripts/check-brain-fixtures/valid
+
+      - name: Check that the validator rejects a broken fixture, naming each problem
+        run: |
+          status=0
+          output="$(kotlin scripts/check-brain.main.kts scripts/check-brain-fixtures/broken)" || status=$?
+          echo "${output}"
+          test "${status}" = 1
+          grep -q 'no-type.md: no frontmatter with a type and a title' <<<"${output}"
+          grep -q 'index.md: broken link to .*/missing.md' <<<"${output}"
+          grep -q 'index.md: does not list .*/unlisted.md' <<<"${output}"
+
       - name: Check that brain/ is a well-formed OKF folder, with the runner's Kotlin
         run: kotlin scripts/check-brain.main.kts brain
 
@@ -28,7 +41,11 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Fail unless the brain check passed
+      - name: Fail unless every needed job succeeded
         env:
-          BRAIN_RESULT: ${{ needs.brain.result }}
-        run: test "${BRAIN_RESULT}" = success
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            test "${result}" = success
+          done

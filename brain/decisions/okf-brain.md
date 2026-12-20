@@ -12,10 +12,13 @@ sources:
 
 2026-12-20: "follow /new-feature and /new-project principles"
 
+## Reason
+
 The owner's new-project principles include an OKF brain: a folder that goes to
 git with the sources, read by every session and agent, kept current by a
 dedicated agent, holding a master plan of features, and calling the owner out
-on conflicting orders.
+on conflicting orders. Without it, decisions live only in PR bodies and lost
+session context.
 
 ## What it means
 

@@ -13,8 +13,8 @@ sources:
 ## Goal
 
 An Android app that gives the owner full control of every Ecovacs robot vacuum
-a self-hosted Bumper server lists, with no Ecovacs cloud and no Home
-Assistant, installed on the phone through Obtainium
+a self-hosted Bumper server lists, with no Ecovacs cloud, installed on the
+phone through Obtainium
 ([scope](../decisions/scope-ecovacs-via-bumper.md),
 [releases](../decisions/obtainium-releases.md)).
 

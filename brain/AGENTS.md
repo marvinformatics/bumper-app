@@ -119,7 +119,9 @@ run as `kotlin scripts/check-brain.main.kts brain`. It fails unless every doc
 except `index.md` and `log.md` has frontmatter with `type` and `title`, every
 relative link resolves, and `index.md` links every doc.
 
-- In CI, the `brain` job runs it with the runner's own Kotlin, and the
-  required `ci` job fails unless it passed.
+- In CI, the `brain` job runs it with the runner's own Kotlin, first on the
+  fixtures in `scripts/check-brain-fixtures/` (a valid one must pass, a broken
+  one must fail naming each problem), then on `brain/`. The required `ci` job
+  fails unless every job it needs succeeded.
 - Locally, a JUnit test will run it through `gradlew test` once the Gradle
   build lands ([master plan](plan/master-plan.md)).
