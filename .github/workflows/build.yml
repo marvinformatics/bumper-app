@@ -41,6 +41,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Require the runner's Kotlin 2.4, so an image change shows up here
+        run: |
+          version="$(kotlin -version 2>&1)"
+          echo "${version}"
+          grep -qE '^Kotlin version 2\.4\.' <<<"${version}"
+
       - name: Check that the validator accepts a valid fixture
         run: kotlin scripts/check-brain.main.kts scripts/check-brain-fixtures/valid
 
@@ -51,6 +57,8 @@ jobs:
           echo "${output}"
           test "${status}" = 1
           grep -q 'no-type.md: no frontmatter with a type and a title' <<<"${output}"
+          grep -q 'no-title.md: no frontmatter with a type and a title' <<<"${output}"
+          grep -q 'no-frontmatter.md: no frontmatter with a type and a title' <<<"${output}"
           grep -q 'index.md: broken link to .*/missing.md' <<<"${output}"
           grep -q 'index.md: does not list .*/unlisted.md' <<<"${output}"
 
