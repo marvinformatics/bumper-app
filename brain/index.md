@@ -1,0 +1,35 @@
+# bumper-app brain
+
+What the owner decided for bumper-app, why, and where it is going. Read this
+page and the master plan before any work; open the rest only as the task needs.
+How the brain works: [AGENTS.md](AGENTS.md).
+
+## Start here
+
+- [Master plan](plan/master-plan.md): goal, feature areas with status, milestones
+- [Conflicts](conflicts.md): owner orders that conflict or were reversed, and the open ones
+- [Log](log.md): history of ingests
+
+## Decisions
+
+### Scope
+
+- [Full control of every Ecovacs robot that Bumper lists](decisions/scope-ecovacs-via-bumper.md)
+
+### Build, release and repository
+
+- [A public repo, marvinformatics/bumper-app, with package com.velo.bumperapp](decisions/public-repo.md)
+- [Licensed under MITNC-1.0, copied verbatim from its published text](decisions/license.md)
+- [Gradle wrapper on JDK 21, Spotless with ktfmt, Feign, JUnit, GitHub Actions](decisions/toolchain.md)
+- [Signed APKs on GitHub releases, for Obtainium](decisions/obtainium-releases.md)
+- [Dependabot, with automated PRs from the marvinformatics bot](decisions/dependabot.md)
+
+### Docs and process
+
+- [A docs site, Jekyll with just-the-docs on GitHub Pages](decisions/docs-site.md)
+- [How sessions work with the owner](decisions/working-with-the-owner.md)
+- [bumper-app keeps an OKF brain, updated by a dedicated agent](decisions/okf-brain.md)
+
+## Concepts
+
+None yet.
