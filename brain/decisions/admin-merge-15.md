@@ -49,4 +49,7 @@ Nothing. It is an exception for #15 alone.
 
 ## Applied
 
-Not yet; #15 is open ([master plan](../plan/master-plan.md)).
+[#15](https://github.com/marvinformatics/bumper-app/pull/15) merged
+2026-12-21 as `e784fc3` with the one-off admin bypass, and `main` is green.
+[#14](https://github.com/marvinformatics/bumper-app/pull/14) then merged
+normally as `ed559f1` ([master plan](../plan/master-plan.md)).

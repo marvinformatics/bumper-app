@@ -100,3 +100,5 @@ Append-only. Dates are the owner's local dates.
 - PR #13 (idle-aware UI test waits) merged as `b8f7e72`. PR #14 is open as a small watcher follow-up: the CA file named in the docs, a startup log and a REST check ([master plan](plan/master-plan.md)).
 - `main` went red after #13: its new `IdlingDispatcherTest` raced on correct code. PR #15 fixes the test with a latch.
 - Ingested "Allow for #15 only (Recommended)": one admin-bypass merge of #15 after its test job is green, as a one-off; the brain-only bypass rule is unchanged, and #14 merges normally once `main` is green ([admin merge for #15](decisions/admin-merge-15.md)).
+- PR #15 merged as `e784fc3` with the one-off admin bypass; `main` is green. PR #14 then merged normally as `ed559f1` ([admin merge for #15](decisions/admin-merge-15.md)).
+- The watcher was redeployed from `ed559f1` and is healthy; its startup check sees Bumper's REST API with one robot. The "finished" push from tonight's clean is still open ([push rollout](decisions/push-rollout.md)).

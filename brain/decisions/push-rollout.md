@@ -67,6 +67,8 @@ The watcher merged 2026-12-21 as `92a711b`
 green. On 2026-12-21 the watcher was deployed and is healthy, the release
 secret was set, and `v0.1.0-rc.2` was published as a pre-release
 (versionCode 10002, same signing cert, Firebase config included). The
-"finished" push from tonight's clean is still to confirm; a small watcher
-follow-up is in [#14](https://github.com/marvinformatics/bumper-app/pull/14)
-([master plan](../plan/master-plan.md)).
+small watcher follow-up,
+[#14](https://github.com/marvinformatics/bumper-app/pull/14), merged as
+`ed559f1`; the watcher was redeployed from it and is healthy, and its startup
+check sees Bumper's REST API with one robot. The "finished" push from
+tonight's clean is still to confirm ([master plan](../plan/master-plan.md)).
