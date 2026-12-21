@@ -41,8 +41,8 @@ phone through Obtainium
 | The EC P-256 release key, and the `release` environment (`v*` tags only) with its four signing secrets ([decision](../decisions/test-prerelease.md)) | done 2026-12-21, set up by the manager at the owner's request | |
 | Read-only emulator check before any APK goes to the owner ([decision](../decisions/emulator-check.md)) | done 2026-12-20 on #3's code; not repeated after #5 to #9 | |
 | Test pre-release `v0.1.0-rc.1`, cut by the release workflow from `0863a33` ([decision](../decisions/test-prerelease.md)) | done 2026-12-21: published, installed on the owner's phone through Obtainium | [release](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.1) |
-| Android Back goes to the previous screen instead of closing the app (owner's bug report on rc.1) | in review, before the integration tests | [#10](https://github.com/marvinformatics/bumper-app/pull/10) |
-| No-go zones that reach halfway under the two tables with chairs, where the robot gets stuck ([decision](../decisions/no-go-under-tables.md)) | in progress: redrawing after the owner's corrections (one merged zone, plus the second table); written to the robot only after the owner's OK | |
+| Android Back goes to the previous screen instead of closing the app (owner's bug report on rc.1) | in review: approved, with fixes being made first (Compose back tests, per-mode drafts); before the integration tests | [#10](https://github.com/marvinformatics/bumper-app/pull/10) |
+| No-go zones that reach halfway under the two tables with chairs, where the robot gets stuck ([decision](../decisions/no-go-under-tables.md)) | in progress: the owner OKed two zones, T1 and T2, which are being written to the robot | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the Back fix | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |

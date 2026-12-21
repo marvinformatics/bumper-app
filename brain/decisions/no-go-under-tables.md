@@ -6,6 +6,7 @@ sources:
   - owner 2026-12-21 "Can you set no go areas benit it"
   - owner dialog 2026-12-21 "Claude proposes, I confirm"
   - owner dialog 2026-12-21 "A +B is a single table. Merge in a single area."
+  - owner 2026-12-21 "T1 and T2 look correct"
 ---
 
 # No-go zones halfway under the two tables, proposed by Claude and confirmed by the owner
@@ -27,6 +28,11 @@ Dialog 2026-12-21, "I've sent you the map with two proposed no-go zones, A
 and B… Is that where the two tables are?": "A +B is a single table. Merge in a
 single area.  There is another one around [two grid cells of the proposal
 image]". The cell labels are left out, since they place the table in the home.
+
+Dialog 2026-12-21, on the redrawn zones T1 and T2: "Merge t1 and T2 into a
+single no go zone, then add". The owner then wrote: "Sorry, didn't realized
+there is a new map" and "T1 and T2 look correct", which withdrew the merge
+answer ([conflicts.md](../conflicts.md)).
 
 ## Reason
 
@@ -51,7 +57,8 @@ Nothing.
 
 - First proposal, 2026-12-21: two zones, which the owner said both cover the
   same table.
-- Being redrawn: one zone for that table, merged from the first two, and one
-  for the second table where the owner pointed. Nothing is written to the
-  robot until the owner OKs the new proposal
+- Second proposal, 2026-12-21: T1 for that table, merged from the first two,
+  and T2 for the second table where the owner pointed. The owner said both
+  look correct, so they go in as two separate zones.
+- T1 and T2 are being written to the robot
   ([master plan](../plan/master-plan.md)).

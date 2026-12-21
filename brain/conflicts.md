@@ -14,6 +14,16 @@ None.
 
 ## Resolved
 
+### Merging the two redrawn no-go zones
+
+- 2026-12-21, dialog on the redrawn zones T1 and T2: "Merge t1 and T2 into a
+  single no go zone, then add". Asked for: one zone.
+- 2026-12-21, the owner right after: "Sorry, didn't realized there is a new
+  map" and "T1 and T2 look correct". Asked for: the two zones as drawn.
+- Resolution, by the owner, the same day: the merge answer was given against
+  the old map and is withdrawn; T1 and T2 go in as two zones. Applied in
+  [no-go under the tables](decisions/no-go-under-tables.md).
+
 ### How brain changes reach main
 
 - Root [AGENTS.md](../AGENTS.md#brain), since the bootstrap of 2026-12-20,
