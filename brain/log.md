@@ -89,3 +89,4 @@ Append-only. Dates are the owner's local dates.
 - PR #12's fifth review asked for changes. Recorded two manager calls: the two tries count per error code within a job, and a charging robot is never resumed or re-docked, only pushed ([calls](decisions/push-calls.md)).
 - The manager confirmed the charging rule's reason (a robot on its charger isn't stuck mid-floor, so there's nothing to resume); no conflict.
 - The #11 live test ran and passed: a disabled test schedule was added, changed to a single room, re-timed and deleted; every write was accepted and the existing schedule was unchanged after every step, verified by the manager ([schedule editing](decisions/schedules-and-notifications.md)).
+- Ingested "Wait for push too": rc.2 is held until the watcher merges, is deployed and the app's Firebase release secret is set, so one update brings everything. It amends the owner's earlier "Wait for schedules" ([rc.2](decisions/rc2-after-schedules.md)).

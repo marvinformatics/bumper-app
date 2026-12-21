@@ -1,43 +1,54 @@
 ---
 type: decision
-title: The next pre-release, v0.1.0-rc.2, waits for schedule editing
+title: The next pre-release, v0.1.0-rc.2, waits for schedule editing and push
 updated: 2026-12-21
 sources:
   - owner dialog 2026-12-21 "Wait for schedules"
+  - owner dialog 2026-12-21 "Wait for push too"
   - https://github.com/marvinformatics/bumper-app/pull/10
+  - https://github.com/marvinformatics/bumper-app/pull/11
+  - https://github.com/marvinformatics/bumper-app/pull/12
 ---
 
-# The next pre-release, v0.1.0-rc.2, waits for schedule editing
+# The next pre-release, v0.1.0-rc.2, waits for schedule editing and push
 
 ## Order
 
-Dialog 2026-12-21, "The Back fix (PR #10) passed its third review and is being
-merged now. Should I publish it as pre-release v0.1.0-rc.2 for your phone once
-main's build is green, or wait and bundle it with schedule editing?": "Wait
-for schedules". The option read: "Next pre-release comes after schedule
-editing merges, so fewer updates on your phone."
+Dialog 2026-12-21, "Schedule editing (#11) is merged and main is green at
+c36a7cc. Publish pre-release v0.1.0-rc.2 now? It brings the Back fix and
+schedule editing. Push notifications are not included: the watcher isn't
+merged, and the app's Firebase release secret isn't set, so rc.2 builds with
+push off.": "Wait for push too". The option read: "Hold rc.2 until the
+watcher merges, is deployed, and the Firebase secret is set, so one update
+brings everything."
 
 ## Reason
 
-Fewer updates on the owner's phone.
+One update on the owner's phone brings everything: the Back fix, schedule
+editing and push.
 
 ## What it means
 
 - The Back fix from [#10](https://github.com/marvinformatics/bumper-app/pull/10)
-  is not released on its own.
-- `v0.1.0-rc.2` comes after [schedule editing](schedules-and-notifications.md)
-  merges, and carries both. It is cut by the release workflow like
-  [rc.1](test-prerelease.md).
+  and schedule editing from
+  [#11](https://github.com/marvinformatics/bumper-app/pull/11) are not
+  released on their own.
+- `v0.1.0-rc.2` waits for three things: the watcher merges
+  ([#12](https://github.com/marvinformatics/bumper-app/pull/12)), it is
+  deployed, and the app's Firebase release secret is set
+  ([push notifications](push-notifications.md)). It is cut by the release
+  workflow like [rc.1](test-prerelease.md).
 - Publishing it is still the owner's call when the time comes
   ([signed releases](obtainium-releases.md)).
 
 ## Replaced
 
-Nothing.
+The owner's earlier answer of 2026-12-21, "Wait for schedules", whose option
+read: "Next pre-release comes after schedule editing merges, so fewer updates
+on your phone." Schedule editing has merged; the new answer adds push to the
+wait.
 
 ## Applied
 
-Schedule editing merged 2026-12-21
-([#11](https://github.com/marvinformatics/bumper-app/pull/11)), so rc.2 is
-unblocked; it waits only on the owner's word
-([master plan](../plan/master-plan.md)).
+Schedule editing merged 2026-12-21. rc.2 is held for the watcher merge, its
+deploy and the Firebase secret ([master plan](../plan/master-plan.md)).
