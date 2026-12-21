@@ -19,17 +19,24 @@ class MapCamera {
   var viewport by mutableStateOf<Viewport?>(null)
     private set
 
-  /** The viewport to draw `frame` with; refits when the frame or the canvas size changes. */
+  /** The viewport to draw `frame` on a canvas of this size with; reads state, never writes it. */
+  fun viewportFor(frame: MapFrame, width: Float, height: Float): Viewport {
+    val current = viewport
+    return if (current != null && isLaidOut(frame, width, height)) current
+    else Viewport.fit(frame, width, height)
+  }
+
   fun layout(frame: MapFrame, width: Float, height: Float): Viewport {
     val current = viewport
-    if (current != null && frame == this.frame && width == this.width && height == this.height) {
-      return current
-    }
+    if (current != null && isLaidOut(frame, width, height)) return current
     this.frame = frame
     this.width = width
     this.height = height
     return refit() ?: error("refit after setting the frame")
   }
+
+  private fun isLaidOut(frame: MapFrame, width: Float, height: Float) =
+      frame == this.frame && width == this.width && height == this.height
 
   /** Back to the whole map, centred. */
   fun refit(): Viewport? {

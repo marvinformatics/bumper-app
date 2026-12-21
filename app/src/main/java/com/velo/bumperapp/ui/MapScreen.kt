@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.map.Geometry
 import com.velo.bumperapp.map.MapCamera
+import com.velo.bumperapp.map.MapGesture
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Viewport
 import kotlin.math.abs
@@ -272,6 +273,7 @@ private fun MapCanvas(
       MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = Color(0xFF1D1D1F))
   val camera = remember { MapCamera() }
   var dragging by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
+  val currentFrame by rememberUpdatedState(frame)
   val currentOnTap by rememberUpdatedState(onTap)
   val currentOnRectangle by rememberUpdatedState(onRectangle)
 
@@ -281,6 +283,9 @@ private fun MapCanvas(
       Modifier.fillMaxSize().clipToBounds().pointerInput(mode) {
         awaitEachGesture {
           val down = awaitFirstDown()
+          fun width() = size.width.toFloat()
+          fun height() = size.height.toFloat()
+          val gesture = MapGesture(camera, currentFrame, width(), height())
           val start = down.position
           var last = start
           var multiTouch = false
@@ -294,7 +299,16 @@ private fun MapCanvas(
               dragging = null
               val centroid = event.calculateCentroid()
               val pan = event.calculatePan()
-              camera.pinch(event.calculateZoom(), centroid.x, centroid.y, pan.x, pan.y)
+              gesture.pinch(
+                  currentFrame,
+                  width(),
+                  height(),
+                  event.calculateZoom(),
+                  centroid.x,
+                  centroid.y,
+                  pan.x,
+                  pan.y,
+              )
             } else if (!multiTouch) {
               val position = pressed.first().position
               if ((position - start).getDistance() > viewConfiguration.touchSlop) moved = true
@@ -303,7 +317,7 @@ private fun MapCanvas(
                   dragging = start to position
                 } else {
                   val delta = position - last
-                  camera.pan(delta.x, delta.y)
+                  gesture.pan(currentFrame, width(), height(), delta.x, delta.y)
                 }
               }
               last = position
@@ -311,8 +325,9 @@ private fun MapCanvas(
             event.changes.forEach { it.consume() }
           }
           dragging = null
-          val a = camera.toMm(start.x, start.y) ?: return@awaitEachGesture
-          val b = camera.toMm(last.x, last.y) ?: return@awaitEachGesture
+          val a = gesture.toMm(currentFrame, width(), height(), start.x, start.y)
+          val b = gesture.toMm(currentFrame, width(), height(), last.x, last.y)
+          if (a == null || b == null) return@awaitEachGesture
           when {
             multiTouch -> {}
             !moved &&
@@ -329,7 +344,7 @@ private fun MapCanvas(
         }
       }
   ) {
-    val viewport = camera.layout(frame, size.width, size.height)
+    val viewport = camera.viewportFor(frame, size.width, size.height)
     fun toScreen(p: PointMm) = viewport.toScreen(p)
     withTransform({
       translate(viewport.offsetX, viewport.offsetY)

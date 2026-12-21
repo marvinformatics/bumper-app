@@ -33,6 +33,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 ### Manager calls
 
 - [Calls the manager made in the app PR's reviews](decisions/app-pr-calls.md)
+- [Calls the manager made in the release PR's reviews](decisions/release-calls.md)
 
 ### Docs and process
 

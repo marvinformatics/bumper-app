@@ -45,8 +45,9 @@ repo's GitHub releases and installs the APK attached to them.
 - Publishing a GitHub release `v<major>.<minor>.<patch>` builds the APK,
   signs it and attaches it to the release.
 - The release key is new and EC P-256, never RSA. The owner keeps it in a
-  local keystore outside the repo, and the release workflow gets it from repo
-  secrets the owner sets.
+  local keystore outside the repo, and the release workflow gets it from the
+  `release` environment's secrets, which only `v*` tags can read
+  ([manager call](release-calls.md)).
 - The same key signs the [test pre-release](test-prerelease.md) `v0.1.0-rc.1`,
   so releases install over it.
 - Every release is the owner's call, asked each time.
@@ -54,7 +55,8 @@ repo's GitHub releases and installs the APK attached to them.
   `v0.1.0-rc.1`, the same way (owner dialog 2026-12-20, "Release workflow
   first (Recommended)"; see [test pre-release](test-prerelease.md)).
 - The workflow's four secrets (the keystore as base64, its passwords and the
-  key alias) are set by the owner with `gh secret set`.
+  key alias) are the `release` environment's secrets, set by the owner with
+  `gh secret set --env release`.
 - How releases run is in the root [AGENTS.md](../../AGENTS.md#releasing).
 
 ## Replaced
