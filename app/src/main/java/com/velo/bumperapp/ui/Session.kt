@@ -4,12 +4,14 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.BumperException
+import com.velo.bumperapp.bumper.BumperException.Reason
 import com.velo.bumperapp.bumper.Robot
 import com.velo.bumperapp.map.MapFrame
 import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.map.ZoneChange
+import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.ConsumableType
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.Dnd
@@ -76,6 +78,7 @@ data class UiState(
     val roomNames: Map<String, String> = emptyMap(),
     val schedulesSaving: Set<String> = emptySet(),
     val zonesSaving: Boolean = false,
+    val zoneDraft: ZoneDraft? = null,
     val message: Message? = null,
 )
 
@@ -109,6 +112,7 @@ class Session(
   private var poller: Job? = null
   private var foreground = false
   private var overviewGeneration = 0
+  private var zoneSaves = 0
   private var switching = emptyMap<String, Boolean>()
 
   /** Reconnects to the saved server and robot, if any. */
@@ -201,11 +205,13 @@ class Session(
     if (current.mapLoading || (!force && (current.map != null || current.mapEmpty))) return
     val robot = robot ?: return
     _state.update { it.copy(mapLoading = true, mapError = null) }
+    val saves = zoneSaves
     launchForRobot {
       try {
         val map = robot.map()
         val ui = map?.let { render(it) }
         val names = map?.let { store.roomNames(it.mid) }.orEmpty()
+        if (saves != zoneSaves) return@launchForRobot
         _state.update { it.copy(map = ui, mapEmpty = ui == null, roomNames = names) }
       } catch (e: CancellationException) {
         throw e
@@ -246,32 +252,58 @@ class Session(
 
   fun locate() = command(R.string.done_locate) { locate() }
 
-  /** Writes `changes` to map `mid`, then shows the zones the robot reads back, whatever failed. */
-  fun saveZones(mid: String, changes: List<ZoneChange>, onEnd: () -> Unit = {}) {
+  fun editZones(draft: ZoneDraft?) = _state.update { it.copy(zoneDraft = draft) }
+
+  /** Writes `draft` to its map, then shows the zones the robot reads back, whatever failed. */
+  fun saveZones(draft: ZoneDraft) {
     val robot = robot ?: return
-    if (_state.value.zonesSaving) return
+    val current = _state.value
+    if (current.zonesSaving || current.mapLoading) return
+    zoneSaves++
     _state.update { it.copy(zonesSaving = true) }
     launchForRobot {
+      var outcome: Message? = null
       val mapChanged = Message.ZonesNotSaved(R.string.error_map_changed)
-      val failure: Message? =
-          try {
-            when {
-              robot.mapInUseId() != mid -> mapChanged
-              changes.all { robot.write(mid, it) } -> null
-              else -> Message.ZonesNotSaved(R.string.error_zone_not_stored)
-            }
-          } catch (e: BumperException) {
-            Message.Failure(e.reason)
-          }
       try {
-        if (failure == mapChanged) loadMap(force = true) else readBackZones(robot, mid)
+        val failure =
+            try {
+              robot.write(draft)
+            } catch (e: BumperException) {
+              Message.Failure(e.reason)
+            }
+        if (failure != mapChanged) readBackZones(robot, draft.mid)
+        outcome = failure ?: Message.Done(R.string.done_zones_saved)
       } finally {
-        _state.update { it.copy(zonesSaving = false) }
+        _state.update {
+          it.copy(zonesSaving = false, zoneDraft = null, message = outcome ?: it.message)
+        }
       }
-      _state.update { it.copy(message = failure ?: Message.Done(R.string.done_zones_saved)) }
-      onEnd()
+      if (outcome == mapChanged) loadMap(force = true)
     }
   }
+
+  private suspend fun Robot.write(draft: ZoneDraft): Message.ZonesNotSaved? {
+    if (mapInUseId() != draft.mid) return Message.ZonesNotSaved(R.string.error_map_changed)
+    val changes = draft.changes
+    val onRobot = zones(draft.mid)
+    if (!changes.all { it.isStillOn(onRobot) }) {
+      return Message.ZonesNotSaved(R.string.error_zones_changed)
+    }
+    for (change in changes) {
+      try {
+        write(draft.mid, change)?.let {
+          return Message.ZonesNotSaved(it)
+        }
+      } catch (e: BumperException) {
+        if (!e.reason.leavesWriteUnknown()) throw e
+        return Message.ZonesNotSaved(R.string.error_zones_unknown)
+      }
+    }
+    return null
+  }
+
+  private fun Reason.leavesWriteUnknown() =
+      this is Reason.Unreachable || this is Reason.Robot && TIMEOUT.containsMatchIn(detail)
 
   private suspend fun readBackZones(robot: Robot, mid: String) {
     try {
@@ -284,21 +316,22 @@ class Session(
     }
   }
 
-  private suspend fun Robot.write(mid: String, change: ZoneChange): Boolean {
+  private suspend fun Robot.write(mid: String, change: ZoneChange): Int? {
     when (change) {
       is ZoneChange.Add -> addNoGoZone(mid, change.rect)
       is ZoneChange.Delete -> deleteNoGoZone(mid, change.mssid)
       is ZoneChange.Replace -> {
         val mssid = addNoGoZone(mid, change.rect)
-        val stored =
-            zones(mid).any {
-              (mssid == null || it.mssid == mssid) && MmRect.of(it.polygon) == change.rect
-            }
-        if (!stored) return false
+        val zones = zones(mid)
+        val stored = zones.any {
+          (mssid == null || it.mssid == mssid) && MmRect.of(it.polygon) == change.rect
+        }
+        if (!stored) return R.string.error_zone_not_stored
+        if (!change.isStillOn(zones)) return R.string.error_zones_changed
         deleteNoGoZone(mid, change.mssid)
       }
     }
-    return true
+    return null
   }
 
   private fun updateMapIfStillShowing(mid: String, change: (RobotMap) -> RobotMap) =
@@ -442,5 +475,6 @@ class Session(
 
   private companion object {
     const val POLL_MILLIS = 3_000L
+    val TIMEOUT = Regex("time[d ]?\\s*out", RegexOption.IGNORE_CASE)
   }
 }

@@ -1,5 +1,6 @@
 package com.velo.bumperapp.map
 
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -12,6 +13,14 @@ data class MmRect(val left: Int, val bottom: Int, val right: Int, val top: Int) 
       PointMm(if (corner.right) right else left, if (corner.top) top else bottom)
 
   fun contains(p: PointMm) = p.x in left..right && p.y in bottom..top
+
+  fun union(other: MmRect) =
+      MmRect(
+          minOf(left, other.left),
+          minOf(bottom, other.bottom),
+          maxOf(right, other.right),
+          maxOf(top, other.top),
+      )
 
   companion object {
     fun of(a: PointMm, b: PointMm) =
@@ -35,7 +44,9 @@ enum class Corner(val right: Boolean, val top: Boolean) {
   BOTTOM_RIGHT(true, false),
 }
 
-/** How the editor shapes no-go rectangles: on map cell lines, never smaller than [MIN_MM]. */
+/**
+ * How the editor shapes no-go rectangles: on map cell lines, inside `bounds`, never below [MIN_MM].
+ */
 object ZoneShapes {
   const val SNAP_MM = MapGrid.MM_PER_CELL
   const val MIN_MM = 300
@@ -43,15 +54,15 @@ object ZoneShapes {
 
   fun snap(mm: Int) = (mm.toDouble() / SNAP_MM).roundToInt() * SNAP_MM
 
-  fun moved(rect: MmRect, dx: Int, dy: Int): MmRect {
-    val x = snap(dx)
-    val y = snap(dy)
+  fun moved(rect: MmRect, dx: Int, dy: Int, bounds: MmRect): MmRect {
+    val x = snap(dx).coerceAtMost(bounds.right - rect.right).coerceAtLeast(bounds.left - rect.left)
+    val y = snap(dy).coerceAtMost(bounds.top - rect.top).coerceAtLeast(bounds.bottom - rect.bottom)
     return MmRect(rect.left + x, rect.bottom + y, rect.right + x, rect.top + y)
   }
 
-  fun resized(rect: MmRect, corner: Corner, to: PointMm): MmRect {
-    val x = snap(to.x)
-    val y = snap(to.y)
+  fun resized(rect: MmRect, corner: Corner, to: PointMm, bounds: MmRect): MmRect {
+    val x = snap(to.x).coerceIn(bounds.left, bounds.right)
+    val y = snap(to.y).coerceIn(bounds.bottom, bounds.top)
     return MmRect(
         left = if (corner.right) rect.left else minOf(x, rect.right - MIN_MM),
         bottom = if (corner.top) rect.bottom else minOf(y, rect.top - MIN_MM),
@@ -60,11 +71,22 @@ object ZoneShapes {
     )
   }
 
-  fun centeredOn(at: PointMm): MmRect {
+  fun grown(rect: MmRect, by: Int, bounds: MmRect): MmRect {
+    fun spare(side: Int) = (side - MIN_MM) / 2 / SNAP_MM * SNAP_MM
+    val x = maxOf(by, -spare(rect.right - rect.left))
+    val y = maxOf(by, -spare(rect.top - rect.bottom))
+    return MmRect(
+        maxOf(rect.left - x, bounds.left),
+        maxOf(rect.bottom - y, bounds.bottom),
+        minOf(rect.right + x, bounds.right),
+        minOf(rect.top + y, bounds.top),
+    )
+  }
+
+  fun centeredOn(at: PointMm, bounds: MmRect): MmRect {
     val half = NEW_MM / 2
-    val x = snap(at.x)
-    val y = snap(at.y)
-    return MmRect(x - half, y - half, x + half, y + half)
+    val square = MmRect(snap(at.x) - half, snap(at.y) - half, snap(at.x) + half, snap(at.y) + half)
+    return moved(square, 0, 0, bounds)
   }
 }
 
@@ -91,34 +113,65 @@ sealed interface ZoneChange {
   data class Add(val rect: MmRect) : ZoneChange
 
   /** Adds `rect` and deletes `mssid` once the new zone is on the robot. */
-  data class Replace(val mssid: String, val rect: MmRect) : ZoneChange
+  data class Replace(val mssid: String, val original: List<PointMm>, val rect: MmRect) : ZoneChange
 
   /** A zone removed in the editor. */
-  data class Delete(val mssid: String) : ZoneChange
+  data class Delete(val mssid: String, val original: List<PointMm>) : ZoneChange
+
+  fun isStillOn(robot: List<NoGoZone>) =
+      when (this) {
+        is Add -> true
+        is Replace -> NoGoZone(mssid, original) in robot
+        is Delete -> NoGoZone(mssid, original) in robot
+      }
 }
 
-/**
- * The editor's working copy of a map's no-go zones; nothing reaches the robot until it is saved.
- */
+/** Unsaved edits to the no-go zones of map `mid`, made from the robot's `base` zones. */
 data class ZoneDraft(
-    val zones: List<DraftZone>,
-    val removed: List<String> = emptyList(),
-    private val nextKey: Int = zones.size,
+    val mid: String,
+    val base: List<NoGoZone>,
+    val bounds: MmRect,
+    val zones: List<DraftZone> = base.mapIndexed { i, z ->
+      DraftZone(i, z.mssid, z.polygon, MmRect.of(z.polygon))
+    },
+    val removed: List<DraftZone> = emptyList(),
+    val chosen: Int? = null,
+    private val nextKey: Int = base.size,
 ) {
   fun zone(key: Int) = zones.find { it.key == key }
 
-  fun added(rect: MmRect) =
-      copy(zones = zones + DraftZone(nextKey, null, emptyList(), rect), nextKey = nextKey + 1)
+  fun chose(key: Int?) = copy(chosen = key)
+
+  fun next(): ZoneDraft {
+    val keys = zones.map { it.key }
+    return chose(keys.getOrNull((keys.indexOf(chosen) + 1) % keys.size.coerceAtLeast(1)))
+  }
+
+  fun added(at: PointMm) =
+      copy(
+          zones = zones + DraftZone(nextKey, null, emptyList(), ZoneShapes.centeredOn(at, bounds)),
+          chosen = nextKey,
+          nextKey = nextKey + 1,
+      )
 
   fun deleted(key: Int): ZoneDraft {
     val zone = zone(key) ?: return this
-    return copy(zones = zones - zone, removed = removed + listOfNotNull(zone.mssid))
+    return copy(
+        zones = zones - zone,
+        removed = removed + listOfNotNull(zone.takeIf { it.mssid != null }),
+        chosen = chosen.takeIf { it != key },
+    )
   }
 
-  fun moved(key: Int, dx: Int, dy: Int) = reshaped(key) { ZoneShapes.moved(it, dx, dy) }
+  fun moved(key: Int, dx: Int, dy: Int) = reshaped(key) { ZoneShapes.moved(it, dx, dy, bounds) }
 
-  fun resized(key: Int, corner: Corner, to: PointMm) =
-      reshaped(key) { ZoneShapes.resized(it, corner, to) }
+  fun resized(key: Int, corner: Corner, dx: Int, dy: Int) =
+      reshaped(key) {
+        val from = it.at(corner)
+        ZoneShapes.resized(it, corner, PointMm(from.x + dx, from.y + dy), bounds)
+      }
+
+  fun grown(key: Int, by: Int) = reshaped(key) { ZoneShapes.grown(it, by, bounds) }
 
   private fun reshaped(key: Int, change: (MmRect) -> MmRect) =
       copy(
@@ -135,28 +188,32 @@ data class ZoneDraft(
               .filter { it.changed }
               .mapNotNull { zone ->
                 val rect = zone.rect ?: return@mapNotNull null
-                zone.mssid?.let { ZoneChange.Replace(it, rect) } ?: ZoneChange.Add(rect)
+                zone.mssid?.let { ZoneChange.Replace(it, zone.original, rect) }
+                    ?: ZoneChange.Add(rect)
               }
-      return writes + removed.map { ZoneChange.Delete(it) }
+      return writes + removed.mapNotNull { z -> z.mssid?.let { ZoneChange.Delete(it, z.original) } }
     }
 
   fun grab(
       mm: PointMm,
       screen: ImagePoint,
-      chosen: Int?,
       handlePx: Float,
       toScreen: (PointMm) -> ImagePoint,
   ): ZoneGrab? {
-    fun distance(corner: Corner, rect: MmRect) =
-        toScreen(rect.at(corner)).let { hypot(it.x - screen.x, it.y - screen.y) }
     val handle = chosen?.let { key ->
       val rect = zone(key)?.rect ?: return@let null
-      Corner.entries
-          .filter { distance(it, rect) <= handlePx }
-          .minByOrNull { distance(it, rect) }
-          ?.let { ZoneGrab(key, it) }
+      val corners = Corner.entries.associateWith { toScreen(rect.at(it)) }
+      val a = corners.getValue(Corner.BOTTOM_LEFT)
+      val b = corners.getValue(Corner.TOP_RIGHT)
+      val side = minOf(abs(b.x - a.x), abs(b.y - a.y))
+      val reach = if (rect.contains(mm)) minOf(handlePx, side / 3) else handlePx
+      corners.entries
+          .map { (corner, p) -> corner to hypot(p.x - screen.x, p.y - screen.y) }
+          .filter { it.second <= reach }
+          .minByOrNull { it.second }
+          ?.let { ZoneGrab(key, it.first) }
     }
-    return handle ?: zones.lastOrNull { it.rect?.contains(mm) == true }?.let { ZoneGrab(it.key) }
+    return handle ?: under(mm)?.takeIf { zone(it)?.rect != null }?.let { ZoneGrab(it) }
   }
 
   fun under(mm: PointMm): Int? =
@@ -165,9 +222,21 @@ data class ZoneDraft(
           ?.key
 
   companion object {
-    fun of(zones: List<NoGoZone>) =
+    fun of(mid: String, zones: List<NoGoZone>, frame: MmRect) =
         ZoneDraft(
-            zones.mapIndexed { i, z -> DraftZone(i, z.mssid, z.polygon, MmRect.of(z.polygon)) }
+            mid,
+            zones,
+            zones
+                .filter { it.polygon.isNotEmpty() }
+                .map { z ->
+                  MmRect(
+                      z.polygon.minOf { it.x },
+                      z.polygon.minOf { it.y },
+                      z.polygon.maxOf { it.x },
+                      z.polygon.maxOf { it.y },
+                  )
+                }
+                .fold(frame) { all, zone -> all.union(zone) },
         )
   }
 }

@@ -2,6 +2,9 @@ package com.velo.bumperapp.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
@@ -16,6 +19,7 @@ import com.velo.bumperapp.bumper.FakeBumper
 import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Viewport
+import java.io.IOException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
@@ -24,9 +28,10 @@ class NoGoEditingTest : AppTest() {
   private var mid = "mid-1"
   private val zones = linkedMapOf("4" to ZONE.value())
   private var nextId = 10
-  private var addFails = false
+  private var addFailure: (() -> Pair<Int, String>)? = null
   private var deleteFails = false
   private var addsDropped = false
+  private var onAdd = {}
 
   override val robot = FakeBumper { name, data ->
     val type = data.get("type")?.takeIf { it.isJsonPrimitive }?.asString
@@ -48,9 +53,10 @@ class NoGoEditingTest : AppTest() {
 
   private fun write(act: String, data: JsonObject) =
       when {
-        act == "add" && addFails -> REFUSED
+        act == "add" && addFailure != null -> addFailure!!()
         act == "del" && deleteFails -> REFUSED
         act == "add" -> {
+          onAdd()
           val id = "${nextId++}"
           if (!addsDropped) zones[id] = data.get("value").asString
           FakeBumper.ok("""{"mssid":"$id"}""")
@@ -141,7 +147,7 @@ class NoGoEditingTest : AppTest() {
   @Test
   fun givenTheRobotRefusesTheNewZone_whenSaved_thenTheOldZoneIsKeptAndShownWithTheError() {
     openEditor()
-    addFails = true
+    addFailure = { REFUSED }
 
     drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
 
@@ -220,6 +226,149 @@ class NoGoEditingTest : AppTest() {
     assertThat(writes()).isEmpty()
   }
 
+  @Test
+  fun givenTheZoneWasReshapedOnTheRobotUnderTheSameId_whenSaved_thenNothingIsWritten() {
+    openEditor()
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+    val elsewhere = MmRect(-19_000, -19_000, -18_500, -18_500)
+    zones["4"] = elsewhere.value()
+
+    saveShowing(R.string.error_zones_changed)
+
+    assertThat(writes()).isEmpty()
+    assertThat(shownZones()).containsExactly(elsewhere)
+  }
+
+  @Test
+  fun givenTheOldZoneIsReshapedWhileTheNewOneIsAdded_whenSaved_thenTheOldOneIsNotDeleted() {
+    openEditor()
+    val moved = MmRect(-17_500, -18_000, -16_500, -17_000)
+    val elsewhere = MmRect(-19_000, -19_000, -18_500, -18_500)
+    onAdd = { zones["4"] = elsewhere.value() }
+
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+
+    saveShowing(R.string.error_zones_changed)
+
+    assertThat(writes()).containsExactly("add${moved.value()}")
+    assertThat(shownZones()).containsExactly(elsewhere, moved)
+  }
+
+  @Test
+  fun givenTheRobotTimesOutOnTheNewZone_whenSaved_thenItSaysTheZonesMayHaveBeenSaved() {
+    openEditor()
+    addFailure = { 200 to """{"ret":"fail","debug":"wait for response timed out"}""" }
+
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+
+    saveShowing(R.string.error_zones_unknown)
+
+    assertThat(writes().map { it.take(3) }).containsExactly("add")
+  }
+
+  @Test
+  fun givenTheServerCannotBeReachedForTheNewZone_whenSaved_thenItSaysTheZonesMayHaveBeenSaved() {
+    openEditor()
+    addFailure = { throw IOException("connection reset") }
+
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+
+    saveShowing(R.string.error_zones_unknown)
+
+    assertThat(writes().map { it.take(3) }).containsExactly("add")
+  }
+
+  @Test
+  fun givenTheTargetRectangleIsAlreadyAnotherZone_whenTheNewZoneIsNotKept_thenTheOldIsNotDeleted() {
+    val moved = MmRect(-17_500, -18_000, -16_500, -17_000)
+    zones["5"] = moved.value()
+    addsDropped = true
+    openEditor()
+
+    drag(PointMm(-17_800, -17_500), PointMm(-17_300, -17_500))
+
+    saveShowing(R.string.error_zone_not_stored)
+
+    assertThat(writes()).containsExactly("add${moved.value()}")
+    assertThat(shownZones()).containsExactly(ZONE, moved)
+  }
+
+  @Test
+  fun givenAScreenReader_whenTheZoneActionsAreUsed_thenTheChosenZoneMovesAndIsSaved() {
+    openEditor()
+    val map = compose.onNodeWithTag(MAP_TAG)
+    map.assertContentDescriptionEquals(
+        activity.resources.getQuantityString(R.plurals.map_zones_count, 1, 1)
+    )
+
+    act(R.string.map_zone_next)
+    map.assertContentDescriptionContains(
+        activity.getString(R.string.map_zone_chosen, 1, 1),
+        substring = true,
+    )
+    act(R.string.map_zone_right)
+    act(R.string.map_zone_right)
+    act(R.string.map_zone_up)
+    act(R.string.map_zone_grow)
+
+    saveShowing(R.string.done_zones_saved)
+
+    assertThat(shownZones()).containsExactly(MmRect(-17_950, -18_000, -16_850, -16_900))
+  }
+
+  @Test
+  fun givenAScreenReader_whenTheDeleteActionIsUsedAndConfirmed_thenTheZoneIsDeleted() {
+    openEditor()
+
+    act(R.string.map_zone_next)
+    act(R.string.map_delete_zone)
+    text(R.string.delete).performClick()
+
+    saveShowing(R.string.done_zones_saved)
+
+    assertThat(writes()).containsExactly("del4")
+  }
+
+  @Test
+  fun givenUnsavedEdits_whenAnotherTabIsOpenedAndTheNoGoChipTappedAgain_thenTheEditsStay() {
+    openEditor()
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+
+    text(R.string.tab_home).performClick()
+    settle()
+    openEditor()
+    text(R.string.map_mode_no_go).performClick()
+    settle()
+
+    text(R.string.save).assertIsEnabled()
+    saveShowing(R.string.done_zones_saved)
+    assertThat(shownZones()).containsExactly(MmRect(-17_500, -18_000, -16_500, -17_000))
+  }
+
+  @Test
+  fun givenUnsavedEdits_whenAnotherModeIsChosen_thenTheEditsAreDropped() {
+    openEditor()
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+
+    text(R.string.map_mode_rooms).performClick()
+    settle()
+    text(R.string.map_mode_no_go).performClick()
+    settle()
+
+    text(R.string.save).assertIsNotEnabled()
+    assertThat(session.state.value.zoneDraft).isNull()
+  }
+
+  private fun act(@StringRes label: Int) {
+    val name = activity.getString(label)
+    val actions =
+        compose.onNodeWithTag(MAP_TAG).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+    val action =
+        actions.find { it.label == name } ?: error("no \"$name\" in ${actions.map { it.label }}")
+    compose.runOnUiThread { action.action() }
+    settle()
+  }
+
   private fun saveShowing(message: String) {
     compose.mainClock.autoAdvance = false
     try {
@@ -245,7 +394,6 @@ class NoGoEditingTest : AppTest() {
     settle()
     val s = session.state.value
     assertThat(s.map).withFailMessage { "no map: ${s.mapError} empty=${s.mapEmpty}" }.isNotNull()
-    assertThat(shownZones()).hasSize(1)
   }
 
   private fun size() =

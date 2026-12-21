@@ -30,25 +30,53 @@ class BackTest {
 
   @Test
   fun givenRoomsModeWithASelection_whenBack_thenTheSelectionIsCleared() {
-    assertThat(MapBack.of(inRoomsMode = true, hasSelection = true, hasRectangle = false))
+    assertThat(
+            MapBack.of(
+                inRoomsMode = true,
+                hasSelection = true,
+                hasRectangle = false,
+                hasZoneEdits = false,
+            )
+        )
         .isEqualTo(MapBack.CLEAR_SELECTION)
   }
 
   @Test
   fun givenADrawnRectangle_whenBack_thenTheRectangleIsCleared() {
-    assertThat(MapBack.of(inRoomsMode = false, hasSelection = false, hasRectangle = true))
+    assertThat(
+            MapBack.of(
+                inRoomsMode = false,
+                hasSelection = false,
+                hasRectangle = true,
+                hasZoneEdits = true,
+            )
+        )
         .isEqualTo(MapBack.CLEAR_RECTANGLE)
   }
 
   @Test
   fun givenASelectionMadeInRooms_whenBackInAnotherMode_thenRoomsModeAndTheSelectionStays() {
-    assertThat(MapBack.of(inRoomsMode = false, hasSelection = true, hasRectangle = false))
+    assertThat(
+            MapBack.of(
+                inRoomsMode = false,
+                hasSelection = true,
+                hasRectangle = false,
+                hasZoneEdits = false,
+            )
+        )
         .isEqualTo(MapBack.ROOMS_MODE)
   }
 
   @Test
   fun givenAnotherModeWithNoRectangle_whenBack_thenRoomsMode() {
-    assertThat(MapBack.of(inRoomsMode = false, hasSelection = false, hasRectangle = false))
+    assertThat(
+            MapBack.of(
+                inRoomsMode = false,
+                hasSelection = false,
+                hasRectangle = false,
+                hasZoneEdits = false,
+            )
+        )
         .isEqualTo(MapBack.ROOMS_MODE)
   }
 
@@ -62,6 +90,14 @@ class BackTest {
 
   @Test
   fun givenRoomsModeWithNoSelection_whenBack_thenTheMapPassesItOn() {
-    assertThat(MapBack.of(inRoomsMode = true, hasSelection = false, hasRectangle = false)).isNull()
+    assertThat(
+            MapBack.of(
+                inRoomsMode = true,
+                hasSelection = false,
+                hasRectangle = false,
+                hasZoneEdits = false,
+            )
+        )
+        .isNull()
   }
 }

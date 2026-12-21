@@ -28,7 +28,7 @@ enum class MapBack {
         inRoomsMode: Boolean,
         hasSelection: Boolean,
         hasRectangle: Boolean,
-        hasZoneEdits: Boolean = false,
+        hasZoneEdits: Boolean,
     ): MapBack? =
         when {
           inRoomsMode -> if (hasSelection) CLEAR_SELECTION else null
