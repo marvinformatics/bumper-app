@@ -54,9 +54,11 @@ rules: no hand-built release, and none unless `main`'s build is green.
   pre-releases for `-rc` tags ([signed releases](obtainium-releases.md)).
 - The owner generates the app's permanent EC P-256 release key locally, keeps
   it in a local keystore outside the repo, and sets the workflow's four
-  secrets with `gh secret set`.
+  secrets as the `release` environment's secrets with
+  `gh secret set --env release`.
 - After the [emulator check](emulator-check.md) passes, the release workflow
-  builds `v0.1.0-rc.1`, signs it from the repo secrets and attaches the APK to
+  builds `v0.1.0-rc.1`, signs it from the `release` environment's secrets and
+  attaches the APK to
   a GitHub pre-release. Nothing is built or uploaded by hand.
 - No uninstall is needed when the later releases come.
 - The owner adds the repo in Obtainium with "Include prereleases" on.

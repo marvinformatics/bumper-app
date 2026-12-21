@@ -36,8 +36,8 @@ phone through Obtainium
 | Settings: suction, water level, and the robot's other options | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Consumables: brushes, filter, mop, and their resets | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Schedules, read-only for now | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Release workflow: builds, signs from repo secrets and attaches the APK; also publishes pre-releases for `-rc` tags ([decision](../decisions/obtainium-releases.md)) | planned, comes before rc.1 | |
-| The owner's EC P-256 release key and the workflow's four secrets ([decision](../decisions/test-prerelease.md)) | planned, the owner's step | |
+| Release workflow: builds, signs from the `release` environment's secrets and attaches the APK; also publishes pre-releases for `-rc` tags ([decision](../decisions/obtainium-releases.md)) | in review, comes before rc.1 | [#6](https://github.com/marvinformatics/bumper-app/pull/6) |
+| The owner's EC P-256 release key and the four `release` environment secrets ([decision](../decisions/test-prerelease.md)) | planned, the owner's step | |
 | Read-only emulator check before any APK goes to the owner ([decision](../decisions/emulator-check.md)) | planned | |
 | Test pre-release `v0.1.0-rc.1`, cut by the release workflow ([decision](../decisions/test-prerelease.md)) | planned, after the three rows above | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned | |
