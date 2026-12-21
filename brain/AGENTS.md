@@ -29,7 +29,7 @@ brain links to them and never copies them.
 | [log.md](log.md) | reserved, no frontmatter | append-only, dated history of ingests; past entries are never edited or re-wrapped |
 | [plan/master-plan.md](plan/master-plan.md) | `plan` | goal, feature areas with status and PR links, milestones |
 | [conflicts.md](conflicts.md) | `conflicts` | owner orders that conflict or were reversed |
-| `decisions/` | `decision` | one page per owner decision |
+| `decisions/` | `decision` | one page per owner decision; calls the manager made, labelled as such |
 | `concepts/` | `concept` | how a part of bumper-app works |
 | `AGENTS.md` | `schema` | this page |
 
@@ -122,5 +122,9 @@ relative link resolves, and `index.md` links every doc.
   fixtures in `scripts/check-brain-fixtures/` (a valid one must pass, a broken
   one must fail naming each problem), then on `brain/`. The required `ci` job
   fails unless every job it needs succeeded.
-- Locally, a JUnit test will run it through `gradlew test` once the Gradle
-  build lands ([master plan](plan/master-plan.md)).
+- The `brain` job's first step after checkout fails unless the runner's
+  Kotlin is 2.4. When a runner image update moves it to another version, that
+  step fails on purpose: check the script still runs on the new version, then
+  update the expected version in `.github/workflows/build.yml`.
+- Locally, `BrainTest` in `app/src/test` runs it on `brain/` and both
+  fixtures with CI's assertions, through `gradlew test`.

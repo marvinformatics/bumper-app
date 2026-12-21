@@ -6,6 +6,7 @@ sources:
   - owner 2026-12-20 (first message)
   - owner dialog 2026-12-20 "Signed APK releases for Obtainium (Recommended)"
   - owner dialog 2026-12-20 "Yes, for this session (Recommended)"
+  - owner dialog 2026-12-20 "Real EC P-256 release key now (Recommended)"
 ---
 
 # Signed APKs on GitHub releases, for Obtainium
@@ -33,8 +34,14 @@ repo's GitHub releases and installs the APK attached to them.
 
 - Publishing a GitHub release `v<major>.<minor>.<patch>` builds the APK,
   signs it and attaches it to the release.
-- The release key is new and EC P-256, never RSA. It lives in repo secrets.
+- The release key is new and EC P-256, never RSA. The owner keeps it in a
+  local keystore outside the repo, and the release workflow gets it from repo
+  secrets the owner sets.
+- The same key signs the [test pre-release](test-prerelease.md) `v0.1.0-rc.1`,
+  so releases install over it.
 - Every release is the owner's call, asked each time.
+- The release workflow must say what it does on a pre-release, since
+  `v0.1.0-rc.1` is not of the `v<major>.<minor>.<patch>` form.
 - How releases run is in the root [AGENTS.md](../../AGENTS.md#releasing).
 
 ## Replaced
