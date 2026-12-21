@@ -15,9 +15,21 @@ android {
     applicationId = "com.velo.bumperapp"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "0.1.0"
+    versionName = version.toString()
+    versionCode = versionCodeOf(versionName!!)
   }
+
+  signingConfigs {
+    create("release") {
+      storeFile = System.getenv("KEYSTORE_FILE")?.let(::file)
+      storePassword = System.getenv("KEYSTORE_PASSWORD")
+      keyAlias = System.getenv("KEY_ALIAS")
+      keyPassword = System.getenv("KEY_PASSWORD")
+      enableV3Signing = true
+    }
+  }
+
+  buildTypes { release { signingConfig = signingConfigs.getByName("release") } }
 
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -32,6 +44,34 @@ android {
 }
 
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
+
+fun versionCodeOf(version: String): Int {
+  val parts =
+      Regex("""(\d+)\.(\d+)\.(\d+)(-rc\.(\d+))?""").matchEntire(version)?.groupValues
+          ?: throw GradleException("Version $version is not <major>.<minor>.<patch>[-rc.<n>]")
+  val (major, minor, patch) = parts.subList(1, 4).map(String::toInt)
+  val candidate = parts[5].toIntOrNull() ?: 99
+  if (minor > 99 || patch > 99 || (parts[5].isNotEmpty() && candidate !in 1..98)) {
+    throw GradleException("Version $version needs minor and patch up to 99 and rc.1 to rc.98")
+  }
+  return major * 1_000_000 + minor * 10_000 + patch * 100 + candidate
+}
+
+val releaseSigningVariables =
+    listOf("KEYSTORE_FILE", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+
+tasks
+    .matching { it.name == "packageRelease" }
+    .configureEach {
+      doFirst {
+        val missing = releaseSigningVariables.filter { System.getenv(it).isNullOrEmpty() }
+        if (missing.isNotEmpty()) {
+          throw GradleException(
+              "Release signing needs ${missing.joinToString()} in the environment; see docs/building.md"
+          )
+        }
+      }
+    }
 
 val brainValidator by configurations.creating
 

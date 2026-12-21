@@ -1,0 +1,153 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test the release commit check
+        if: github.event_name != 'release'
+        run: .github/scripts/release-commit-test.sh
+
+      - name: Check the tag, the pre-release flag and main's newest push build
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          SHA: ${{ github.sha }}
+        run: |
+          refuse() {
+            if [ "${EVENT}" = release ]; then
+              echo "::error::$1"
+              exit 1
+            fi
+            echo "::warning::A release would refuse: $1"
+          }
+          if [ "${EVENT}" != release ]; then
+            TAG=v0.0.1-rc.1
+            PRERELEASE=true
+            SHA=$(git rev-parse origin/main)
+            echo "::notice::Dry run as ${TAG} of main's tip ${SHA}."
+          fi
+          if ! [[ "${TAG}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-rc\.([1-9]|[1-8][0-9]|9[0-8]))?$ ]]; then
+            refuse "Tag ${TAG} is not v<major>.<minor>.<patch>[-rc.<n>] with minor and patch up to 99 and n from 1 to 98."
+          fi
+          candidate=$([ -n "${BASH_REMATCH[4]}" ] && echo true || echo false)
+          if [ "${candidate}" != "${PRERELEASE}" ]; then
+            refuse "${TAG}: an -rc tag must be a pre-release, and any other tag must not be."
+          fi
+          newest=$(gh api "repos/${REPOSITORY}/actions/workflows/build.yml/runs?branch=main&event=push&per_page=1" \
+            --jq '.workflow_runs[0] | "\(.head_sha) \(.status) \(.conclusion)"')
+          read -r built status conclusion <<<"${newest}" || true
+          if [ "${status:-} ${conclusion:-}" != "completed success" ]; then
+            refuse "main's newest push build (${built:-none}) is not green: ${status:-} ${conclusion:-}."
+          elif ! .github/scripts/release-commit.sh "${SHA}" "${built}" origin/main; then
+            refuse "${TAG} (${SHA}) is not covered by main's newest green push build ${built}."
+          fi
+          echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
+
+  dry-run:
+    needs: check
+    if: github.event_name != 'release'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write a throwaway keystore
+        run: |
+          echo "KEYSTORE_FILE=${RUNNER_TEMP}/release.p12" >> "${GITHUB_ENV}"
+          keytool -genkeypair -keystore "${RUNNER_TEMP}/release.p12" -storetype PKCS12 -alias dry-run \
+            -keyalg EC -groupname secp256r1 -sigalg SHA256withECDSA -validity 1 -dname CN=dry-run \
+            -storepass dry-run -keypass dry-run
+
+      - uses: ./.github/actions/release-apk
+        with:
+          version: ${{ needs.check.outputs.version }}
+          keystore-password: dry-run
+          key-alias: dry-run
+          key-password: dry-run
+
+  build:
+    needs: check
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write the keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.BUMPER_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BUMPER_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BUMPER_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.BUMPER_KEY_PASSWORD }}
+        run: |
+          if [ -z "${KEYSTORE_B64}" ] || [ -z "${KEYSTORE_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ] || [ -z "${KEY_PASSWORD}" ]; then
+            echo "::error::Set BUMPER_KEYSTORE_B64, BUMPER_KEYSTORE_PASSWORD, BUMPER_KEY_ALIAS and BUMPER_KEY_PASSWORD in the release environment; see docs/releasing.md."
+            exit 1
+          fi
+          echo "KEYSTORE_FILE=${RUNNER_TEMP}/release.p12" >> "${GITHUB_ENV}"
+          (umask 077 && printf '%s' "${KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.p12")
+
+      - uses: ./.github/actions/release-apk
+        with:
+          version: ${{ needs.check.outputs.version }}
+          keystore-password: ${{ secrets.BUMPER_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.BUMPER_KEY_ALIAS }}
+          key-password: ${{ secrets.BUMPER_KEY_PASSWORD }}
+
+      - name: Delete the keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.p12"
+
+  publish:
+    needs: [check, build]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-apk
+
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: gh release upload "${TAG}" "bumper-app-${VERSION}.apk" --repo "${REPOSITORY}"
