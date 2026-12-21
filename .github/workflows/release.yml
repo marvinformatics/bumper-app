@@ -99,11 +99,18 @@ jobs:
           key-alias: dry-run
           key-password: dry-run
 
-      - name: Check the build takes the highest version a tag allows and refuses the next major
+      - name: Check the build takes the highest version a tag allows
+        run: ./gradlew -q help -Pversion=2099.99.99
+
+      - name: Check the build refuses the next major, whose versionCode passes Android's limit
         run: |
-          ./gradlew -q help -Pversion=2099.99.99
-          if ./gradlew -q help -Pversion=2100.0.0; then
-            echo "::error::The build accepted 2100.0.0, whose versionCode passes Android's 2100000000 limit."
+          if output=$(./gradlew -q help -Pversion=2100.0.0 2>&1); then
+            echo "::error::The build accepted 2100.0.0."
+            exit 1
+          fi
+          if ! grep -q 'needs major up to 2099' <<<"${output}"; then
+            echo "${output}"
+            echo "::error::The build failed on 2100.0.0 for another reason than the major version cap."
             exit 1
           fi
 

@@ -28,6 +28,16 @@ class MapGestureTest {
   }
 
   @Test
+  fun givenTheCanvasResizedMidDrag_whenTheRectangleIsReleased_thenNoCornerIsSent() {
+    val camera = MapCamera()
+    val underTest = MapGesture(camera, first, 400f, 400f)
+
+    val corner = underTest.toMm(first, 400f, 600f, 120f, 80f)
+
+    assertThat(corner).isNull()
+  }
+
+  @Test
   fun givenAReloadMidDrag_whenPanned_thenTheDrawnViewportMoves() {
     val camera = MapCamera()
     val underTest = MapGesture(camera, first, 400f, 400f)

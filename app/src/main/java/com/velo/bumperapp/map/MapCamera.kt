@@ -26,13 +26,12 @@ class MapCamera {
     else Viewport.fit(frame, width, height)
   }
 
-  fun layout(frame: MapFrame, width: Float, height: Float): Viewport {
-    val current = viewport
-    if (current != null && isLaidOut(frame, width, height)) return current
+  fun layout(frame: MapFrame, width: Float, height: Float) {
+    if (viewport != null && isLaidOut(frame, width, height)) return
     this.frame = frame
     this.width = width
     this.height = height
-    return refit() ?: error("refit after setting the frame")
+    refit()
   }
 
   private fun isLaidOut(frame: MapFrame, width: Float, height: Float) =

@@ -283,6 +283,15 @@ class SessionTest {
   }
 
   @Test
+  fun givenAGestureDroppedByAReload_whenNoticed_thenTheMessageSaysTheMapChanged() = runTest {
+    val underTest = session(backgroundScope) { null }
+
+    underTest.notice(R.string.map_changed)
+
+    assertThat(underTest.state.value.message).isEqualTo(Message.Notice(R.string.map_changed))
+  }
+
+  @Test
   fun givenConnectedServer_whenNoRobotSelected_thenNothingIsSaved() = runTest {
     val store = MemoryStore()
     val underTest =

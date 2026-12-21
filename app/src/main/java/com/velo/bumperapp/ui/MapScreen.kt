@@ -148,6 +148,7 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
                 }
               },
               onRectangle = { a, b -> rectangle = a to b },
+              onDropped = { session.notice(R.string.map_changed) },
           )
         }
         state.mapLoading ->
@@ -266,6 +267,7 @@ private fun MapCanvas(
     mode: MapMode,
     onTap: (PointMm) -> Unit,
     onRectangle: (PointMm, PointMm) -> Unit,
+    onDropped: () -> Unit,
 ) {
   val frame = ui.frame
   val textMeasurer = rememberTextMeasurer()
@@ -276,6 +278,7 @@ private fun MapCanvas(
   val currentFrame by rememberUpdatedState(frame)
   val currentOnTap by rememberUpdatedState(onTap)
   val currentOnRectangle by rememberUpdatedState(onRectangle)
+  val currentOnDropped by rememberUpdatedState(onDropped)
 
   fun Viewport.toScreen(p: PointMm) = toScreen(frame, p).let { Offset(it.x, it.y) }
 
@@ -327,7 +330,10 @@ private fun MapCanvas(
           dragging = null
           val a = gesture.toMm(currentFrame, width(), height(), start.x, start.y)
           val b = gesture.toMm(currentFrame, width(), height(), last.x, last.y)
-          if (a == null || b == null) return@awaitEachGesture
+          if (a == null || b == null) {
+            if (!multiTouch && (!moved || mode.drawsRectangle)) currentOnDropped()
+            return@awaitEachGesture
+          }
           when {
             multiTouch -> {}
             !moved &&

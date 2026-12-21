@@ -28,7 +28,9 @@ Pinch to zoom; drag with one finger to pan in **Rooms** and **Delete no-go** mod
 - **Rooms:** tap rooms to select them, then **Clean selected**. The first tap of a double-tap also counts as a tap, so double-tapping a room toggles it. With one room selected, **Rename** gives it a name; names are kept on the phone, per map.
 - **Zone:** drag a rectangle, then **Clean zone**.
 - **No-go:** drag a rectangle, then **Add no-go zone**.
-- **Delete no-go:** tap a no-go zone and confirm.
+- **Delete no-go:** tap a no-go zone and confirm. The first tap of a double-tap also counts as a tap, so double-tapping a zone opens its delete dialog.
+
+If the map reloads while you draw or tap, the gesture is dropped, nothing is sent, and a message says the map changed; draw again.
 
 The dock is the green dot and the robot the blue one; the robot's position refreshes while it cleans.
 

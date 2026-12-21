@@ -44,6 +44,9 @@ sealed interface Message {
 
   /** A command was accepted. */
   data class Done(@param:StringRes val text: Int) : Message
+
+  /** Something the app did on its own, such as dropping a gesture aimed at a replaced map. */
+  data class Notice(@param:StringRes val text: Int) : Message
 }
 
 /** A server just connected to, not saved until one of its robots is selected. */
@@ -269,6 +272,8 @@ class Session(
   }
 
   fun messageShown() = _state.update { it.copy(message = null) }
+
+  fun notice(@StringRes text: Int) = _state.update { it.copy(message = Message.Notice(text)) }
 
   private fun setting(change: Settings.() -> Settings, block: suspend Robot.() -> Unit) {
     val robot = robot ?: return
