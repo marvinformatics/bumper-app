@@ -5,6 +5,8 @@ updated: 2026-12-21
 sources:
   - owner 2026-12-21 "Can you add my other vacuum cleaner to bumper?"
   - owner dialog 2026-12-21 "Feasibility check first (Recommended)"
+  - owner 2026-12-21 "Can you capture roidmi traffic like you did you ecovac"
+  - owner 2026-12-21 "You can run mitmproxy on [the owner's cluster]"
 ---
 
 # The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
@@ -50,6 +52,22 @@ No network details of the robot are recorded.
 - python-miio supports its local control.
 - Its map is cloud-only, and there is no Valetudo or root path.
 - Cutting it off from the cloud needs firewall REJECT rules, not DROP.
+
+## Traffic capture
+
+2026-12-21: "Can you capture roidmi traffic like you did you ecovac (there
+must be a season with this information)"
+
+2026-12-21: "You can run mitmproxy on [the owner's cluster]"
+
+- A passive capture runs on the owner's router, with no container on it. It
+  found the robot's cloud channel is TLS ("OT over TLS"), so the device token
+  cannot decrypt it, and map uploads go over HTTPS to Xiaomi storage.
+- Next, mitmproxy runs in the owner's cluster behind a router redirect that
+  can be switched off, to learn whether the robot checks the server's
+  certificate. If it does not, its cloud traffic, map included, can be read.
+- This is research under the feasibility check. The scope is still not
+  widened.
 
 ## Replaced
 
