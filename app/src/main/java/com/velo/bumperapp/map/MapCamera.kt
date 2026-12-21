@@ -38,12 +38,11 @@ class MapCamera {
       frame == this.frame && width == this.width && height == this.height
 
   /** Back to the whole map, centred. */
-  fun refit(): Viewport? {
-    val frame = frame ?: return null
+  fun refit() {
+    val frame = frame ?: return
     val fit = Viewport.fit(frame, width, height)
     limits = fit.scale * ZOOM_OUT_LIMIT..fit.scale * ZOOM_IN_LIMIT
     viewport = fit
-    return fit
   }
 
   fun pinch(zoom: Float, centroidX: Float, centroidY: Float, panX: Float, panY: Float) {

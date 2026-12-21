@@ -8,6 +8,7 @@ class MapGestureTest {
   private val reloaded = MapFrame(320, 419, 370, 419)
   private val tap = Touch(120f, 80f, 120f, 80f, moved = false, multiTouch = false)
   private val drag = Touch(120f, 80f, 220f, 180f, moved = true, multiTouch = false)
+  private val notATap: () -> Boolean = { error("only a tap can be a double-tap") }
 
   @Test
   fun givenNoReload_whenARectangleIsDrawn_thenItsCornersConvertWithTheDrawnFrame() {
@@ -30,7 +31,7 @@ class MapGestureTest {
   }
 
   @Test
-  fun givenTheCanvasResizedMidDrag_whenTheRectangleIsReleased_thenNoCornerIsSent() {
+  fun givenTheCanvasResized_whenAPointIsConverted_thenItIsNull() {
     val camera = MapCamera()
     val underTest = MapGesture(camera, first, 400f, 400f)
 
@@ -53,7 +54,7 @@ class MapGestureTest {
   fun givenNoReload_whenARectangleIsReleased_thenItIsARectangleBetweenTheCorners() {
     val underTest = MapGesture(MapCamera(), first, 400f, 400f)
 
-    val release = underTest.release(first, 400f, 400f, drag, true) { false }
+    val release = underTest.release(first, 400f, 400f, drag, true, notATap)
 
     val fit = Viewport.fit(first, 400f, 400f)
     assertThat(release)
@@ -61,10 +62,19 @@ class MapGestureTest {
   }
 
   @Test
+  fun givenATapJustBefore_whenARectangleIsReleased_thenItIsARectangle() {
+    val underTest = MapGesture(MapCamera(), first, 400f, 400f)
+
+    val release = underTest.release(first, 400f, 400f, drag, true) { true }
+
+    assertThat(release).isInstanceOf(Release.Rectangle::class.java)
+  }
+
+  @Test
   fun givenNoReload_whenAPanIsReleased_thenNothingIsReported() {
     val underTest = MapGesture(MapCamera(), first, 400f, 400f)
 
-    val release = underTest.release(first, 400f, 400f, drag, false) { false }
+    val release = underTest.release(first, 400f, 400f, drag, false, notATap)
 
     assertThat(release).isEqualTo(Release.None)
   }
@@ -91,7 +101,7 @@ class MapGestureTest {
   fun givenTheCanvasResizedMidDrag_whenTheRectangleIsReleased_thenItIsDropped() {
     val underTest = MapGesture(MapCamera(), first, 400f, 400f)
 
-    val release = underTest.release(first, 400f, 600f, drag, true) { false }
+    val release = underTest.release(first, 400f, 600f, drag, true, notATap)
 
     assertThat(release).isEqualTo(Release.Dropped)
   }
@@ -100,7 +110,7 @@ class MapGestureTest {
   fun givenAReloadMidPan_whenReleased_thenNothingIsReported() {
     val underTest = MapGesture(MapCamera(), first, 400f, 400f)
 
-    val release = underTest.release(reloaded, 400f, 400f, drag, false) { false }
+    val release = underTest.release(reloaded, 400f, 400f, drag, false, notATap)
 
     assertThat(release).isEqualTo(Release.None)
   }
@@ -110,9 +120,7 @@ class MapGestureTest {
     val underTest = MapGesture(MapCamera(), first, 400f, 400f)
 
     val release =
-        underTest.release(reloaded, 400f, 400f, drag.copy(multiTouch = true), true) {
-          false
-        }
+        underTest.release(reloaded, 400f, 400f, drag.copy(multiTouch = true), true, notATap)
 
     assertThat(release).isEqualTo(Release.None)
   }
