@@ -68,15 +68,27 @@
     <string name="map_mode_rooms">Rooms</string>
     <string name="map_mode_zone">Zone</string>
     <string name="map_mode_no_go">No-go</string>
-    <string name="map_mode_delete">Delete no-go</string>
     <string name="map_hint_rooms">Tap rooms to select them.</string>
     <string name="map_hint_zone">Drag to draw the area to clean.</string>
-    <string name="map_hint_no_go">Drag to draw a no-go zone.</string>
-    <string name="map_hint_delete">Tap a no-go zone to delete it.</string>
+    <string name="map_hint_no_go">Drag a zone to move it; tap it, then drag its corners to resize it. Nothing changes on the robot until you save.</string>
     <string name="map_clean_selected">Clean selected (%1$d)</string>
     <string name="map_rename">Rename</string>
     <string name="map_clean_zone">Clean zone</string>
-    <string name="map_add_no_go">Add no-go zone</string>
+    <string name="map_add_no_go">Add zone</string>
+    <string name="map_delete_zone">Delete zone</string>
+    <string name="map_zones_saving">Saving…</string>
+    <plurals name="map_zones_count">
+        <item quantity="one">%d no-go zone</item>
+        <item quantity="other">%d no-go zones</item>
+    </plurals>
+    <string name="map_zone_chosen">Chosen zone: %1$d of %2$d</string>
+    <string name="map_zone_next">Choose the next zone</string>
+    <string name="map_zone_left">Move zone 5 cm left</string>
+    <string name="map_zone_right">Move zone 5 cm right</string>
+    <string name="map_zone_up">Move zone 5 cm up</string>
+    <string name="map_zone_down">Move zone 5 cm down</string>
+    <string name="map_zone_grow">Grow zone 5 cm on each side</string>
+    <string name="map_zone_shrink">Shrink zone 5 cm on each side</string>
     <string name="map_room_default">Room %1$s</string>
     <string name="map_room_name">Room name</string>
     <string name="map_delete_no_go">Delete this no-go zone?</string>
@@ -131,8 +143,13 @@
     <string name="error_robot">The robot did not accept %1$s: %2$s</string>
     <string name="error_no_map">The robot has no map yet, so it can\'t store a schedule.</string>
     <string name="error_schedule_gone">This schedule is no longer on the robot.</string>
+    <string name="error_map_changed">The robot is using another map now, so nothing was saved.</string>
+    <string name="error_zone_not_stored">The robot didn\'t keep the new no-go zone.</string>
+    <string name="error_zones_changed">The no-go zones changed on the robot since the map was read, so nothing more was saved.</string>
+    <string name="error_zones_unknown">The robot didn\'t answer in time, so the no-go zones may have been saved. Reload the map to check.</string>
 
     <string name="done_started">Cleaning started.</string>
+    <string name="done_zones_saved">No-go zones saved.</string>
     <string name="done_locate">The robot is playing a sound.</string>
 
     <string name="push_channel_cleaning">Cleaning finished</string>

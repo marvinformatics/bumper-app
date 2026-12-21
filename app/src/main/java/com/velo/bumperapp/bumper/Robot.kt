@@ -3,9 +3,11 @@ package com.velo.bumperapp.bumper
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.velo.bumperapp.bumper.BumperException.Reason
+import com.velo.bumperapp.map.Corner
 import com.velo.bumperapp.map.EcovacsLzma
 import com.velo.bumperapp.map.Geometry
 import com.velo.bumperapp.map.MapGrid
+import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.NoGoZone
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Positions
@@ -291,19 +293,18 @@ class Robot(
   suspend fun resetConsumable(type: ConsumableType) =
       call("resetLifeSpan", mapOf("type" to type.key))
 
-  suspend fun addNoGoZone(mid: String, a: PointMm, b: PointMm) =
-      call(
-          "setMapSubSet",
-          mapOf(
-              "act" to "add",
-              "mid" to mid,
-              "type" to "vw",
-              "value" to Geometry.zoneRectangle(a, b),
-          ),
-      )
+  suspend fun mapInUseId(): String? = parsed { mapInUse() }
 
-  suspend fun deleteNoGoZone(mid: String, mssid: String) =
-      call("setMapSubSet", mapOf("act" to "del", "mid" to mid, "type" to "vw", "mssid" to mssid))
+  suspend fun addNoGoZone(mid: String, rect: MmRect): String? {
+    val value = Geometry.zoneRectangle(rect.at(Corner.BOTTOM_LEFT), rect.at(Corner.TOP_RIGHT))
+    val answer =
+        call("setMapSubSet", mapOf("act" to "add", "mid" to mid, "type" to "vw", "value" to value))
+    return answer?.takeIf { it.isJsonObject }?.asJsonObject?.text("mssid")?.ifBlank { null }
+  }
+
+  suspend fun deleteNoGoZone(mid: String, mssid: String) {
+    call("setMapSubSet", mapOf("act" to "del", "mid" to mid, "type" to "vw", "mssid" to mssid))
+  }
 
   private val Boolean.bit
     get() = if (this) 1 else 0
