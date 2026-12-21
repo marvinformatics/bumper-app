@@ -1,7 +1,10 @@
 import json
+import threading
 import unittest
 
-from watcher import STALE_SECONDS, Bumper, Health, Reports
+from detector import RESUME_DELAY, Detector
+from test_detector import MemoryStore
+from watcher import STALE_SECONDS, Bumper, Health, Reports, Runner
 
 
 class BumperTest(unittest.TestCase):
@@ -35,6 +38,68 @@ class BumperTest(unittest.TestCase):
 
         with self.assertRaises(RuntimeError):
             self.underTest.resume(["did-1", "cls-1", "res-1"])
+
+    def test_given_a_robot_when_its_clean_state_is_read_then_gives_the_answers_data(self):
+        state = {"trigger": "app", "state": "clean", "cleanState": {"cid": "7", "motionState": "pause"}}
+        self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": state}}}
+
+        self.assertEqual(self.underTest.clean_info(["did-1", "cls-1", "res-1"]), state)
+        self.assertEqual(self.posts[0][1]["cmdName"], "getCleanInfo_V2")
+
+    def test_given_a_robot_when_its_battery_is_read_then_gives_the_level(self):
+        self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": {"value": 64, "isLow": 0}}}}
+
+        self.assertEqual(self.underTest.battery(["did-1", "cls-1", "res-1"]), 64)
+        self.assertEqual(self.posts[0][1]["cmdName"], "getBattery")
+
+    def test_given_a_battery_answer_without_a_level_when_read_then_raises(self):
+        self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": {}}}}
+
+        with self.assertRaises(RuntimeError):
+            self.underTest.battery(["did-1", "cls-1", "res-1"])
+
+
+class LockCheckingRobot:
+    def __init__(self, lock):
+        self.lock = lock
+        self.calls = []
+
+    def _call(self, name):
+        self.calls.append((name, self.lock.locked()))
+
+    def clean_info(self, robot):
+        self._call("clean_info")
+        return {"state": "clean", "cleanState": {"cid": "job-1", "motionState": "pause"}}
+
+    def battery(self, robot):
+        self._call("battery")
+        return 80
+
+    def resume(self, robot):
+        self._call("resume")
+
+
+class RunnerTest(unittest.TestCase):
+    def test_given_a_stuck_job_when_resumed_then_no_push_or_robot_call_holds_the_lock(self):
+        now = [0.0]
+        lock = threading.Lock()
+        robot = LockCheckingRobot(lock)
+        sent = []
+        underTest = Runner(
+            Detector(MemoryStore(), lambda: now[0]), lock, lambda m: sent.append(lock.locked()), robot
+        )
+        clean = {"state": "clean", "cleanState": {"cid": "job-1", "motionState": "working"}}
+
+        underTest.report("onCleanInfo_V2", ("d", "c", "r"), clean)
+        underTest.report("onError", ("d", "c", "r"), {"code": [105]})
+        underTest.drain()
+        now[0] += RESUME_DELAY
+        underTest.tick()
+        underTest.drain()
+
+        self.assertEqual([name for name, _ in robot.calls], ["clean_info", "battery", "resume"])
+        self.assertEqual({held for _, held in robot.calls}, {False})
+        self.assertEqual(sent, [False, False])
 
 
 class ReportsTest(unittest.TestCase):

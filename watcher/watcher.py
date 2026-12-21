@@ -3,7 +3,7 @@
 Configuration comes from the environment, set by the deployment:
   MQTT_HOST, MQTT_PORT (8883)  Bumper's broker
   MQTT_CA_FILE                  Bumper's CA certificate; the broker's name is not checked, the CA is
-  BUMPER_API                    Bumper's REST API, which relays the resume command to the robot
+  BUMPER_API                    Bumper's REST API, which relays commands and reads to the robot
   FCM_KEY_FILE                  the service account key that sends the pushes
   STATE_DIR                     where the job being followed and the jobs already notified are kept
 """
@@ -12,12 +12,13 @@ import http.server
 import json
 import logging
 import os
+import queue
 import threading
 import time
 import urllib.request
 
 import fcm
-from detector import Detector, Store
+from detector import Check, Detector, Push, Resume, Store
 
 CLIENT_ID = "bumper-watcher@bumper/watcher"
 REPORTS = "iot/atr/+/+/+/+/j"
@@ -64,19 +65,31 @@ class Health:
 
 
 class Bumper:
-    """Sends a command to a robot through Bumper's REST API, as the app does."""
+    """Sends commands to a robot through Bumper's REST API, as the app does."""
 
     def __init__(self, base, post=None):
         self._base = base.rstrip("/")
         self._post = post or self._http_post
 
     def resume(self, robot):
+        self._command(robot, "clean_V2", {"act": "resume"})
+
+    def clean_info(self, robot):
+        return self._command(robot, "getCleanInfo_V2", {})
+
+    def battery(self, robot):
+        value = self._command(robot, "getBattery", {}).get("value")
+        if not isinstance(value, int):
+            raise RuntimeError(f"battery reading without a level: {value!r}")
+        return value
+
+    def _command(self, robot, name, data):
         did, kind, resource = robot
         request = {
-            "cmdName": "clean_V2",
+            "cmdName": name,
             "payload": {
                 "header": {"ts": str(int(time.time() * 1000)), "tzm": -180, "pri": "1", "ver": "0.0.50"},
-                "body": {"data": {"act": "resume"}},
+                "body": {"data": data},
             },
             "toId": did,
             "toType": kind,
@@ -87,13 +100,86 @@ class Bumper:
         answer = self._post(f"{self._base}/api/iot/devmanager.do", request)
         body = answer.get("resp", {}).get("body", {})
         if answer.get("ret") != "ok" or body.get("code", 0) != 0:
-            raise RuntimeError(f"robot refused resume: {answer.get('ret')} {body.get('code')} {body.get('msg')}")
+            raise RuntimeError(f"robot refused {name}: {answer.get('ret')} {body.get('code')} {body.get('msg')}")
+        result = body.get("data")
+        return result if isinstance(result, dict) else {}
 
     @staticmethod
     def _http_post(url, body):
         request = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=40) as response:
             return json.load(response)
+
+
+class Runner:
+    """Runs the detector's actions one by one, outside the lock that guards the detector."""
+
+    def __init__(self, detector, lock, send, bumper):
+        self._detector = detector
+        self._lock = lock
+        self._send = send
+        self._bumper = bumper
+        self._queue = queue.Queue()
+
+    def report(self, event, robot, data):
+        with self._lock:
+            self.submit(self._detector.report(event, robot, data))
+
+    def tick(self):
+        with self._lock:
+            self.submit(self._detector.tick())
+
+    def submit(self, actions):
+        for action in actions:
+            self._queue.put(action)
+
+    def drain(self):
+        while not self._queue.empty():
+            self._run(self._queue.get())
+
+    def work_forever(self):
+        while True:
+            self._run(self._queue.get())
+
+    def _run(self, action):
+        try:
+            if isinstance(action, Push):
+                self._push(action.message)
+            elif isinstance(action, Check):
+                info = self._read(self._bumper.clean_info, action.robot)
+                battery = self._read(self._bumper.battery, action.robot)
+                with self._lock:
+                    self.submit(self._detector.checked(action.key, info, battery))
+            elif isinstance(action, Resume):
+                ok = self._resume(action)
+                with self._lock:
+                    self.submit(self._detector.resume_done(action.key, ok))
+        except Exception:
+            log.exception("action %s failed", type(action).__name__)
+
+    def _push(self, message):
+        kind = message["message"]["data"]["type"]
+        try:
+            self._send(message)
+            log.info("push %s sent", kind)
+        except Exception:
+            log.exception("push %s failed", kind)
+
+    def _resume(self, action):
+        try:
+            self._bumper.resume(action.robot)
+            return True
+        except Exception:
+            log.exception("resume of job %s failed", action.key)
+            return False
+
+    @staticmethod
+    def _read(read, robot):
+        try:
+            return read(robot)
+        except Exception:
+            log.exception("%s failed", read.__name__)
+            return None
 
 
 def serve_health(health, port=8080):
@@ -110,28 +196,27 @@ def serve_health(health, port=8080):
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
-def tick_forever(detector, lock):
+def tick_forever(runner):
     while True:
         time.sleep(TICK_SECONDS)
-        with lock:
-            try:
-                detector.tick()
-            except Exception:
-                log.exception("tick failed")
+        try:
+            runner.tick()
+        except Exception:
+            log.exception("tick failed")
 
 
 def main():
     import paho.mqtt.client as mqtt
 
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
-    sender = fcm.Fcm(json.load(open(os.environ["FCM_KEY_FILE"])))
-    bumper = Bumper(os.environ["BUMPER_API"])
+    with open(os.environ["FCM_KEY_FILE"]) as f:
+        sender = fcm.Fcm(json.load(f))
     store = Store(os.path.join(os.environ.get("STATE_DIR", "."), "state.json"))
-    detector = Detector(store, sender.send, bumper.resume, time.time)
-    lock = threading.Lock()
+    runner = Runner(Detector(store, time.time), threading.Lock(), sender.send, Bumper(os.environ["BUMPER_API"]))
     health = Health()
     serve_health(health)
-    threading.Thread(target=tick_forever, args=(detector, lock), daemon=True).start()
+    threading.Thread(target=runner.work_forever, daemon=True).start()
+    threading.Thread(target=tick_forever, args=(runner,), daemon=True).start()
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=CLIENT_ID)
     client.tls_set(ca_certs=os.environ["MQTT_CA_FILE"])
@@ -153,11 +238,10 @@ def main():
         report = Reports.parse(message.topic, message.payload)
         if report is None:
             return
-        with lock:
-            try:
-                detector.report(*report)
-            except Exception:
-                log.exception("report %s failed", report[0])
+        try:
+            runner.report(*report)
+        except Exception:
+            log.exception("report %s failed", report[0])
 
     client.on_connect = on_connect
     client.on_disconnect = on_disconnect

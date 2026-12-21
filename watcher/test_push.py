@@ -24,10 +24,13 @@ class PushContractTest(unittest.TestCase):
     def test_given_a_give_up_when_built_then_matches_the_contract(self):
         self.assertEqual(push.gave_up("1700000000", 105, 2, 1766316900), fixture("gave_up"))
 
+    def test_given_a_resume_skipped_for_battery_when_built_then_matches_the_contract(self):
+        self.assertEqual(push.low_battery("1700000000", 105, 14, 1766316300), fixture("low_battery"))
+
     def test_given_every_fixture_when_read_then_each_is_a_built_message(self):
         self.assertEqual(
             sorted(path.stem for path in CONTRACT.glob("*.json")),
-            ["error", "finished", "gave_up", "resumed"],
+            ["error", "finished", "gave_up", "low_battery", "resumed"],
         )
 
     def test_given_any_message_when_built_then_every_data_value_is_a_string(self):

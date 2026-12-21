@@ -1,0 +1,13 @@
+{
+  "message": {
+    "topic": "bumper-cleaning",
+    "android": {"priority": "high"},
+    "data": {
+      "type": "low_battery",
+      "job": "1700000000",
+      "code": "105",
+      "battery": "14",
+      "at": "1766316300"
+    }
+  }
+}

@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    askToNotify()
+    if (savedInstanceState == null) askToNotify()
     setContent { BumperTheme { App(viewModel.session) } }
   }
 

@@ -14,9 +14,12 @@ spec:
         app: bumper-watcher
     spec:
       securityContext:
+        runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         - name: deps
           image: docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
@@ -24,11 +27,23 @@ spec:
           env:
             - name: HOME
               value: /tmp
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
           volumeMounts:
             - name: script
               mountPath: /app
             - name: deps
               mountPath: /deps
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: watcher
           image: docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
@@ -42,12 +57,19 @@ spec:
           env:
             - name: PYTHONPATH
               value: /deps
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
             - name: FCM_KEY_FILE
               value: /secret/fcm-key.json
             - name: MQTT_CA_FILE
               value: /secret/bumper-ca.pem
             - name: STATE_DIR
               value: /state
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           livenessProbe:
             httpGet: {path: /healthz, port: health}
             initialDelaySeconds: 30
@@ -71,6 +93,8 @@ spec:
           configMap:
             name: bumper-watcher-script
         - name: deps
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
         - name: secret
           secret:

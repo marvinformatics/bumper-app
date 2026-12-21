@@ -1,8 +1,9 @@
 import json
 import unittest
+import urllib.error
 import urllib.parse
 
-from fcm import Fcm
+from fcm import RETRY_PAUSE, Fcm
 
 KEY = {"project_id": "test-project", "client_email": "sender@test.invalid", "private_key": "not-a-key"}
 
@@ -11,13 +12,23 @@ class FakeGoogle:
     def __init__(self):
         self.calls = []
         self.tokens = 0
+        self.failures = []
 
     def post(self, url, body, headers):
         self.calls.append((url, body, headers))
         if url.endswith("/token"):
             self.tokens += 1
             return {"access_token": f"token-{self.tokens}", "expires_in": 3600}
+        if self.failures:
+            raise self.failures.pop(0)
         return {"name": "projects/test-project/messages/1"}
+
+    def sends(self):
+        return [headers["Authorization"] for url, _, headers in self.calls if url.endswith(":send")]
+
+
+def http_error(code):
+    return urllib.error.HTTPError("https://fcm.test", code, "failed", {}, None)
 
 
 class FcmTest(unittest.TestCase):
@@ -25,7 +36,10 @@ class FcmTest(unittest.TestCase):
         self.google = FakeGoogle()
         self.now = 1_000_000
         self.signed = []
-        self.underTest = Fcm(KEY, sign=self.sign, post=self.google.post, clock=lambda: self.now)
+        self.slept = []
+        self.underTest = Fcm(
+            KEY, sign=self.sign, post=self.google.post, clock=lambda: self.now, sleep=self.slept.append
+        )
 
     def sign(self, claims, private_key):
         self.signed.append((claims, private_key))
@@ -66,6 +80,47 @@ class FcmTest(unittest.TestCase):
 
         self.assertEqual(self.google.tokens, 2)
         self.assertEqual(self.google.calls[-1][2]["Authorization"], "Bearer token-2")
+
+    def test_given_a_token_google_no_longer_takes_when_sent_then_a_new_token_and_one_more_send(self):
+        self.underTest.send({"message": {}})
+        self.google.failures = [http_error(401)]
+
+        self.underTest.send({"message": {}})
+
+        self.assertEqual(self.google.sends(), ["Bearer token-1", "Bearer token-1", "Bearer token-2"])
+        self.assertEqual(self.slept, [])
+
+    def test_given_a_server_error_when_sent_then_one_more_send_after_a_pause(self):
+        self.google.failures = [http_error(503)]
+
+        self.underTest.send({"message": {}})
+
+        self.assertEqual(len(self.google.sends()), 2)
+        self.assertEqual(self.slept, [RETRY_PAUSE])
+
+    def test_given_no_connection_when_sent_then_one_more_send_after_a_pause(self):
+        self.google.failures = [urllib.error.URLError("unreachable")]
+
+        self.underTest.send({"message": {}})
+
+        self.assertEqual(len(self.google.sends()), 2)
+        self.assertEqual(self.slept, [RETRY_PAUSE])
+
+    def test_given_two_server_errors_when_sent_then_the_second_is_raised(self):
+        self.google.failures = [http_error(503), http_error(502)]
+
+        with self.assertRaises(urllib.error.HTTPError):
+            self.underTest.send({"message": {}})
+
+        self.assertEqual(len(self.google.sends()), 2)
+
+    def test_given_a_bad_request_when_sent_then_raised_without_another_send(self):
+        self.google.failures = [http_error(400)]
+
+        with self.assertRaises(urllib.error.HTTPError):
+            self.underTest.send({"message": {}})
+
+        self.assertEqual(len(self.google.sends()), 1)
 
 
 if __name__ == "__main__":

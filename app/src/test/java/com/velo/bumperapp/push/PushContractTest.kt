@@ -43,16 +43,27 @@ class PushContractTest {
   }
 
   @Test
+  fun givenTheLowBatteryFixture_whenRead_thenGivesTheCodeAndBattery() {
+    assertThat(parsed("low_battery")).isEqualTo(PushMessage.LowBattery("1700000000", 105, 14))
+  }
+
+  @Test
   fun givenEveryFixture_whenListed_thenEachIsOneThisTestReads() {
     val names = Files.list(contract).use { files -> files.map { it.name }.toList() }
 
     assertThat(names)
-        .containsExactlyInAnyOrder("finished.json", "error.json", "resumed.json", "gave_up.json")
+        .containsExactlyInAnyOrder(
+            "finished.json",
+            "error.json",
+            "resumed.json",
+            "low_battery.json",
+            "gave_up.json",
+        )
   }
 
   @Test
   fun givenEveryFixture_whenRead_thenGoesToTheTopicTheAppSubscribesTo() {
-    listOf("finished", "error", "resumed", "gave_up").forEach {
+    listOf("finished", "error", "resumed", "low_battery", "gave_up").forEach {
       assertThat(fixture(it)["topic"].asString).`as`(it).isEqualTo(Push.TOPIC)
     }
   }

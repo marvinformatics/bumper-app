@@ -55,6 +55,17 @@ class NotifierTest {
   }
 
   @Test
+  fun givenAnErrorOnLowBattery_whenShown_thenSaysWhyItWasNotResumed() {
+    Notifier.show(app, PushMessage.LowBattery("job-1", 105, 14))
+
+    val underTest = shown().single()
+    assertThat(underTest.title()).isEqualTo("Not resumed: battery low")
+    assertThat(underTest.text())
+        .isEqualTo("Stuck. Battery at 14%, so it should head to the dock to recharge.")
+    assertThat(underTest.channelId).isEqualTo(Notifier.PROBLEMS)
+  }
+
+  @Test
   fun givenAnError_whenTheJobResumesThenGivesUp_thenOnlyTheLatestProblemStays() {
     Notifier.show(app, PushMessage.Error("job-1", 105))
     Notifier.show(app, PushMessage.Resumed("job-1", 105, 1, 2))

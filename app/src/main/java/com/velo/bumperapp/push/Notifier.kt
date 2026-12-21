@@ -69,6 +69,7 @@ object Notifier {
             is PushMessage.Finished -> R.string.push_finished_title
             is PushMessage.Error -> R.string.push_error_title
             is PushMessage.Resumed -> R.string.push_resumed_title
+            is PushMessage.LowBattery -> R.string.push_low_battery_title
             is PushMessage.GaveUp -> R.string.push_gave_up_title
           }
       )
@@ -84,6 +85,12 @@ object Notifier {
                 RobotErrors.of(context, message.code),
                 message.attempt,
                 message.tries,
+            )
+        is PushMessage.LowBattery ->
+            context.getString(
+                R.string.push_low_battery_text,
+                RobotErrors.of(context, message.code),
+                message.battery,
             )
         is PushMessage.GaveUp ->
             context.getString(
