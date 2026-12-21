@@ -156,3 +156,10 @@ Nothing; it designs the notification part of
   ignore errors that flap on and off, and make the health checks honest.
 - A robot stuck on its way to the dock gets two "return to dock" tries
   instead ([manager call](push-calls.md)).
+- Its fourth review asked for changes, with two must-fix bugs: a successful
+  resume could lose its push, and finding another job running at the REST
+  check sent nothing.
+- A mid-job recharge counts as healthy: no push and no retry
+  ([manager call](push-calls.md)). Whether that also drops the push the owner
+  asked for on a low-battery stop is open ([conflicts](../conflicts.md)).
+- At deploy, the watcher gets the owner's time zone through its ConfigMap.

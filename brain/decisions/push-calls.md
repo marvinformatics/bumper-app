@@ -76,6 +76,26 @@ The owner approved this call after it was raised as a conflict
   a robot that was heading home.
 - Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12).
 
+## A mid-job recharge is healthy
+
+- Call: when the robot reports motion `goCharging` while a clean is running,
+  the watcher treats it as healthy: it clears the error, with no push and no
+  retry.
+- Reason: the robot heads to the dock to recharge mid-clean on its own and
+  carries on afterwards, so it needs no rescue.
+- Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12).
+  Open where it overlaps the owner's low-battery answer
+  ([conflicts](../conflicts.md)).
+
+## The watcher uses the owner's time zone
+
+- Call: at deploy, the watcher gets the owner's time zone through its
+  ConfigMap.
+- Reason: push times and the cleaning log must read in the owner's local
+  time.
+- Applied: the watcher's deploy, in
+  [#12](https://github.com/marvinformatics/bumper-app/pull/12).
+
 ## The listener and the watcher connect as Bumper clients
 
 - Call: the listener and the watcher connect to Bumper's broker as

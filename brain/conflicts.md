@@ -10,7 +10,18 @@ How entries are written: [AGENTS.md](AGENTS.md#recording-a-conflict).
 
 ## Open, needs the owner
 
-None.
+### A push for a low-battery recharge mid-clean
+
+- 2026-12-21, owner, dialog answer "Skip low battery (Recommended)", option
+  text: "Every other error still gets the 2 resumes, 5 minutes apart. For low
+  battery (or <20%), no resume, just a push. The robot normally heads to the
+  dock to recharge on its own." Asks for: a push on a low-battery stop.
+- 2026-12-21, manager call, not an owner order: a mid-job recharge, with the
+  robot reporting motion `goCharging` while cleaning, counts as healthy; the
+  error is cleared with no push and no retry. Asks for: no push.
+- Open, needs the owner: when the recharge follows a low-battery error, the
+  two disagree on the push. Until the owner answers, a low-battery error
+  still gets its push.
 
 ## Resolved
 
