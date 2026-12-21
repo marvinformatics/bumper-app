@@ -1,5 +1,6 @@
 package com.velo.bumperapp.ui
 
+import java.util.concurrent.CountDownLatch
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Runnable
 import org.assertj.core.api.Assertions.assertThat
@@ -17,11 +18,23 @@ class IdlingDispatcherTest {
   @Test
   fun givenABlockHeldAtTheGate_whenTheGateOpens_thenTheDispatcherIsBusyBeforeTheBlockResumes() {
     val gate = underTest.Gate()
-    underTest.dispatch(EmptyCoroutineContext, Runnable { gate.pass(60_000) })
+    val finish = CountDownLatch(1)
+    underTest.dispatch(
+        EmptyCoroutineContext,
+        Runnable {
+          gate.pass(60_000)
+          finish.await()
+        },
+    )
     while (!underTest.isIdleNow) Thread.onSpinWait()
 
-    gate.open()
+    try {
+      gate.open()
 
-    assertThat(underTest.isIdleNow).isFalse()
+      assertThat(underTest.isIdleNow).isFalse()
+    } finally {
+      finish.countDown()
+    }
+    while (!underTest.isIdleNow) Thread.onSpinWait()
   }
 }
