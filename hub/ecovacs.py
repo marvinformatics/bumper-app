@@ -1,6 +1,7 @@
 """The Ecovacs driver: every call the app made to Bumper, behind the neutral API."""
 
 import hashlib
+import http.client
 import json
 import logging
 import random
@@ -44,6 +45,10 @@ CONTROLS = {
 }
 PARALLEL_CALLS = 4
 DAYS = 7
+REACH_MM = 20000
+MIN_MM = 300
+SNAP_MM = ecovacs_map.CELL_MM
+ZONE_LIMIT = 20
 
 
 class Refused(Exception):
@@ -73,7 +78,7 @@ class Link:
             answer = self._post(f"{self._base}{path}", body)
         except urllib.error.HTTPError as e:
             raise errors.unreachable(f"Bumper answered HTTP {e.code}") from e
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, http.client.HTTPException) as e:
             raise errors.unreachable(f"Bumper didn't answer: {e}") from e
         if not isinstance(answer, dict):
             raise errors.unreachable("Bumper answered something other than a JSON object")
@@ -175,7 +180,9 @@ def status_of(clean, charge, battery, error, stats):
 
 
 def settings_of(reads):
-    speed, water, count, block, volume = (reads.get(n) for n in ("getSpeed", "getWaterInfo", "getCleanCount", "getBlock", "getVolume"))
+    speed, water, count, block, volume, network = (
+        reads.get(n) for n in ("getSpeed", "getWaterInfo", "getCleanCount", "getBlock", "getVolume", "getNetInfo")
+    )
     fan = _int((speed or {}).get("speed"))
     amount = _int((water or {}).get("amount"))
     return {
@@ -195,6 +202,7 @@ def settings_of(reads):
         "switches": {
             key: _flag(reads[name].get("enable")) for key, name in SWITCH_READS.items() if reads.get(name)
         },
+        "network": {key: str(network.get(key, "")) for key in ("ssid", "ip", "mac", "rssi")} if network else None,
     }
 
 
@@ -335,6 +343,8 @@ class Ecovacs:
             if not _points(corners, 2):
                 raise errors.bad_request("area_mm needs two corners, [[x, y], [x, y]]")
             (x1, y1), (x2, y2) = corners
+            if abs(x1 - x2) < MIN_MM or abs(y1 - y2) < MIN_MM:
+                raise errors.bad_request(f"an area is at least {MIN_MM} mm on each side")
             content = {"type": "customArea", "value": f"{min(x1, x2)},{min(y1, y2)},{max(x1, x2)},{max(y1, y2)};"}
         elif mode == "spot":
             raise errors.unsupported("this robot has no spot cleaning")
@@ -349,7 +359,7 @@ class Ecovacs:
         return self.status()
 
     def settings(self):
-        names = ["getSpeed", "getWaterInfo", "getCleanCount", "getBlock", "getVolume", *SWITCH_READS.values()]
+        names = ["getSpeed", "getWaterInfo", "getCleanCount", "getBlock", "getVolume", "getNetInfo", *SWITCH_READS.values()]
         answers = self._all([lambda n=n: self._optional_object(n) for n in names])
         return settings_of(dict(zip(names, answers)))
 
@@ -478,7 +488,7 @@ class Ecovacs:
         answer = self._read("getPos_V2", {"mid": mid, "type": ["chargePos", "deebotPos"]})
 
         def point(p):
-            return [_int(p.get("x")) or 0, _int(p.get("y")) or 0] if isinstance(p, dict) and _int(p.get("invalid")) == 0 else None
+            return [_int(p.get("x")) or 0, _int(p.get("y")) or 0] if isinstance(p, dict) and _int(p.get("invalid", 0)) == 0 else None
 
         dock = answer.get("chargePos")
         return {"robot": point(answer.get("deebotPos")), "dock": point(dock[0] if isinstance(dock, list) and dock else dock)}
@@ -523,6 +533,9 @@ class Ecovacs:
         except errors.ApiError as e:
             error = errors.unreachable("zones_unknown") if e.code == "unreachable" else e
             raise self._with_read_back(error, lambda: self._zones_now(mid)) from e
+        except Exception as e:
+            log.exception("a zone write ended with no answer")
+            raise self._with_read_back(errors.unreachable("zones_unknown"), lambda: self._zones_now(mid)) from e
         return self._zones_now(mid)
 
     def _zones_now(self, mid):
@@ -531,12 +544,14 @@ class Ecovacs:
 
     @staticmethod
     def _zone_changes(current, wanted):
+        if len(wanted) > ZONE_LIMIT:
+            raise errors.bad_request(f"at most {ZONE_LIMIT} zones")
         by_id = {z["id"]: z for z in current}
         writes, kept = [], set()
         for zone in wanted:
             if not isinstance(zone, dict) or zone.get("kind", "no_go") != "no_go" or not _points(zone.get("polygon_mm"), None):
-                raise errors.bad_request("each zone needs kind no_go and polygon_mm, a list of [x, y]")
-            zone_id = zone.get("id")
+                raise errors.bad_request(f"each zone needs kind no_go and polygon_mm, a list of [x, y] within {REACH_MM} mm")
+            zone_id = _optional_text(zone.get("id"), "a zone's id") or None
             original = by_id.get(zone_id) if zone_id is not None else None
             if zone_id is not None and original is None:
                 raise errors.bad_request(f"no zone {zone_id} on the list the etag names")
@@ -549,7 +564,7 @@ class Ecovacs:
                     continue
             if rect is None:
                 raise errors.bad_request("a new or changed zone must be an axis-aligned rectangle")
-            writes.append((original, rect))
+            writes.append((original, _shaped(rect)))
         return writes, [z for z in current if z["id"] not in kept]
 
     def _write_zone(self, mid, original, rect):
@@ -613,6 +628,9 @@ class Ecovacs:
                     self._call("setSched_V2", {"act": "del", "sid": sid})
         except errors.ApiError as e:
             raise self._with_read_back(e, self.schedules)
+        except Exception as e:
+            log.exception("a schedule write ended with no answer")
+            raise self._with_read_back(errors.unreachable("schedules_unknown"), self.schedules) from e
         return self.schedules()
 
     def _add_schedule(self, schedule):
@@ -633,7 +651,20 @@ class Ecovacs:
 def _points(value, count):
     if not isinstance(value, list) or (count is not None and len(value) != count) or not value:
         return False
-    return all(isinstance(p, list) and len(p) == 2 and all(type(v) is int for v in p) for p in value)
+    return all(isinstance(p, list) and len(p) == 2 and all(type(v) is int and abs(v) <= REACH_MM for v in p) for p in value)
+
+
+def _optional_text(value, what):
+    if value is not None and (not isinstance(value, str) or not value):
+        raise errors.bad_request(f"{what} is a non-empty string, or left out")
+    return value or ""
+
+
+def _shaped(rect):
+    left, bottom, right, top = rect
+    if any(v % SNAP_MM for v in rect) or right - left < MIN_MM or top - bottom < MIN_MM:
+        raise errors.bad_request(f"a zone's corners are on {SNAP_MM} mm lines, and it is at least {MIN_MM} mm on each side")
+    return rect
 
 
 def _schedule_request(schedule):
@@ -647,13 +678,13 @@ def _schedule_request(schedule):
     if mode == "rooms" and (not isinstance(rooms, list) or not rooms or not all(isinstance(r, str) and r for r in rooms)):
         raise errors.bad_request("a rooms schedule needs a list of room ids")
     return {
-        "id": schedule.get("id") or "",
+        "id": _optional_text(schedule.get("id"), "a schedule's id"),
         "enabled": schedule["enabled"],
         "days": days,
         "time": at,
         "mode": mode,
         "rooms": rooms if mode == "rooms" else [],
-        "map": schedule.get("map") or "",
+        "map": _optional_text(schedule.get("map"), "a schedule's map"),
     }
 
 

@@ -53,11 +53,14 @@ Each call below is under `/api/v1/robots/{id}/`, and the hub makes the same Bump
   - A changed zone is added first and read back. Only then is the old one deleted, if it is still there; zones left out are deleted last.
   - A zone that isn't stored gets `409` `refused` with `zone_not_stored`. A write with an unknown outcome gets `502` with `zones_unknown`.
   - Every zone error carries the list read back and its new `etag`.
-  - Only rectangles can be added or changed; other shapes can be kept or deleted.
+  - Only rectangles can be added or changed, with corners on 50 mm lines and at least 300 mm on each side, as the app's editor makes them; other shapes can be kept or deleted.
+  - A list holds at most 20 zones, and every coordinate is within 20000 mm of the origin. An area to clean is also at least 300 mm on each side. Each request is checked whole before the first write.
 - **Schedules.** The list is sent whole, with the `etag` it was read with, and a stale `etag` gets `409` `changed` with `schedules_changed`.
   - A changed schedule is sent as the robot's own copy with only the changed fields, so the keys the hub doesn't know stay.
   - A new one goes on the map in use, and with no map it gets `409` `refused` with `no_map`.
-- **Room names.** Names are kept in `rooms.json` on the state volume, by robot, map and room.
+  - A write with an unknown outcome gets `502` with `schedules_unknown`, carrying the list read back.
+- **Settings.** `network` (SSID, IP, MAC and signal) is read-only, as are `mop_attached` and `volume_max`.
+- **Room names.** Names are kept in `rooms.json` on the state volume, by robot, map and room: at most 8 maps a robot, the oldest dropped first, and 128 named rooms a map, with ids and names of at most 64 characters. When `rooms.json` can't be read, the hub answers `500` and leaves the file as it is.
 
 The watcher's pushes carry `robot`, the robot's id.
 
@@ -98,7 +101,7 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `PUBLIC_URL`: the public API's address, given to each phone when it pairs;
   - `LAN_CLIENTS`: the home subnets, comma-separated CIDRs;
   - `LAN_DENY`: the nodes' addresses and the cluster's pod and service ranges, comma-separated CIDRs;
-  - `TZ`, optional: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` the commands carry. Without it the pod runs on UTC.
+  - `TZ`, required: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` every command carries; `api` gets it through `envFrom`. Without it the pod runs on UTC, and the robot reads its schedules and do not disturb an offset off.
 - Secret `hub-secret`:
   - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;
   - `bumper-ca.pem`: Bumper's CA certificate, its `ca.crt`, which holds that single certificate. Never `ca.pem`, which is a bundle, and never a `*.key` file. The broker's certificate is checked against it, but not its name;

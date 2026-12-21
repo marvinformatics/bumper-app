@@ -16,7 +16,7 @@ EMPTY_PIECE = "1295764014"
 ROOM_BYTES = 1 << 20
 MEMORY_LIMIT = 4 << 20
 FLOOR, WALL, CARPET = 1, 2, 3
-UNKNOWN_CELL, NEUTRAL_FLOOR, NEUTRAL_WALL, FIRST_ROOM = 0, 1, 2, 3
+UNKNOWN_CELL, NEUTRAL_FLOOR, NEUTRAL_WALL, NEUTRAL_CARPET, FIRST_ROOM = 0, 1, 2, 3, 4
 NUMBER = re.compile(r"-?\d+")
 
 
@@ -62,9 +62,11 @@ class Grid:
 def parse_points(text):
     points = []
     for pair in text.split(";"):
-        xy = [int(v) for v in pair.split(",") if v.strip().lstrip("-").isdigit()]
-        if len(xy) == 2:
-            points.append(xy)
+        try:
+            x, y = (int(v) for v in pair.split(","))
+        except ValueError:
+            continue
+        points.append([x, y])
     return points
 
 
@@ -126,7 +128,7 @@ def neutral(mid, grid, rooms, zones, positions, names):
     row_min, row_max, col_min, col_max = frame
     width, height = row_max - row_min + 1, col_max - col_min + 1
     origin = [(row_min - ORIGIN) * CELL_MM, (col_min - ORIGIN) * CELL_MM]
-    kinds = {FLOOR: NEUTRAL_FLOOR, CARPET: NEUTRAL_FLOOR, WALL: NEUTRAL_WALL}
+    kinds = {FLOOR: NEUTRAL_FLOOR, CARPET: NEUTRAL_CARPET, WALL: NEUTRAL_WALL}
     cells = bytearray(width * height)
     for r in range(height):
         for c in range(width):

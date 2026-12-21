@@ -50,7 +50,7 @@ class GridTest(unittest.TestCase):
 
 class ShapesTest(unittest.TestCase):
     def test_given_room_points_when_parsed_then_pairs_and_junk_skipped(self):
-        self.assertEqual(ecovacs_map.parse_points("1,2;-3,4;x,5;6;"), [[1, 2], [-3, 4]])
+        self.assertEqual(ecovacs_map.parse_points("1,2;-3,4;x,5;6;--7,8;1,2,3; 9 ,10"), [[1, 2], [-3, 4], [9, 10]])
 
     def test_given_a_zone_when_parsed_then_pairs_and_odd_counts_rejected(self):
         self.assertEqual(ecovacs_map.parse_zone("[1,-2,3,4]"), [[1, -2], [3, 4]])
@@ -91,7 +91,7 @@ class NeutralTest(unittest.TestCase):
         answer = ecovacs_map.neutral("m", self.grid(value, index=28), [], [], {}, {})
 
         self.assertEqual((answer["width"], answer["height"], answer["origin_mm"]), (2, 2, [-5000, 0]))
-        self.assertEqual(cells(answer), [[1, 1], [2, 0]])
+        self.assertEqual(cells(answer), [[1, 3], [2, 0]])
 
     def test_given_two_rooms_when_made_neutral_then_floor_inside_each_is_its_index(self):
         grid = self.grid(lambda r, c: 0 if r > 3 or c > 3 else ecovacs_map.WALL if c == 3 else ecovacs_map.FLOOR)
@@ -99,7 +99,7 @@ class NeutralTest(unittest.TestCase):
 
         answer = ecovacs_map.neutral("m", grid, rooms, [], {}, {"8": "Den"})
 
-        self.assertEqual(cells(answer), [[3, 3, 4, 4], [3, 3, 4, 4], [3, 3, 4, 4], [2, 2, 2, 2]])
+        self.assertEqual(cells(answer), [[4, 4, 5, 5], [4, 4, 5, 5], [4, 4, 5, 5], [2, 2, 2, 2]])
         self.assertEqual([(r["id"], r["name"]) for r in answer["rooms"]], [("7", ""), ("8", "Den")])
 
     def test_given_an_empty_grid_when_made_neutral_then_none(self):

@@ -29,6 +29,8 @@ def piece(value):
 def small_piece(row, col):
     if row > 3 or col > 2:
         return 0
+    if (row, col) == (2, 2):
+        return ecovacs_map.CARPET
     return ecovacs_map.WALL if row == 3 else ecovacs_map.FLOOR
 
 

@@ -1,4 +1,5 @@
 import base64
+import http.client
 import json
 import threading
 import unittest
@@ -43,7 +44,13 @@ class LinkTest(unittest.TestCase):
         )
 
     def test_given_bumper_down_or_failing_when_called_then_unreachable(self):
-        for failure in (ConnectionRefusedError("down"), urllib.error.HTTPError("u", 500, "boom", {}, None), ValueError("not json")):
+        for failure in (
+            ConnectionRefusedError("down"),
+            urllib.error.HTTPError("u", 500, "boom", {}, None),
+            ValueError("not json"),
+            http.client.IncompleteRead(b"{"),
+            http.client.RemoteDisconnected("gone"),
+        ):
             with self.subTest(failure=failure):
                 fake = FakeBumper({"getBattery": failure})
                 with self.assertRaises(errors.ApiError) as raised:
@@ -114,7 +121,7 @@ class CleanTest(unittest.TestCase):
         )
         self.assertEqual(
             self.clean(contract("clean_area_request")),
-            [{"act": "start", "content": {"type": "customArea", "value": "-300,200,100,400;"}}],
+            [{"act": "start", "content": {"type": "customArea", "value": "-300,200,100,600;"}}],
         )
 
     def test_given_spot_when_started_then_unsupported(self):
@@ -133,6 +140,9 @@ class CleanTest(unittest.TestCase):
             {"mode": "area", "area_mm": [[1, 2]]},
             {"mode": "area", "area_mm": [[1, 2], [3, "4"]]},
             {"mode": "area", "area_mm": [[1, 2], [3, True]]},
+            {"mode": "area", "area_mm": [[0, 0], [250, 300]]},
+            {"mode": "area", "area_mm": [[0, 0], [300, 299]]},
+            {"mode": "area", "area_mm": [[0, 0], [300, 20050]]},
         ):
             with self.subTest(request=request):
                 fake = FakeBumper()
@@ -172,6 +182,7 @@ class SettingsTest(unittest.TestCase):
                 "volume": None,
                 "volume_max": 10,
                 "switches": {},
+                "network": None,
             },
         )
 
@@ -284,8 +295,8 @@ class MapTest(unittest.TestCase):
 
         raw = base64.b64decode(answer["cells"])
         self.assertEqual((answer["width"], answer["height"], answer["origin_mm"]), (200, 200, [-5000, -5000]))
-        self.assertEqual([raw[95 * 200 + 95], raw[50 * 200 + 50], raw[150 * 200 + 150], raw[50 * 200 + 150]], [3, 1, 2, 0])
-        self.assertEqual(raw.count(3), 100)
+        self.assertEqual([raw[95 * 200 + 95], raw[50 * 200 + 50], raw[150 * 200 + 150], raw[50 * 200 + 150]], [4, 1, 2, 0])
+        self.assertEqual(raw.count(4), 100)
         self.assertEqual(sorted(d["pieceIndex"] for d in fake.sent("getMinorMap")), [27, 36])
         self.assertEqual(answer["rooms"], [{"id": "4", "name": "", "center_mm": [0, 0]}])
 
@@ -318,6 +329,12 @@ class MapTest(unittest.TestCase):
         fake.answers["getPos_V2"] = {"deebotPos": {"x": 1, "y": 2, "invalid": 1}, "chargePos": []}
 
         self.assertEqual(robot(fake).positions(), {"map": "mid-1", "robot_mm": None, "dock_mm": None})
+
+    def test_given_positions_without_an_invalid_flag_when_read_then_valid_as_in_the_app(self):
+        fake = FakeBumper(map_answers())
+        fake.answers["getPos_V2"] = {"deebotPos": {"x": 1, "y": 2}, "chargePos": [{"x": 3, "y": 4}]}
+
+        self.assertEqual(robot(fake).positions(), {"map": "mid-1", "robot_mm": [1, 2], "dock_mm": [3, 4]})
 
 
 class ZonesTest(unittest.TestCase):
@@ -356,15 +373,15 @@ class ZonesTest(unittest.TestCase):
         self.assertEqual(
             self.writes(),
             [
-                {"act": "add", "mid": "mid-1", "type": "vw", "value": "[0,0,0,150,150,150,150,0]"},
+                {"act": "add", "mid": "mid-1", "type": "vw", "value": "[0,0,0,300,300,300,300,0]"},
                 {"act": "del", "mid": "mid-1", "type": "vw", "mssid": "0"},
-                {"act": "add", "mid": "mid-1", "type": "vw", "value": "[200,0,200,100,300,100,300,0]"},
+                {"act": "add", "mid": "mid-1", "type": "vw", "value": "[400,0,400,300,700,300,700,0]"},
                 {"act": "del", "mid": "mid-1", "type": "vw", "mssid": "2"},
             ],
         )
         self.assertEqual(
             [(z["id"], z["polygon_mm"]) for z in answer["zones"]],
-            [("10", [[0, 0], [0, 150], [150, 150], [150, 0]]), ("11", [[200, 0], [200, 100], [300, 100], [300, 0]])],
+            [("10", [[0, 0], [0, 300], [300, 300], [300, 0]]), ("11", [[400, 0], [400, 300], [700, 300], [700, 0]])],
         )
         self.assertEqual(answer["etag"], self.underTest.zones()["etag"])
 
@@ -459,9 +476,13 @@ class ZonesTest(unittest.TestCase):
         entered = threading.Event()
         release = threading.Event()
 
+        order = []
+
         def slow_add(data):
+            order.append(("in", threading.current_thread().name))
             entered.set()
             release.wait(5)
+            order.append(("out", threading.current_thread().name))
             return self.set_subset(data)
 
         self.fake.answers["setMapSubSet"] = slow_add
@@ -478,6 +499,29 @@ class ZonesTest(unittest.TestCase):
         other.join(5)
 
         self.assertEqual((second["error"].code, second["error"].detail), ("changed", "zones_changed"))
+        self.assertEqual({name for _, name in order}, {first.name})
+        self.assertEqual([step for step, _ in order], ["in", "out"] * 4)
+
+    def test_given_a_cut_off_answer_during_a_write_when_put_then_zones_unknown_with_the_read_back(self):
+        def add_then_cut(data):
+            self.set_subset(data)
+            raise http.client.IncompleteRead(b"{")
+
+        self.fake.answers["setMapSubSet"] = add_then_cut
+
+        error = self.raised(contract("zones_request"))
+
+        self.assertEqual((error.status, error.detail), (502, "zones_unknown"))
+        self.assertEqual(error.body()["etag"], self.underTest.zones()["etag"])
+
+    def test_given_any_other_failure_during_a_write_when_put_then_zones_unknown_logged_with_the_read_back(self):
+        self.fake.answers["setMapSubSet"] = RuntimeError("bug")
+
+        with self.assertLogs("hub.ecovacs", "ERROR"):
+            error = self.raised(contract("zones_request"))
+
+        self.assertEqual((error.status, error.detail), (502, "zones_unknown"))
+        self.assertEqual(error.body()["zones"], contract("zones")["zones"])
 
     def test_given_a_refused_write_when_put_then_refused(self):
         self.fake.answers["setMapSubSet"] = Fail("full", code=5)
@@ -497,15 +541,22 @@ class ZonesTest(unittest.TestCase):
 
     def test_given_bad_requests_when_put_then_400_and_nothing_written(self):
         etag = contract("zones")["etag"]
-        square = [[0, 0], [0, 1], [1, 1], [1, 0]]
+        square = [[0, 0], [0, 300], [300, 300], [300, 0]]
+        good = {"polygon_mm": [[400, 0], [400, 300], [700, 300], [700, 0]]}
         for request in (
             {"zones": []},
             {"etag": etag},
             {"etag": etag, "zones": [{"kind": "no_mop", "polygon_mm": square}]},
-            {"etag": etag, "zones": [{"polygon_mm": [[0, 0], [1, 1], [2, 0]]}]},
+            {"etag": etag, "zones": [{"polygon_mm": [[0, 0], [300, 300], [600, 0]]}]},
             {"etag": etag, "zones": [{"polygon_mm": [[0, 0], [0, "1"]]}]},
             {"etag": etag, "zones": [{"id": "9", "polygon_mm": square}]},
+            {"etag": etag, "zones": [{"id": 0, "polygon_mm": square}]},
+            {"etag": etag, "zones": [{"id": "", "polygon_mm": square}]},
             {"etag": etag, "zones": [{"id": "0", "polygon_mm": square}, {"id": "0", "polygon_mm": square}]},
+            {"etag": etag, "zones": [good, {"polygon_mm": [[0, 0], [0, 250], [300, 250], [300, 0]]}]},
+            {"etag": etag, "zones": [good, {"polygon_mm": [[0, 10], [0, 310], [300, 310], [300, 10]]}]},
+            {"etag": etag, "zones": [good, {"polygon_mm": [[19800, 0], [19800, 300], [20050, 300], [20050, 0]]}]},
+            {"etag": etag, "zones": [{"polygon_mm": [[x, 0], [x, 300], [x + 300, 300], [x + 300, 0]]} for x in range(0, 21 * 400, 400)]},
         ):
             with self.subTest(request=request):
                 self.assertEqual(self.raised(request).status, 400)
@@ -597,6 +648,16 @@ class SchedulesTest(unittest.TestCase):
         self.assertEqual(raised.exception.code, "refused")
         self.assertEqual(raised.exception.body()["etag"], contract("schedules")["etag"])
 
+    def test_given_a_failure_with_no_answer_during_a_write_when_put_then_schedules_unknown_with_the_read_back(self):
+        self.fake.answers["setSched_V2"] = RuntimeError("bug")
+
+        with self.assertLogs("hub.ecovacs", "ERROR"):
+            with self.assertRaises(errors.ApiError) as raised:
+                self.underTest.put_schedules(contract("schedules_request"))
+
+        self.assertEqual((raised.exception.status, raised.exception.detail), (502, "schedules_unknown"))
+        self.assertEqual(raised.exception.body()["schedules"], contract("schedules")["schedules"])
+
     def test_given_an_add_with_no_map_when_put_then_refused_no_map(self):
         self.fake.answers["getCachedMapInfo"] = {"info": []}
         request = self.underTest.schedules()
@@ -628,10 +689,13 @@ class SchedulesTest(unittest.TestCase):
             {**good, "mode": "other"},
             {**good, "mode": "rooms", "rooms": []},
             {**good, "id": "999"},
+            {**good, "id": 17000000000010},
+            {**good, "id": ""},
+            {**good, "map": 5},
         ):
             with self.subTest(schedule=schedule):
                 with self.assertRaises(errors.ApiError) as raised:
-                    self.underTest.put_schedules({"etag": etag, "schedules": [schedule]})
+                    self.underTest.put_schedules({"etag": etag, "schedules": [good, schedule]})
                 self.assertEqual(raised.exception.status, 400)
         self.assertEqual(self.writes(), [])
 
