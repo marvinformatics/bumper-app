@@ -150,3 +150,9 @@ Nothing; it designs the notification part of
   review asked for changes, chiefly resume safety: resume only a live paused
   or errored job, checked over REST right before sending, and a crash-proof
   state file ([master plan](../plan/master-plan.md)).
+- Its third review asked for changes. The main one: resume only when the
+  robot reports motion "pause" for the same job; any other state gets a "not
+  resumed, needs you" push. Also: read the robot before pushing "gave up",
+  ignore errors that flap on and off, and make the health checks honest.
+- A robot stuck on its way to the dock gets two "return to dock" tries
+  instead ([manager call](push-calls.md)).

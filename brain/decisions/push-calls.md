@@ -65,6 +65,17 @@ The owner approved this call after it was raised as a conflict
   the watcher did on its own.
 - Applied: the watcher, when it lands.
 
+## A robot stuck on its way to the dock gets the same two tries
+
+- Call: when the robot is stuck while returning to the dock, the watcher
+  retries with a "return to dock" command instead of a clean resume: at most
+  two tries, five minutes apart, with the same battery gate and the same REST
+  check right before sending.
+- Reason: the owner's "Any error. 2 tries. 5 minutes interval between tries"
+  covers this error too, and resuming a clean would be the wrong command for
+  a robot that was heading home.
+- Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12).
+
 ## The listener and the watcher connect as Bumper clients
 
 - Call: the listener and the watcher connect to Bumper's broker as
