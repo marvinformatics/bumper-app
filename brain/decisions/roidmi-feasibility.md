@@ -10,6 +10,7 @@ sources:
   - owner 2026-12-21 "FWIW, roidmi is running scheduled run now"
   - owner 2026-12-21 "It's a roidmi eve. What is this token you want saved?"
   - owner 2026-12-21 "Can you run out for me and I do remote sign in from my phone?"
+  - owner 2026-12-21 "Done", approving the Xiaomi sign-in
 ---
 
 # The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
@@ -58,11 +59,10 @@ works at all before anything is built.
 No network details of the robot are recorded.
 
 - 2026-12-21: "It's a roidmi eve. What is this token you want saved?" The
-  owner confirms the robot is a ROIDMI EVE. The exact miio model id is still
-  to confirm from the cloud listing; `roidmi.vacuum.v60` (EVE Plus) was the
-  earlier guess. The owner asked what the token is, and the manager
-  explained it.
-- python-miio supports its local control.
+  owner confirms the robot is a ROIDMI EVE, and the cloud listing confirms
+  the model id `roidmi.vacuum.v60`. The owner asked what the token is, and the
+  manager explained it.
+- python-miio supports its local control (`RoidmiVacuumMiot`).
 - Its map is cloud-only, and there is no Valetudo or root path.
 - Cutting it off from the cloud needs firewall REJECT rules, not DROP.
 
@@ -84,12 +84,24 @@ must be a season with this information)"
   included, cannot be intercepted.
 - The temporary proxy and redirect are being removed. The robot was offline
   for about a minute and reconnected on its own.
-- Local control through the device token is the only path left, so the
-  feasibility check still waits for the owner's token.
+- Local control through the device token is the only path left.
 - 2026-12-21: "FWIW, roidmi is running scheduled run now". The passive capture
   covers this scheduled run.
 - This is research under the feasibility check. The scope is still not
   widened.
+
+## Feasibility result
+
+- 2026-12-21: the owner approved the Xiaomi sign-in: "Done". The manager ran
+  the extractor; the token went into a private local key file and was never
+  printed, and the full device listing was deleted.
+- One read-only local status query over miio worked straight from the LAN.
+  It returned battery, state (charging), no faults, fan speed, and the last
+  clean's time and area.
+- Local control is feasible. Nothing was sent to the robot beyond that
+  status read.
+- The scope is not widened; that is the owner's call, on the bridge, app and
+  lockdown plan.
 
 ## Replaced
 
@@ -98,5 +110,6 @@ must be a season with this information)"
 
 ## Applied
 
-The manager is reading the token extractor before running it, with the owner
-approving the sign-in from the phone ([master plan](../plan/master-plan.md)).
+The feasibility check is done, 2026-12-21: a read-only local status read
+worked, so local control is feasible. Widening the scope waits on the owner
+([master plan](../plan/master-plan.md)).
