@@ -37,4 +37,7 @@ Nothing.
 
 ## Applied
 
-Not yet ([master plan](../plan/master-plan.md)).
+Schedule editing merged 2026-12-21
+([#11](https://github.com/marvinformatics/bumper-app/pull/11)), so rc.2 is
+unblocked; it waits only on the owner's word
+([master plan](../plan/master-plan.md)).

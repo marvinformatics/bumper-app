@@ -164,4 +164,7 @@ Nothing; it designs the notification part of
 - At the 5-minute check after a non-battery error, a robot recharging
   mid-clean counts as healthy: no extra "needs you" push and no retry
   ([manager call](push-calls.md), [conflicts](../conflicts.md)).
+- Its fifth review asked for changes. The two tries count per error code
+  within a job, and a charging robot is never resumed or re-docked, only
+  pushed ([manager calls](push-calls.md)).
 - At deploy, the watcher gets the owner's time zone through its ConfigMap.

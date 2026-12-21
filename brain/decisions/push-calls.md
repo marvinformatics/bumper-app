@@ -89,6 +89,25 @@ The owner approved this call after it was raised as a conflict
   [conflicts](../conflicts.md)).
 - Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12).
 
+## The two tries count per error code within a job
+
+- Call: the watcher keeps a separate count of two tries for each error code
+  within a job, not one count for the whole job.
+- Reason: applies the owner's "Any error. 2 tries" (owner 2026-12-21) and
+  "Every other error still gets the 2 resumes" (owner 2026-12-21): a second,
+  different error in the same clean still gets its own two tries.
+- Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
+  after its fifth review.
+
+## A charging robot is never resumed or re-docked
+
+- Call: when the robot is charging, the watcher never sends a resume or a
+  "return to dock"; it pushes the error only.
+- Reason: a charging robot is already on the dock, and a command would pull
+  it off its charge; the push still lets the owner step in.
+- Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
+  after its fifth review.
+
 ## The watcher uses the owner's time zone
 
 - Call: at deploy, the watcher gets the owner's time zone through its

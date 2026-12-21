@@ -64,8 +64,9 @@ match, it stops and deletes the test schedule."
 
 ## Applied
 
-- Schedule editing is in
-  [#11](https://github.com/marvinformatics/bumper-app/pull/11). Its first
+- Schedule editing merged 2026-12-21 in
+  [#11](https://github.com/marvinformatics/bumper-app/pull/11), after its
+  fifth review and a manager check of the last diff. Its first
   fresh review asked for changes: rooms tied to the schedule's map, a fix for
   overwriting a stale schedule, the wire format for room plans, error paths,
   and accessibility.
