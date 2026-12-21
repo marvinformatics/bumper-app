@@ -8,6 +8,7 @@ sources:
   - owner 2026-12-21 "Can you capture roidmi traffic like you did you ecovac"
   - owner 2026-12-21 "You can run mitmproxy on [the owner's cluster]"
   - owner 2026-12-21 "FWIW, roidmi is running scheduled run now"
+  - owner 2026-12-21 "It's a roidmi eve. What is this token you want saved?"
 ---
 
 # The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
@@ -49,7 +50,11 @@ works at all before anything is built.
 
 No network details of the robot are recorded.
 
-- The model is likely `roidmi.vacuum.v60` (EVE Plus).
+- 2026-12-21: "It's a roidmi eve. What is this token you want saved?" The
+  owner confirms the robot is a ROIDMI EVE. The exact miio model id is still
+  to confirm from the cloud listing; `roidmi.vacuum.v60` (EVE Plus) was the
+  earlier guess. The owner asked what the token is, and the manager is
+  explaining it; the token step waits on that.
 - python-miio supports its local control.
 - Its map is cloud-only, and there is no Valetudo or root path.
 - Cutting it off from the cloud needs firewall REJECT rules, not DROP.
@@ -85,4 +90,5 @@ Nothing.
 
 ## Applied
 
-Waiting for the owner's token ([master plan](../plan/master-plan.md)).
+Waiting for the owner's token; the manager is explaining what it is
+([master plan](../plan/master-plan.md)).
