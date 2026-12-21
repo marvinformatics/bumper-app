@@ -12,6 +12,8 @@ sources:
   - owner 2026-12-21 "For robot stuck.... Can server resume cleaning in 5 minutes?"
   - owner dialog 2026-12-21 "Any error. 2 tries. 5 minutes interval between tries"
   - owner 2026-12-21 "Do a quick area clean now.. Faster this way"
+  - owner dialog 2026-12-21 "Skip low battery (Recommended)"
+  - https://github.com/marvinformatics/bumper-app/pull/12
 ---
 
 # Cleaning-finished notifications through Google push, from a watcher in this repo
@@ -78,6 +80,16 @@ tries. 5 minutes interval between tries". The owner chose this over the
 recommendation, after the warning that retries can grind a tangled brush or a
 hung wheel.
 
+Dialog 2026-12-21, "You chose auto-resume on any error. The push-watcher
+review found one case where that backfires: a low-battery stop. Resuming then
+sends a nearly dead robot back out, and it can die mid-floor instead of
+reaching the dock. Should the watcher skip the resume for low battery (or
+under 20% charge) and just push to tell you?": "Skip low battery
+(Recommended)". The option read: "Every other error still gets the 2
+resumes, 5 minutes apart. For low battery (or <20%), no resume, just a push.
+The robot normally heads to the dock to recharge on its own." This amends
+the "any error" answer above ([conflicts](../conflicts.md)).
+
 ## Reason
 
 The phone sleeps while the robot cleans, so only a push from a server reaches
@@ -103,10 +115,12 @@ it in time. The owner already has a Firebase project with FCM set up.
   ([conflicts](../conflicts.md)).
 - What the first capture showed, and how the watcher detects a finished
   clean, is in [how the T9 reports the end of a clean](../concepts/clean-end-detection.md).
-- When the robot hits any error during a job, the watcher sends the resume
+- When the robot hits an error during a job, the watcher sends the resume
   command itself, at most twice per job, five minutes apart. If the robot is
   still in error after the second try, it pushes "needs you". This makes the
   watcher send commands to the robot; it is no longer read-only.
+- A low-battery stop, or any error with the charge under 20%, gets no resume,
+  only a push; the robot normally heads to the dock on its own.
 - The watcher pushes on the first error, on each resume, and on the give-up
   ("needs you") ([manager call](push-calls.md)).
 - Pushes go through the owner's existing Firebase project. The app is added to
@@ -131,4 +145,8 @@ Nothing; it designs the notification part of
 
 ## Applied
 
-Not yet ([master plan](../plan/master-plan.md)).
+- The watcher is in
+  [#12](https://github.com/marvinformatics/bumper-app/pull/12). Its first
+  review asked for changes, chiefly resume safety: resume only a live paused
+  or errored job, checked over REST right before sending, and a crash-proof
+  state file ([master plan](../plan/master-plan.md)).

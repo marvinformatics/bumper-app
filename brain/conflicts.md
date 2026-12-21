@@ -14,6 +14,18 @@ None.
 
 ## Resolved
 
+### Auto-resume on a low-battery stop
+
+- 2026-12-21, dialog answer "Any error. 2 tries. 5 minutes interval between
+  tries". Asked for: a resume after every error.
+- 2026-12-21, dialog answer "Skip low battery (Recommended)", after the
+  watcher's review found that resuming a low-battery stop sends a nearly dead
+  robot back out. Asked for: no resume for low battery or under 20% charge,
+  only a push.
+- Resolution, by the owner, the same day: the later answer amends the first;
+  every other error keeps the two resumes. Applied in
+  [push notifications](decisions/push-notifications.md).
+
 ### What the overnight listener may log
 
 - 2026-12-21, the owner approved, in the dialog "For the cleaning-finished
