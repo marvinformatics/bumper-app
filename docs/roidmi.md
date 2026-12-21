@@ -115,7 +115,7 @@ The robot's events go only to the cloud, so the driver polls every 15 seconds. E
 - **Job.** A job starts when the current task leaves idle. It ends when the current task is idle and the state is idle, charging or full. A mid-job recharge keeps a non-idle task, so it doesn't end the job; that matches the T9 call. A missed going-home read doesn't matter, because the end is decided from the task and the state, not from seeing every step.
 - **finished.** Sent when a job ends with no error, with the clean's area and time. No push for a clean stopped from the app. The robot's own dock button can't be told apart from a finished clean.
 - **error.** A non-zero error, once per code per job. The public MIoT spec's fault list names two low-battery faults: "low battery, find charger" and "low battery and power off". Those are sent as `low_battery`, carrying the battery level. The plugin lists more codes than the spec, and what they mean is unknown.
-- **Delivery.** Pushes carry `robot` and go to the paired phones' FCM tokens, never to the legacy `bumper-cleaning` topic (see [Hub, App](hub.md#app)).
+- **Delivery.** Pushes carry `robot` and go to the `bumper-cleaning` topic, but only while `ROIDMI_PUSHES` is on. It is off until the app that reads `robot` is installed (see [Hub, Pushes](hub.md#pushes)).
 
 ### Auto-resume
 
