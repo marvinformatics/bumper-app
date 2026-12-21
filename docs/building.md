@@ -19,7 +19,9 @@ JAVA_HOME=<jdk21> ./gradlew spotlessApply   # format Kotlin with ktfmt
 JAVA_HOME=<jdk21> ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Unit tests are JUnit 5 classes named `*Test` under `app/src/test`. They never touch the network. There are no integration or instrumented tests yet.
+Unit tests are classes named `*Test` under `app/src/test`. They never touch the network. Most are JUnit 5. The Compose UI tests, such as `BackNavigationTest`, are JUnit 4 classes that drive the real composables under Robolectric with `@RunWith(AppTestRunner::class)`, which keeps the app's own XZ in the sandbox. They run on the same JUnit Platform through `junit-vintage-engine`. There are no integration or instrumented tests yet.
+
+Robolectric doesn't download its Android SDK jar: the `robolectricSdk` configuration resolves it through Gradle, so it's verified like any other dependency, and the tests read it from `robolectric.dependency.dir`. The jar's version must match what the Robolectric release maps to `compileSdk`, so bump `robolectric` and `robolectricAndroidAll` in `gradle/libs.versions.toml` together.
 
 After changing a dependency, refresh the checksums from an empty Gradle home, so parent POMs and BOMs that a warm cache would skip are recorded too, then review the diff:
 

@@ -3,6 +3,7 @@ package com.velo.bumperapp.ui
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -62,7 +63,7 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun App(session: Session) {
+internal fun App(session: Session) {
   val state by session.state.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val snackbar = remember { SnackbarHostState() }
@@ -86,6 +87,14 @@ private fun App(session: Session) {
   }
 
   val device = state.device
+  fun back() = AppBack.of(state.device != null, state.editingConnection, tab == Tab.HOME)
+  BackHandler(enabled = back() != null) {
+    when (back() ?: return@BackHandler) {
+      AppBack.CANCEL_EDIT -> session.editConnection(false)
+      AppBack.HOME -> tab = Tab.HOME
+    }
+  }
+
   Scaffold(
       snackbarHost = { SnackbarHost(snackbar) },
       topBar = {
