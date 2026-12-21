@@ -1,7 +1,7 @@
 ---
 type: conflicts
 title: Conflicting and reversed owner orders
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Conflicting and reversed owner orders
@@ -10,7 +10,20 @@ How entries are written: [AGENTS.md](AGENTS.md#recording-a-conflict).
 
 ## Open, needs the owner
 
-None.
+### What the overnight listener may log
+
+- 2026-12-21, the owner approved, in the dialog "For the cleaning-finished
+  push, the T9 may not report the end of a clean the way the libraries
+  expect. Before writing the detection code, the coding agent wants to watch
+  one real clean on Bumper, read-only: it would log event names only, with no
+  values, and send nothing to the robot. How should it get that clean?", the
+  answer "Tonight's [night-time] clean (Recommended)". Approved: event names
+  only, no values.
+- 2026-12-21, manager call, not an owner order: the listener logs payload
+  values with location and identifiers redacted, because detection needs the
+  state and stop-reason values. Asks for: values, redacted.
+- Open, needs the owner: logging values goes beyond what the owner approved.
+  Until the owner answers, the listener logs event names only.
 
 ## Resolved
 

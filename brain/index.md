@@ -40,7 +40,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 
 - [Calls the manager made in the app PR's reviews](decisions/app-pr-calls.md)
 - [Calls the manager made in the release PR's reviews](decisions/release-calls.md)
-- [Calls the manager made for push notifications and the order of work](decisions/push-calls.md)
+- [Calls the manager made for push, schedule writes and the order of work](decisions/push-calls.md)
 
 ### Docs and process
 
