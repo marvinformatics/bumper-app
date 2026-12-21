@@ -63,9 +63,16 @@ must be a season with this information)"
 - A passive capture runs on the owner's router, with no container on it. It
   found the robot's cloud channel is TLS ("OT over TLS"), so the device token
   cannot decrypt it, and map uploads go over HTTPS to Xiaomi storage.
-- Next, mitmproxy runs in the owner's cluster behind a router redirect that
-  can be switched off, to learn whether the robot checks the server's
-  certificate. If it does not, its cloud traffic, map included, can be read.
+- mitmproxy then ran in the owner's cluster behind a router redirect that
+  could be switched off, to learn whether the robot checks the server's
+  certificate. It does: the channel uses TLS with a device pre-shared key and
+  checks the certificate against Xiaomi's private root, and a forged ECDSA
+  certificate was rejected with "unknown ca". The cloud traffic, map
+  included, cannot be intercepted.
+- The temporary proxy and redirect are being removed. The robot was offline
+  for about a minute and reconnected on its own.
+- Local control through the device token is the only path left, so the
+  feasibility check still waits for the owner's token.
 - This is research under the feasibility check. The scope is still not
   widened.
 
