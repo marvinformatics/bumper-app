@@ -31,6 +31,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Dependabot, with automated PRs from the marvinformatics bot](decisions/dependabot.md)
 - [A test pre-release v0.1.0-rc.1, cut by the release workflow with the permanent EC P-256 key](decisions/test-prerelease.md)
 - [The next pre-release, v0.1.0-rc.2, waits for schedule editing and push](decisions/rc2-after-schedules.md)
+- [Deploy the push watcher, set the app's Firebase release secret, then publish rc.2](decisions/push-rollout.md)
 
 ### Testing
 

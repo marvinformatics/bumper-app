@@ -196,4 +196,8 @@ Nothing; it designs the notification part of
   most once per check cycle, the rules for an unread or refused charge read,
   codes during a paused robot joining the same stick, and the no-resume latch
   kept until the job ends ([manager calls](push-calls.md)).
+- [#12](https://github.com/marvinformatics/bumper-app/pull/12) merged
+  2026-12-21 as `92a711b`, and main is green.
 - At deploy, the watcher gets the owner's time zone through its ConfigMap.
+  The owner approved the deploy and the app's Firebase release secret
+  ([push rollout](push-rollout.md)).

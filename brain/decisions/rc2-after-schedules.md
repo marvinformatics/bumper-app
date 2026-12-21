@@ -38,8 +38,9 @@ editing and push.
   deployed, and the app's Firebase release secret is set
   ([push notifications](push-notifications.md)). It is cut by the release
   workflow like [rc.1](test-prerelease.md).
-- Publishing it is still the owner's call when the time comes
-  ([signed releases](obtainium-releases.md)).
+- The owner gave the word on 2026-12-21: publish once the deploy is healthy
+  and the secret is in ([push rollout](push-rollout.md),
+  [signed releases](obtainium-releases.md)).
 
 ## Replaced
 
@@ -50,5 +51,6 @@ wait.
 
 ## Applied
 
-Schedule editing merged 2026-12-21. rc.2 is held for the watcher merge, its
-deploy and the Firebase secret ([master plan](../plan/master-plan.md)).
+Schedule editing and the watcher merged 2026-12-21 (the watcher as
+`92a711b`). rc.2 is held for the deploy and the Firebase secret
+([master plan](../plan/master-plan.md)).
