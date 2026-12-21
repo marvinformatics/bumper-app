@@ -92,22 +92,52 @@ The owner approved this call after it was raised as a conflict
 
 ## The two tries count per error code within a job
 
-- Call: the watcher keeps a separate count of two tries for each error code
-  within a job, not one count for the whole job.
+- Call: the watcher keeps a separate count of two tries, five minutes apart,
+  and a separate `gave_up`, for each error code within a job, not one count
+  for the whole job.
 - Reason: applies the owner's "Any error. 2 tries" (owner 2026-12-21) and
   "Every other error still gets the 2 resumes" (owner 2026-12-21): a second,
   different error in the same clean still gets its own two tries.
 - Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
-  after its fifth review.
+  after its fifth and sixth reviews.
+
+## A give-up ends the retries for its whole stick
+
+- Call: a `gave_up` ends the retries for every code that came in with the
+  same stick, not only the code that gave up.
+- Reason: codes that arrive together describe one stuck robot; once it has
+  had its two tries, more resumes for the other codes would only repeat them.
+- Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
+  after its sixth review.
+
+## A given-up code that comes back is pushed, not resumed
+
+- Call: when a given-up code clears and comes back later in the same job, the
+  watcher sends its error push again and runs a `not_resumed` check, with no
+  resume.
+- Reason: the owner still hears about the new stick, while the robot gets no
+  more than the two tries the owner set for that code.
+- Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
+  after its sixth review.
+
+## Each error report is the robot's current set of codes
+
+- Call: the watcher takes each `onError` report as the full set of codes the
+  robot has right now; a code missing from a report has cleared.
+- Reason: it is how the watcher tells a cleared code from a held one. Not yet
+  confirmed on the T9.
+- Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
+  after its sixth review.
 
 ## A charging robot is never resumed or re-docked
 
-- Call: when the robot is charging, the watcher never sends a resume or a
-  "return to dock"; it pushes the error only.
+- Call: the watcher reads the charge state over REST at each check; when the
+  robot is charging, it never sends a resume or a "return to dock", it pushes
+  the error only.
 - Reason: a charging robot is already on the dock, and a command would pull
   it off its charge; the push still lets the owner step in.
 - Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
-  after its fifth review.
+  after its fifth and sixth reviews.
 
 ## The watcher uses the owner's time zone
 

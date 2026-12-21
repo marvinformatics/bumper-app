@@ -116,11 +116,25 @@ it in time. The owner already has a Firebase project with FCM set up.
 - What the first capture showed, and how the watcher detects a finished
   clean, is in [how the T9 reports the end of a clean](../concepts/clean-end-detection.md).
 - When the robot hits an error during a job, the watcher sends the resume
-  command itself, at most twice per job, five minutes apart. If the robot is
-  still in error after the second try, it pushes "needs you". This makes the
-  watcher send commands to the robot; it is no longer read-only.
+  command itself, five minutes apart. If the robot is still in error after the
+  second try, it pushes "needs you" (`gave_up`). This makes the watcher send
+  commands to the robot; it is no longer read-only.
+- Manager decision, not an owner order: the tries and the `gave_up` count per
+  error code within a job, two tries each, five minutes apart
+  ([manager call](push-calls.md)).
+- Manager decision, not an owner order: a `gave_up` ends the retries for every
+  code that came in with the same stick ([manager call](push-calls.md)).
+- Manager decision, not an owner order: a given-up code that clears and comes
+  back later in the same job gets its error push again and a `not_resumed`
+  check, with no resume ([manager call](push-calls.md)).
+- Manager decision, not an owner order: each `onError` report is taken as the
+  robot's current set of codes; this is not yet confirmed on the T9
+  ([manager call](push-calls.md)).
 - A low-battery stop, or any error with the charge under 20%, gets no resume,
   only a push; the robot normally heads to the dock on its own.
+- Manager decision, not an owner order: the watcher reads the charge state
+  over REST at each check, and a charging robot gets its push only, with no
+  resume or "return to dock" ([manager call](push-calls.md)).
 - The watcher pushes on the first error, on each resume, and on the give-up
   ("needs you") ([manager call](push-calls.md)).
 - Pushes go through the owner's existing Firebase project. The app is added to
@@ -167,4 +181,8 @@ Nothing; it designs the notification part of
 - Its fifth review asked for changes. The two tries count per error code
   within a job, and a charging robot is never resumed or re-docked, only
   pushed ([manager calls](push-calls.md)).
+- Its sixth review asked for the per-code `gave_up`, the end of retries for
+  codes from the same stick, the push and `not_resumed` check for a given-up
+  code that comes back, codes read from each `onError` report, and the charge
+  state read over REST at each check ([manager calls](push-calls.md)).
 - At deploy, the watcher gets the owner's time zone through its ConfigMap.
