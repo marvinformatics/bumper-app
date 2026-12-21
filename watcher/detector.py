@@ -221,7 +221,7 @@ class Detector:
     def _not_resumed(self, job, code, why, reading):
         log.info("job %s: %s, no resume (%s)", job["key"], why, reading)
         job["no_resume"] = True
-        job["repushed"] = [c for c in job["repushed"] if c != code]
+        job["repushed"] = [c for c in job["repushed"] if c not in job["errors"]]
         return [Push(push.not_resumed(job["key"], code, self._at()))]
 
     def _check(self, job):

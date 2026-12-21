@@ -582,6 +582,19 @@ class ResumeTest(unittest.TestCase):
 
         self.assertEqual(self.harness.types()[4:], ["error", "not_resumed", "error", "not_resumed"])
 
+    def test_given_two_given_up_codes_back_together_when_not_resumed_then_both_are_pushed_on_their_next_return(self):
+        self.harness.feed(error(), error(105, 110))
+        for _ in range(MAX_TRIES + 2):
+            self.harness.wait(RESUME_DELAY)
+        self.harness.feed(cleaning(motion="pause"), error(), error(105, 110))
+        self.harness.wait(RESUME_DELAY)
+        self.assertEqual(self.harness.types()[-3:], ["error", "error", "not_resumed"])
+
+        self.harness.feed(cleaning(motion="pause"), error(), error(105, 110))
+
+        self.assertEqual(self.harness.types()[-2:], ["error", "error"])
+        self.assertEqual([self.harness.data(i)["code"] for i in (-2, -1)], ["105", "110"])
+
     def test_given_a_given_up_code_back_when_less_than_five_minutes_pass_then_the_robot_is_not_read(self):
         self.wait_out_every_try()
         self.harness.feed(error(), error(105))

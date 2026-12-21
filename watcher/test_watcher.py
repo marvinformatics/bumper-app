@@ -6,7 +6,7 @@ from unittest import mock
 
 from detector import RESUME_DELAY, Detector, Push
 from test_detector import MemoryStore, rest_clean_info
-from watcher import STALE_SECONDS, Bumper, Health, Reports, Runner, listen
+from watcher import STALE_SECONDS, Bumper, Health, Refused, Reports, Runner, listen
 
 
 class BumperTest(unittest.TestCase):
@@ -89,11 +89,20 @@ class BumperTest(unittest.TestCase):
                 self.assertEqual(len(logs.records), 1)
 
     def test_given_the_robot_refuses_the_charge_state_when_read_then_not_charging_and_logged(self):
-        self.answer = {"ret": "fail", "resp": {"body": {"code": 4202, "msg": "refused"}}}
+        self.answer = {"ret": "ok", "resp": {"body": {"code": 4202, "msg": "refused"}}}
 
         with self.assertLogs("watcher", "WARNING") as logs:
             self.assertIs(self.underTest.charging(["did-1", "cls-1", "res-1"]), False)
         self.assertEqual(len(logs.records), 1)
+
+    def test_given_bumper_timed_out_waiting_for_the_robot_when_the_charge_state_is_read_then_raises(self):
+        self.answer = {"ret": "fail", "debug": "wait for response timed out"}
+
+        with self.assertRaises(RuntimeError) as raised:
+            self.underTest.charging(["did-1", "cls-1", "res-1"])
+
+        self.assertNotIsInstance(raised.exception, Refused)
+        self.assertIn("wait for response timed out", str(raised.exception))
 
     def test_given_bumper_unreachable_when_the_charge_state_is_read_then_raises(self):
         def unreachable(url, body):

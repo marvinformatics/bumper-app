@@ -77,7 +77,7 @@ class Health:
 
 
 class Refused(RuntimeError):
-    """Bumper answered, but the robot refused the command."""
+    pass
 
 
 class Bumper:
@@ -103,7 +103,6 @@ class Bumper:
         return value
 
     def charging(self, robot):
-        """Whether the robot charges: a refusal or a non-integer isCharging is not charging."""
         try:
             value = self._command(robot, "getChargeState", {}).get("isCharging")
         except Refused as e:
@@ -137,7 +136,9 @@ class Bumper:
         }
         answer = self._post(f"{self._base}/api/iot/devmanager.do", request)
         body = answer.get("resp", {}).get("body", {})
-        if answer.get("ret") != "ok" or body.get("code", 0) != 0:
+        if answer.get("ret") != "ok":
+            raise RuntimeError(f"Bumper failed {name}: {answer.get('ret')} {answer.get('debug')}")
+        if body.get("code", 0) != 0:
             raise Refused(f"robot refused {name}: {answer.get('ret')} {body.get('code')} {body.get('msg')}")
         result = body.get("data")
         return result if isinstance(result, dict) else {}
