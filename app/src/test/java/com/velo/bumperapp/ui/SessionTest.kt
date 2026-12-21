@@ -8,6 +8,7 @@ import com.velo.bumperapp.bumper.FakeBumper
 import com.velo.bumperapp.bumper.Robot
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
+import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.ClockTime
 import com.velo.bumperapp.model.Server
@@ -146,6 +147,7 @@ class SessionTest {
   /** A robot cleaning on a map whose id is `mid`; its zones and position depend on the map. */
   private class MapRobot {
     var mid = "mid-1"
+    var writesThrow = false
 
     private fun offset(mid: String) = if (mid == "mid-1") 0 else 5_000
 
@@ -154,6 +156,7 @@ class SessionTest {
       val o = offset(asked)
       when {
         name == "getCleanInfo_V2" -> FakeBumper.ok("""{"state":"clean"}""")
+        name == "setMapSubSet" && writesThrow -> throw IllegalArgumentException("unexpected")
         name == "setMapSubSet" -> FakeBumper.ok("{}")
         name == "getCachedMapInfo" -> FakeBumper.ok("""{"info":[{"mid":"$mid","using":1}]}""")
         name == "getMapSubSet" && data.get("type").asString == "vw" ->
@@ -546,8 +549,12 @@ class SessionTest {
     settle(network)
     assertThat(underTest.state.value.map?.map?.mid).isEqualTo("mid-1")
 
-    underTest.deleteNoGoZone("1")
+    underTest.saveZones(underTest.draft().deleted(0))
     runCurrent()
+    while (robot.fake.commands.none { it.get("cmdName").asString == "setMapSubSet" }) {
+      network.releaseOne()
+      runCurrent()
+    }
     robot.mid = "mid-2"
     underTest.loadMap(force = true)
     settleKeepingOldestInFlight(network) { underTest.state.value.map?.map?.mid == "mid-2" }
@@ -556,6 +563,46 @@ class SessionTest {
     val zones = underTest.state.value.map!!.map.zones
     assertThat(zones.single().polygon.first()).isEqualTo(PointMm(5_000, 0))
   }
+
+  @Test
+  fun givenTheMapIsLoading_whenZonesAreSaved_thenNothingIsSent() = runTest {
+    val robot = MapRobot()
+    val network = HeldDispatcher()
+    val underTest = session(backgroundScope, robot.fake, network, drawn)
+    underTest.select(deviceA)
+    underTest.loadMap()
+    settle(network)
+    val draft = underTest.draft().deleted(0)
+    underTest.loadMap(force = true)
+    runCurrent()
+
+    underTest.saveZones(draft)
+    settle(network)
+
+    assertThat(robot.fake.commands.map { it.get("cmdName").asString })
+        .doesNotContain("setMapSubSet")
+    assertThat(underTest.state.value.zonesSaving).isFalse()
+  }
+
+  @Test
+  fun givenAnUnexpectedErrorWhileWriting_whenSaved_thenSavingEndsAndTheFailureShows() = runTest {
+    val robot = MapRobot()
+    val network = HeldDispatcher()
+    val underTest = session(backgroundScope, robot.fake, network, drawn)
+    underTest.select(deviceA)
+    underTest.loadMap()
+    settle(network)
+    robot.writesThrow = true
+
+    underTest.saveZones(underTest.draft().deleted(0))
+    settle(network)
+
+    assertThat(underTest.state.value.zonesSaving).isFalse()
+    assertThat(underTest.state.value.message).isInstanceOf(Message.Failure::class.java)
+  }
+
+  private fun Session.draft() =
+      state.value.map!!.let { ZoneDraft.of(it.map.mid, it.map.zones, it.frame.bounds) }
 
   @Test
   fun givenPositionsRequestedForAMap_whenAnotherMapLoadsFirst_thenTheyAreDropped() = runTest {

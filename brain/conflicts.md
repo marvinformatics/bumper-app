@@ -14,6 +14,25 @@ None.
 
 ## Resolved
 
+### How the app reaches the ROIDMI bridge
+
+- 2026-12-21, owner, dialog answer "Behind existing basic auth
+  (Recommended)", option text: "Same [public address of the Bumper web UI]
+  and password; works from outside home too." Asks for: the bridge reachable
+  from the internet behind the existing basic auth.
+- 2026-12-21, owner, later the same day: "Can we make and adapter between
+  bumper and roidmi.... So the app talks a single protocol.  That becomes the
+  only thing exposed to the internet and we make it only possible to
+  authenticate over local network.  Bumper and roidmi are local only". Asks
+  for: one gateway as the only internet-facing service, with the bridge and
+  Bumper local only and pairing only from the local network.
+- Resolution, by the owner, the same day: the follow-up answers "One hub
+  service (Recommended)", "Pair on LAN, token after (Recommended)", "Make it
+  LAN only (Recommended)" and "Together" replace the basic-auth answer. The
+  app reaches the ROIDMI only through the hub, which is the only
+  internet-facing service; pairing works only from the local network.
+  Applied in [single gateway](decisions/single-gateway.md).
+
 ### A push for a low-battery recharge mid-clean
 
 - 2026-12-21, owner, dialog answer "Skip low battery (Recommended)", option

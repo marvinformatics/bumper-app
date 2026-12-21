@@ -49,4 +49,7 @@ sat with map editing on the robot, third after warnings and the cleaning log.
 
 ## Applied
 
-Not yet; next for the coding agent ([master plan](../plan/master-plan.md)).
+Merged 2026-12-21 as `1d85a53` in
+[#16](https://github.com/marvinformatics/bumper-app/pull/16), with `main`
+green. It ships in rc.3, bundled with the ROIDMI work
+([rc.3](rc3-with-roidmi.md), [master plan](../plan/master-plan.md)).

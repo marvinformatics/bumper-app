@@ -25,12 +25,17 @@ The status refreshes every few seconds while the app is open.
 
 ## Map
 
-Pinch to zoom; drag with one finger to pan in **Rooms** and **Delete no-go** modes; double-tap to fit the whole map again. **Reload map** fetches it again. When the map cannot be loaded, the screen shows why, with a **Retry** button; when a reload fails, the map on screen stays and a message at the bottom says why.
+Pinch to zoom; drag with one finger to pan in **Rooms** mode, and in **No-go** mode away from a zone; double-tap to fit the whole map again. **Reload map** fetches it again. When the map cannot be loaded, the screen shows why, with a **Retry** button; when a reload fails, the map on screen stays and a message at the bottom says why.
 
 - **Rooms:** tap rooms to select them, then **Clean selected**. The first tap of a double-tap also counts as a tap, so double-tapping a room toggles it. With one room selected, **Rename** gives it a name; names are kept on the phone, per map.
 - **Zone:** drag a rectangle, then **Clean zone**.
-- **No-go:** drag a rectangle, then **Add no-go zone**.
-- **Delete no-go:** tap a no-go zone and confirm.
+- **No-go:** edit the no-go zones, then **Save** to write them to the robot, or **Cancel** (or Back) to drop the edits. Switching to another mode drops them too; switching tabs or rotating the phone keeps them.
+  - Drag a zone to move it. Tap a zone to choose it, then drag one of its corner handles to resize it.
+  - **Add zone** puts a 1 m square in the middle of the view; **Delete zone** removes the chosen zone after you confirm.
+  - Zones move and resize in 5 cm steps (one map cell), stay on the map, and are never smaller than 30 cm a side.
+  - A zone that isn't an upright rectangle is drawn dashed: it can be deleted but not moved or resized.
+  - With a screen reader, the map announces how many zones there are and which one is chosen, and offers actions to choose the next zone, move it 5 cm in each direction, grow or shrink it, and delete it.
+  - Saving checks that the robot still uses this map and still has the zones as they were read, and refuses otherwise. A moved or resized zone is written as a new zone first; the old one is deleted only once the new one reads back from the robot. After saving, or when a write fails, the map shows the zones the robot really has, with a message saying what failed. If the robot or the server doesn't answer, or the server fails, the message says the zones may have been saved: reload the map to check.
 
 If the map changes, or the screen resizes, while you draw or tap, the gesture is dropped, nothing is sent, and a message says the map changed; try again.
 

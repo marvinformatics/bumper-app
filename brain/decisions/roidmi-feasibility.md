@@ -1,6 +1,6 @@
 ---
 type: decision
-title: The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
+title: The ROIDMI EVE joins the app through the hub, then is cut off the internet
 updated: 2026-12-21
 sources:
   - owner 2026-12-21 "Can you add my other vacuum cleaner to bumper?"
@@ -14,9 +14,15 @@ sources:
   - owner dialog 2026-12-21 "Also cut it off the internet"
   - owner 2026-12-21 "Can you capture map work to learn about it?"
   - owner dialog 2026-12-21 "Also try intercepting uploads"
+  - owner 2026-12-21 "phone is connected, xiaomi app open of vacuum, use this opportunity to experiment"
+  - owner 2026-12-21 "get an agent to experiment with the app as well, see what we can capture from it"
+  - owner 2026-12-21 "nothing to learn from android app?"
+  - owner dialog 2026-12-21 "Widened (Recommended)"
+  - owner dialog 2026-12-21 "Behind existing basic auth (Recommended)"
+  - owner dialog 2026-12-21 "Same rule as the T9 now"
 ---
 
-# The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
+# The ROIDMI EVE joins the app through the hub, then is cut off the internet
 
 ## Orders
 
@@ -58,35 +64,67 @@ a short test redirecting the map-upload host to a proxy in [the owner's
 cluster]; likely fails like the control channel did, Mi Home may miss a map
 update during the test." It includes the one-time download.
 
+Dialog 2026-12-21, "ROIDMI in the app: how much should the first version
+cover? (After the internet cut there's no live map; the bridge would use
+today's downloaded map for rooms and zone coordinates.)": "Widened
+(Recommended)". The option read: "Basic set plus room/zone/spot cleaning on
+the static map, no-go zones and walls, room rename, schedule editing,
+do-not-disturb, consumables, and a cleaning log kept by the bridge. Built in
+steps, basic first."
+
+Dialog 2026-12-21, "How should the app reach the ROIDMI bridge?": "Behind
+existing basic auth (Recommended)". The option read, with the address left
+out: "Same [public address of the Bumper web UI] and password; works from
+outside home too."
+
+Dialog 2026-12-21, "When the ROIDMI gets stuck, should the bridge auto-resume
+it like the T9 (2 tries, 5 min apart)?": "Same rule as the T9 now". The option
+read: "2 tries, 5 min apart, skip low battery, from day one."
+
 ## Reason
 
 The robot is not Ecovacs, so Bumper cannot host it; a local miio bridge can.
 The read-only check proved that local control works. The owner wants it
 controlled from this app and kept off the internet, accepting the loss of Mi
-Home, its map and cloud schedules.
+Home and its map.
 
 ## What it means
 
 - The [scope](scope-ecovacs-via-bumper.md) widens to a second robot brand:
   the ROIDMI EVE, through a local bridge, next to the Ecovacs robots through
   Bumper.
-- A small bridge next to Bumper talks miio to the ROIDMI with its token. The
-  app gets a second robot with status, start, pause, dock, fan and mode, and
-  the same push watcher (finished, stuck).
+- The local bridge is the ROIDMI driver inside the [hub](single-gateway.md),
+  which talks miio to the robot with its token; there is no separate bridge
+  service. The app reaches the ROIDMI only through the hub, and the robot is
+  local only.
+- The app gets it as a second robot, built in steps, basic first: status,
+  start, pause, dock, fan and mode, and the same pushes (finished, stuck);
+  then room, zone and spot cleaning on the static map, no-go zones and walls,
+  room rename, schedule editing, do-not-disturb, consumables, and a cleaning
+  log kept by the hub.
+- When the ROIDMI gets stuck, the hub applies the T9's rule from day one: two
+  tries, five minutes apart, skipping low battery
+  ([push notifications](push-notifications.md)).
 - Its cloud traffic is then blocked with REJECT rules, as researched. Mi Home,
-  its map and its cloud schedules stop working.
-- No live map and no room cleaning for it: the map lives only in Xiaomi's
-  cloud.
+  the live map, cleaning history and event pushes stop working; the
+  schedules live on the robot and keep running.
+- No live map for it: the map lives only in Xiaomi's cloud. A static map
+  captured before the cut gives the room ids and coordinates, and the hub
+  can keep its own cleaning history by polling.
 - Before the block, the map is downloaded once from Xiaomi's cloud, with the
   owner approving the sign-in on the phone again, to learn its format and keep
   a static floor-plan image for the app.
 - A short test also redirects the map-upload host to a proxy in the owner's
   cluster, to see whether uploads can be intercepted. It will likely fail like
   the control channel did, and Mi Home may miss a map update during it.
-- Manager decision, not an owner order: the bridge and the app support are
-  built and verified first, and the internet block goes on only after local
-  control is proven, so the owner is never left without control. The design
-  comes first, as a doc PR.
+- Manager decision, not an owner order: the hub's ROIDMI driver and the app
+  support are built and verified first, and the internet block goes on only
+  after local control is proven, so the owner is never left without control.
+  The design comes first, as a doc PR.
+- Manager decision, not an owner order: the lockdown starts with a 24-hour
+  trial that covers a scheduled run and a power cycle.
+- Manager decision, not an owner order: the block lets only NTP out, UDP
+  port 123.
 
 ## Research
 
@@ -127,6 +165,45 @@ must be a season with this information)"
   connection, most of it handshake. It gets the signed upload URLs over its
   pinned control channel.
 
+## Map and app experiment
+
+2026-12-21: "phone is connected, xiaomi app open of vacuum, use this
+opportunity to experiment"; then "done" for the sign-in; then "get an agent
+to experiment with the app as well, see what we can capture from it".
+
+- The map was downloaded once from Xiaomi's cloud and is stored privately,
+  outside the repo: gzip, about 96 KB raw.
+- A Xiaomi cloud session is saved privately for the experiment and is deleted
+  afterwards.
+- The map-upload redirect is on. No upload has come yet, since the robot has
+  not cleaned since; viewing the map in Mi Home does not trigger uploads.
+- A read-only research agent is running: a 45-minute local property watcher
+  while the owner uses the app, a miot spec dump, decoding the map format, the
+  cloud reads the app makes, the proxy result, and any LAN traffic between the
+  app and the robot.
+- 2026-12-21: "nothing to learn from android app?" A second read-only research
+  agent fetches the ROIDMI's Mi Home device plugin, the per-model JS bundle,
+  through the cloud session, and studies it for miot calls, schedules, the map
+  format, rooms and zones. The bundle is stored privately, never in git.
+- 2026-12-21: "can I disconect phone?" Yes.
+
+## Plugin study
+
+The Mi Home device plugin was fetched from Xiaomi's cloud and studied without
+being run. It is stored privately, outside any repo. Values and ids are not
+recorded here. Nothing was written to the robot.
+
+- Every control is a miot property or action usable locally with the token:
+  cleaning modes, room, zone and spot cleaning, no-go zones and walls, room
+  edits, do-not-disturb, consumables and settings.
+- Schedules live on the robot itself.
+- The map, cleaning history and event pushes are cloud only.
+- The map format is documented.
+- For the internet cut: a local bridge keeps all control and the schedules,
+  but loses the live map and the history. A static map captured before the
+  cut gives room ids and coordinates, and the bridge can keep its own history
+  by polling.
+
 ## Feasibility result
 
 - 2026-12-21: the owner approved the Xiaomi sign-in: "Done". The manager ran
@@ -142,9 +219,15 @@ must be a season with this information)"
   asked the manager to run the extractor.
 - The feasibility-only stage, where the scope was not widened: the owner's
   "Also cut it off the internet" widens it.
+- The basic set of the "Also cut it off the internet" option: "Widened
+  (Recommended)" adds the controls the plugin study found.
+- The separate bridge service and the "Behind existing basic auth
+  (Recommended)" access: the owner's hub answers replace both
+  ([single gateway](single-gateway.md), [conflicts](../conflicts.md)).
 
 ## Applied
 
-Feasibility check done 2026-12-21. Next: the design as a doc PR, then the
-bridge and the app support, verified, then the internet block
+Feasibility check done 2026-12-21. The design is in review as a doc PR,
+[#17](https://github.com/marvinformatics/bumper-app/pull/17); then the hub
+with both drivers and the app support, verified, then the internet block
 ([master plan](../plan/master-plan.md)).

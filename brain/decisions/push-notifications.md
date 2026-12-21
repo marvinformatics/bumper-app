@@ -202,3 +202,6 @@ Nothing; it designs the notification part of
 - At deploy, the watcher gets the owner's time zone through its ConfigMap.
   The owner approved the deploy and the app's Firebase release secret
   ([push rollout](push-rollout.md)).
+- The owner's "One hub service (Recommended)", 2026-12-21: the hub absorbs
+  the watcher and auto-resume, so the separate watcher service goes once the
+  hub runs ([hub](single-gateway.md)).

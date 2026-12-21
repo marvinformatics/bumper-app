@@ -39,32 +39,49 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.map.Geometry
+import com.velo.bumperapp.map.ImagePoint
 import com.velo.bumperapp.map.MapCamera
 import com.velo.bumperapp.map.MapGesture
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Release
 import com.velo.bumperapp.map.Touch
 import com.velo.bumperapp.map.Viewport
+import com.velo.bumperapp.map.ZoneDraft
 import kotlin.math.abs
 
 private enum class MapMode(val label: Int, val hint: Int, val drawsRectangle: Boolean) {
   ROOMS(R.string.map_mode_rooms, R.string.map_hint_rooms, false),
   ZONE(R.string.map_mode_zone, R.string.map_hint_zone, true),
-  NO_GO(R.string.map_mode_no_go, R.string.map_hint_no_go, true),
-  DELETE(R.string.map_mode_delete, R.string.map_hint_delete, false),
+  NO_GO(R.string.map_mode_no_go, R.string.map_hint_no_go, false),
 }
+
+private class ZoneEditing(
+    val draft: ZoneDraft,
+    val enabled: Boolean,
+    val onChange: (ZoneDraft) -> Unit,
+    val onDelete: () -> Unit,
+)
 
 private val ROOM_COLORS =
     listOf(
@@ -81,6 +98,11 @@ private val ROOM_COLORS =
 private val NO_GO = Color(0xFFE15759)
 private val DOCK = Color(0xFF2CA02C)
 private val ROBOT = Color(0xFF1F5FBF)
+private const val HANDLE_REACH_DP = 24
+private const val HANDLE_RADIUS_DP = 6
+private const val NUDGE_MM = 50
+
+const val MAP_TAG = "map"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -93,18 +115,29 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
   val selected = ui?.map?.rooms.orEmpty().map { it.mssid }.filterTo(mutableSetOf()) { it in picked }
   var rectangle by remember(mid) { mutableStateOf<Pair<PointMm, PointMm>?>(null) }
   var renaming by remember(mid) { mutableStateOf<String?>(null) }
-  var deleting by remember(mid) { mutableStateOf<String?>(null) }
+  var deleting by remember(mid) { mutableStateOf(false) }
+  val zones = ui?.map?.zones.orEmpty()
+  val fresh =
+      remember(ui?.frame, mid, zones) {
+        ui?.let { ZoneDraft.of(it.map.mid, zones, it.frame.bounds) }
+      }
+  val draft = state.zoneDraft?.takeIf { it.mid == mid && it.base == zones } ?: fresh
+  val changes = draft?.changes.orEmpty()
+  val saving = state.zonesSaving
+  val camera = remember { MapCamera() }
 
   fun back() =
       MapBack.of(
           mode == MapMode.ROOMS,
           ui?.map?.rooms.orEmpty().any { it.mssid in picked },
           rectangle != null,
+          hasZoneEdits = changes.isNotEmpty(),
       )
   BackHandler(enabled = back() != null) {
     when (back() ?: return@BackHandler) {
       MapBack.CLEAR_SELECTION -> picked = emptySet()
       MapBack.CLEAR_RECTANGLE -> rectangle = null
+      MapBack.CANCEL_ZONE_EDITS -> if (!saving) session.editZones(null)
       MapBack.ROOMS_MODE -> mode = MapMode.ROOMS
     }
   }
@@ -117,14 +150,18 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
       MapMode.entries.forEach {
         FilterChip(
             selected = mode == it,
+            enabled = !saving,
             onClick = {
-              mode = it
-              rectangle = null
+              if (it != mode) {
+                if (mode == MapMode.NO_GO) session.editZones(null)
+                mode = it
+                rectangle = null
+              }
             },
             label = { Text(stringResource(it.label)) },
         )
       }
-      TextButton(onClick = { session.loadMap(force = true) }) {
+      TextButton(enabled = !saving, onClick = { session.loadMap(force = true) }) {
         Text(stringResource(R.string.map_reload))
       }
     }
@@ -145,10 +182,15 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
               }
           MapCanvas(
               ui = ui,
+              camera = camera,
               names = names,
               selected = selected,
               rectangle = rectangle,
               mode = mode,
+              editing =
+                  draft
+                      ?.takeIf { mode == MapMode.NO_GO }
+                      ?.let { ZoneEditing(it, !saving, session::editZones) { deleting = true } },
               onTap = { point ->
                 when (mode) {
                   MapMode.ROOMS ->
@@ -159,8 +201,8 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
                                 if (room.mssid in selected) selected - room.mssid
                                 else selected + room.mssid
                           }
-                  MapMode.DELETE ->
-                      deleting = ui.map.zones.find { Geometry.contains(it.polygon, point) }?.mssid
+                  MapMode.NO_GO ->
+                      if (!saving) draft?.let { session.editZones(it.chose(it.under(point))) }
                   else -> rectangle = null
                 }
               },
@@ -215,17 +257,31 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
             ) {
               Text(stringResource(R.string.map_clean_zone))
             }
-        MapMode.NO_GO ->
-            Button(
-                enabled = area != null,
-                onClick = {
-                  area?.let { session.addNoGoZone(it.first, it.second) }
-                  rectangle = null
-                },
-            ) {
-              Text(stringResource(R.string.map_add_no_go))
-            }
-        MapMode.DELETE -> {}
+        MapMode.NO_GO -> {
+          Button(
+              enabled = changes.isNotEmpty() && !saving && !state.mapLoading,
+              onClick = { draft?.let(session::saveZones) },
+          ) {
+            Text(stringResource(if (saving) R.string.map_zones_saving else R.string.save))
+          }
+          TextButton(
+              enabled = changes.isNotEmpty() && !saving,
+              onClick = { session.editZones(null) },
+          ) {
+            Text(stringResource(R.string.cancel))
+          }
+          TextButton(
+              enabled = draft != null && !saving,
+              onClick = {
+                camera.center()?.let { at -> draft?.let { session.editZones(it.added(at)) } }
+              },
+          ) {
+            Text(stringResource(R.string.map_add_no_go))
+          }
+          TextButton(enabled = draft?.chosen != null && !saving, onClick = { deleting = true }) {
+            Text(stringResource(R.string.map_delete_zone))
+          }
+        }
       }
     }
   }
@@ -254,22 +310,22 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
     )
   }
 
-  deleting?.let { mssid ->
+  if (deleting) {
     AlertDialog(
-        onDismissRequest = { deleting = null },
+        onDismissRequest = { deleting = false },
         title = { Text(stringResource(R.string.map_delete_no_go)) },
         confirmButton = {
           TextButton(
               onClick = {
-                session.deleteNoGoZone(mssid)
-                deleting = null
+                draft?.let { d -> d.chosen?.let { session.editZones(d.deleted(it)) } }
+                deleting = false
               }
           ) {
             Text(stringResource(R.string.delete))
           }
         },
         dismissButton = {
-          TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) }
+          TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) }
         },
     )
   }
@@ -278,10 +334,12 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
 @Composable
 private fun MapCanvas(
     ui: MapUi,
+    camera: MapCamera,
     names: Map<String, String>,
     selected: Set<String>,
     rectangle: Pair<PointMm, PointMm>?,
     mode: MapMode,
+    editing: ZoneEditing?,
     onTap: (PointMm) -> Unit,
     onRectangle: (PointMm, PointMm) -> Unit,
     onDropped: () -> Unit,
@@ -290,80 +348,115 @@ private fun MapCanvas(
   val textMeasurer = rememberTextMeasurer()
   val labelStyle =
       MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = Color(0xFF1D1D1F))
-  val camera = remember { MapCamera() }
   var dragging by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
   val currentFrame by rememberUpdatedState(frame)
+  val currentEditing by rememberUpdatedState(editing)
   val currentOnTap by rememberUpdatedState(onTap)
   val currentOnRectangle by rememberUpdatedState(onRectangle)
   val currentOnDropped by rememberUpdatedState(onDropped)
+  var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+  LaunchedEffect(frame, canvasSize) {
+    if (canvasSize != IntSize.Zero) {
+      camera.layout(frame, canvasSize.width.toFloat(), canvasSize.height.toFloat())
+    }
+  }
 
   fun Viewport.toScreen(p: PointMm) = toScreen(frame, p).let { Offset(it.x, it.y) }
 
+  val description = editing?.let { zoneDescription(it.draft) }
+  val actions = editing?.takeIf { it.enabled }?.let { zoneActions(it) }
+
   Canvas(
-      Modifier.fillMaxSize().clipToBounds().pointerInput(mode) {
-        awaitEachGesture {
-          val down = awaitFirstDown()
-          fun width() = size.width.toFloat()
-          fun height() = size.height.toFloat()
-          val gesture = MapGesture(camera, currentFrame, width(), height())
-          val start = down.position
-          var last = start
-          var multiTouch = false
-          var moved = false
-          while (true) {
-            val event = awaitPointerEvent()
-            val pressed = event.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            if (pressed.size > 1) {
-              multiTouch = true
-              dragging = null
-              val centroid = event.calculateCentroid()
-              val pan = event.calculatePan()
-              gesture.pinch(
-                  currentFrame,
-                  width(),
-                  height(),
-                  event.calculateZoom(),
-                  centroid.x,
-                  centroid.y,
-                  pan.x,
-                  pan.y,
-              )
-            } else if (!multiTouch) {
-              val position = pressed.first().position
-              if ((position - start).getDistance() > viewConfiguration.touchSlop) moved = true
-              if (moved) {
-                if (mode.drawsRectangle) {
-                  dragging = start to position
-                } else {
-                  val delta = position - last
-                  gesture.pan(currentFrame, width(), height(), delta.x, delta.y)
+      Modifier.fillMaxSize()
+          .clipToBounds()
+          .testTag(MAP_TAG)
+          .semantics {
+            description?.let { contentDescription = it }
+            actions?.let { customActions = it }
+          }
+          .onSizeChanged { canvasSize = it }
+          .pointerInput(mode) {
+            awaitEachGesture {
+              val down = awaitFirstDown()
+              fun width() = size.width.toFloat()
+              fun height() = size.height.toFloat()
+              val gesture = MapGesture(camera, currentFrame, width(), height())
+              val start = down.position
+              var last = start
+              var multiTouch = false
+              var moved = false
+              val edit = currentEditing?.takeIf { it.enabled }
+              val from = gesture.toMm(currentFrame, width(), height(), start.x, start.y)
+              val viewport = camera.viewportFor(currentFrame, width(), height())
+              val grab = from?.let { mm ->
+                edit?.draft?.grab(mm, ImagePoint(start.x, start.y), HANDLE_REACH_DP.dp.toPx()) {
+                  viewport.toScreen(currentFrame, it)
                 }
               }
-              last = position
-            }
-            event.changes.forEach { it.consume() }
-          }
-          dragging = null
-          val touch = Touch(start.x, start.y, last.x, last.y, moved, multiTouch)
-          val release =
-              gesture.release(currentFrame, width(), height(), touch, mode.drawsRectangle) {
-                camera.doubleTapped(
-                    start.x,
-                    start.y,
-                    down.uptimeMillis,
-                    viewConfiguration.doubleTapTimeoutMillis,
-                    viewConfiguration.touchSlop * 4,
-                )
+              while (true) {
+                val event = awaitPointerEvent()
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.isEmpty()) break
+                if (pressed.size > 1) {
+                  multiTouch = true
+                  dragging = null
+                  val centroid = event.calculateCentroid()
+                  val pan = event.calculatePan()
+                  gesture.pinch(
+                      currentFrame,
+                      width(),
+                      height(),
+                      event.calculateZoom(),
+                      centroid.x,
+                      centroid.y,
+                      pan.x,
+                      pan.y,
+                  )
+                } else if (!multiTouch) {
+                  val position = pressed.first().position
+                  if ((position - start).getDistance() > viewConfiguration.touchSlop) moved = true
+                  if (moved) {
+                    if (mode.drawsRectangle) {
+                      dragging = start to position
+                    } else if (edit != null && from != null && grab != null) {
+                      gesture.toMm(currentFrame, width(), height(), position.x, position.y)?.let {
+                        val corner = grab.corner
+                        val dx = it.x - from.x
+                        val dy = it.y - from.y
+                        val changed =
+                            if (corner == null) edit.draft.moved(grab.key, dx, dy)
+                            else edit.draft.resized(grab.key, corner, dx, dy)
+                        edit.onChange(changed.chose(grab.key))
+                      }
+                    } else {
+                      val delta = position - last
+                      gesture.pan(currentFrame, width(), height(), delta.x, delta.y)
+                    }
+                  }
+                  last = position
+                }
+                event.changes.forEach { it.consume() }
               }
-          when (release) {
-            is Release.Tap -> currentOnTap(release.at)
-            is Release.Rectangle -> currentOnRectangle(release.a, release.b)
-            Release.Dropped -> currentOnDropped()
-            Release.None -> {}
+              dragging = null
+              val touch = Touch(start.x, start.y, last.x, last.y, moved, multiTouch)
+              val release =
+                  gesture.release(currentFrame, width(), height(), touch, mode.drawsRectangle) {
+                    camera.doubleTapped(
+                        start.x,
+                        start.y,
+                        down.uptimeMillis,
+                        viewConfiguration.doubleTapTimeoutMillis,
+                        viewConfiguration.touchSlop * 4,
+                    )
+                  }
+              when (release) {
+                is Release.Tap -> currentOnTap(release.at)
+                is Release.Rectangle -> currentOnRectangle(release.a, release.b)
+                Release.Dropped -> currentOnDropped()
+                Release.None -> {}
+              }
+            }
           }
-        }
-      }
   ) {
     val viewport = camera.viewportFor(frame, size.width, size.height)
     fun toScreen(p: PointMm) = viewport.toScreen(p)
@@ -380,10 +473,18 @@ private fun MapCanvas(
       drawPath(path, color.copy(alpha = if (room.mssid in selected) 0.65f else 0.3f))
       drawPath(path, color, style = Stroke(width = if (room.mssid in selected) 4f else 2f))
     }
-    ui.map.zones.forEach { zone ->
-      val path = polygon(zone.polygon.map(::toScreen))
-      drawPath(path, NO_GO.copy(alpha = 0.3f))
-      drawPath(path, NO_GO, style = Stroke(width = 3f))
+    if (editing == null) {
+      ui.map.zones.forEach { drawZone(polygon(it.polygon.map(::toScreen))) }
+    } else {
+      editing.draft.zones.forEach { zone ->
+        val chosen = zone.key == editing.draft.chosen
+        drawZone(polygon(zone.polygon.map(::toScreen)), chosen, readOnly = zone.rect == null)
+        if (chosen) {
+          zone.rect?.corners?.forEach {
+            drawCircle(NO_GO, HANDLE_RADIUS_DP.dp.toPx(), toScreen(it))
+          }
+        }
+      }
     }
     ui.map.rooms.forEach { room ->
       val text = textMeasurer.measure(names[room.mssid].orEmpty(), labelStyle)
@@ -399,8 +500,45 @@ private fun MapCanvas(
       drawCircle(ROBOT, radius = 10f, center = toScreen(it))
     }
     val pending = dragging ?: rectangle?.let { toScreen(it.first) to toScreen(it.second) }
-    pending?.let { (a, b) -> drawRectangle(a, b, if (mode == MapMode.NO_GO) NO_GO else ROBOT) }
+    pending?.let { (a, b) -> drawRectangle(a, b, ROBOT) }
   }
+}
+
+@Composable
+private fun zoneDescription(draft: ZoneDraft): String {
+  val count = draft.zones.size
+  val zones = pluralStringResource(R.plurals.map_zones_count, count, count)
+  val index = draft.zones.indexOfFirst { it.key == draft.chosen }
+  if (index < 0) return zones
+  return zones + ". " + stringResource(R.string.map_zone_chosen, index + 1, count)
+}
+
+@Composable
+private fun zoneActions(editing: ZoneEditing): List<CustomAccessibilityAction> {
+  val draft = editing.draft
+  fun action(label: String, change: () -> ZoneDraft) =
+      CustomAccessibilityAction(label) {
+        editing.onChange(change())
+        true
+      }
+  val next = action(stringResource(R.string.map_zone_next)) { draft.next() }
+  val key = draft.chosen ?: return listOf(next)
+  val delete =
+      CustomAccessibilityAction(stringResource(R.string.map_delete_zone)) {
+        editing.onDelete()
+        true
+      }
+  if (draft.zone(key)?.rect == null) return listOf(next, delete)
+  return listOf(
+      next,
+      action(stringResource(R.string.map_zone_left)) { draft.moved(key, -NUDGE_MM, 0) },
+      action(stringResource(R.string.map_zone_right)) { draft.moved(key, NUDGE_MM, 0) },
+      action(stringResource(R.string.map_zone_up)) { draft.moved(key, 0, NUDGE_MM) },
+      action(stringResource(R.string.map_zone_down)) { draft.moved(key, 0, -NUDGE_MM) },
+      action(stringResource(R.string.map_zone_grow)) { draft.grown(key, NUDGE_MM) },
+      action(stringResource(R.string.map_zone_shrink)) { draft.grown(key, -NUDGE_MM) },
+      delete,
+  )
 }
 
 private fun polygon(points: List<Offset>) =
@@ -409,6 +547,12 @@ private fun polygon(points: List<Offset>) =
       points.drop(1).forEach { lineTo(it.x, it.y) }
       close()
     }
+
+private fun DrawScope.drawZone(path: Path, chosen: Boolean = false, readOnly: Boolean = false) {
+  drawPath(path, NO_GO.copy(alpha = if (chosen) 0.5f else 0.3f))
+  val dashes = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)).takeIf { readOnly }
+  drawPath(path, NO_GO, style = Stroke(width = if (chosen) 5f else 3f, pathEffect = dashes))
+}
 
 private fun DrawScope.drawRectangle(a: Offset, b: Offset, color: Color) {
   val topLeft = Offset(minOf(a.x, b.x), minOf(a.y, b.y))

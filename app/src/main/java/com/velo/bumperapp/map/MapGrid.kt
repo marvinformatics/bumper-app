@@ -86,6 +86,9 @@ data class MapFrame(val rowMin: Int, val rowMax: Int, val colMin: Int, val colMa
   val height: Int
     get() = colMax - colMin + 1
 
+  val bounds: MmRect
+    get() = MmRect.of(toMm(ImagePoint(0f, height.toFloat())), toMm(ImagePoint(width.toFloat(), 0f)))
+
   /** Pixel x spans cell row `rowMin + x`, pixel y spans cell column `colMax - y`, edge to edge. */
   fun toImage(p: PointMm) =
       ImagePoint(

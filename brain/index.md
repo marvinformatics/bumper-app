@@ -19,7 +19,8 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Cleaning-finished notifications through Google push, from a watcher in this repo](decisions/push-notifications.md)
 - [Four gaps from the original app join the plan](decisions/original-app-gaps.md)
 - [A no-go zone editor in the app, started ahead of the other original-app gaps](decisions/no-go-editor.md)
-- [The ROIDMI EVE joins the app through a local bridge, then is cut off the internet](decisions/roidmi-feasibility.md)
+- [The ROIDMI EVE joins the app through the hub, then is cut off the internet](decisions/roidmi-feasibility.md)
+- [One hub service is the app's only API and the only service reachable from the internet](decisions/single-gateway.md)
 - [No-go zones halfway under the two tables, proposed by Claude and confirmed by the owner](decisions/no-go-under-tables.md)
 - [The robot's existing nightly schedule stays as it is](decisions/robot-schedule-kept.md)
 
@@ -33,6 +34,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [A test pre-release v0.1.0-rc.1, cut by the release workflow with the permanent EC P-256 key](decisions/test-prerelease.md)
 - [The next pre-release, v0.1.0-rc.2, waits for schedule editing and push](decisions/rc2-after-schedules.md)
 - [Deploy the push watcher, set the app's Firebase release secret, then publish rc.2](decisions/push-rollout.md)
+- [The next pre-release, v0.1.0-rc.3, waits to bundle the no-go editor with the ROIDMI work](decisions/rc3-with-roidmi.md)
 
 ### Testing
 
