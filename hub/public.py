@@ -46,7 +46,13 @@ class Robots:
         self._known = {}
 
     def list(self):
-        devices = [d for d in self._link.devices() if isinstance(d.get("did"), str) and d["did"]]
+        try:
+            devices = [d for d in self._link.devices() if isinstance(d.get("did"), str) and d["did"]]
+        except errors.ApiError as e:
+            if not self._others:
+                raise
+            log.warning("Bumper's robots left out: %s", e.detail)
+            return list(self._others.values())
         with self._lock:
             known = {}
             for device in devices:

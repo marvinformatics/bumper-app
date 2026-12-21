@@ -24,8 +24,10 @@ MAGIC = 0x2131
 HEADER = 32
 HELLO = bytes.fromhex("21310020") + b"\xff" * 28
 TIMEOUT = 2.0
-ID_BLOCK = 1000
-ID_LIMIT = (1 << 31) - ID_BLOCK
+SLICE = 0.05
+SAFETY_NET = 30.0
+ID_BLOCK = 100
+ID_LIMIT = 9999 - ID_BLOCK
 REST_WAIT = 5.0
 UNKNOWN_OUTCOME = -9999
 
@@ -138,15 +140,17 @@ class Miio:
         return unpadder.update(decryptor.update(data) + decryptor.finalize()) + unpadder.finalize()
 
     def _receive(self, deadline):
+        started = time.monotonic()
         while True:
             left = deadline - self._clock()
-            if left <= 0:
-                raise NoAnswer("no answer in time")
-            self._socket.settimeout(left)
+            late = left <= 0 or time.monotonic() - started > SAFETY_NET
+            self._socket.settimeout(0 if late else min(left, SLICE))
             try:
                 packet = self._socket.recv(4096)
-            except socket.timeout as e:
-                raise NoAnswer("no answer in time") from e
+            except (socket.timeout, BlockingIOError) as e:
+                if late:
+                    raise NoAnswer("no answer in time") from e
+                continue
             if len(packet) >= HEADER and struct.unpack(">H", packet[:2])[0] == MAGIC:
                 return packet
 
@@ -154,8 +158,8 @@ class Miio:
         if self._socket is None:
             self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             self._socket.connect(self._address)
-        self._socket.send(HELLO)
         deadline = self._clock() + self._timeout
+        self._socket.send(HELLO)
         while True:
             packet = self._receive(deadline)
             if len(packet) == HEADER:
@@ -187,8 +191,9 @@ class Miio:
             if self._device is None:
                 self._handshake()
             message_id = self._ids.next()
-            self._socket.send(self._packet(json.dumps({"id": message_id, "method": method, "params": params}).encode()))
+            packet = self._packet(json.dumps({"id": message_id, "method": method, "params": params}).encode() + b"\x00")
             deadline = self._clock() + self._timeout
+            self._socket.send(packet)
             while True:
                 answer = self._answer(self._receive(deadline), message_id)
                 if answer is not None:

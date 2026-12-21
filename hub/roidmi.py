@@ -59,6 +59,7 @@ ACTIONS = {
 CONTROLS = {"pause", "resume", "stop", "dock"}
 ENDED = {SLEEPING, IDLE, CHARGING, FULL}
 LOW_BATTERY = {1, 2}
+FAULTS = range(1, 26)
 POLL_SECONDS = 15
 ONLINE_SECONDS = 60
 NO_JOB = "robot"
@@ -83,7 +84,7 @@ def status_of(reading, now):
         "activity": activity,
         "battery": reading.get("battery"),
         "charging": reading.get("charging") == CHARGING_NOW,
-        "errors": [error] if error else [],
+        "errors": [error] if error in FAULTS else [],
         "clean": {
             "mode": TASK_MODES.get(task, "other") if task else None,
             "area_m2": reading.get("area") if busy else None,
@@ -176,7 +177,11 @@ class Roidmi:
             code = answer.get("code") if isinstance(answer, dict) else None
             if code != 0:
                 raise errors.refused(f"the robot refused {action}: {code}")
-            return self._status()
+            try:
+                return self._status()
+            except errors.ApiError as e:
+                log.warning("%s took, but the status after it wasn't read: %s", action, e.detail)
+                return status_of({}, self._clock())
 
     def _checked(self, action, took, failure):
         log.warning("%s has no answer (%s), reading the state", action, failure)
@@ -275,6 +280,7 @@ class Watch:
         self._lock = threading.Lock()
         self._state = self._load()
         self._seen = None
+        self._other = 0
 
     def _load(self):
         state = _read(self._path, {})
@@ -311,7 +317,15 @@ class Watch:
             self._deliver(message)
 
     def observe(self, reading):
-        task, state, error = reading.get("task"), reading.get("state"), reading.get("error")
+        task, state, code = reading.get("task"), reading.get("state"), reading.get("error")
+        if not all(isinstance(v, int) for v in (task, state, code)):
+            log.info("poll left out: task, state or error unread")
+            return []
+        error = code if code in FAULTS else 0
+        if code != self._other:
+            if code and not error:
+                log.info("code %s in the error property isn't a fault, so it is ignored", code)
+            self._other = code
         now = int(self._clock())
         messages = []
         with self._lock:
@@ -336,6 +350,8 @@ class Watch:
                     messages.append(push.finished(self._robot, job["key"], job["area"] or 0, job["seconds"] or 0, now))
                 self._state["job"] = None
                 self._state["last"] = job["key"]
+                if error:
+                    self._state["loose"] = list(job["errors"])
             self._save()
         return messages
 

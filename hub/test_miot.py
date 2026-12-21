@@ -1,17 +1,16 @@
 import json
 import random
+import select
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import errors
 import miot
 from miio_fake import TOKEN, FakeRoidmi, drop, error, late, stale
-
-TIMEOUT = 0.3
-
 
 class Ids:
     def __init__(self, start=100):
@@ -22,10 +21,24 @@ class Ids:
         return self.value
 
 
+class Hasty:
+    def __init__(self, sock, clock):
+        self._sock = sock
+        self._clock = clock
+
+    def __getattr__(self, name):
+        return getattr(self._sock, name)
+
+    def send(self, data):
+        sent = self._sock.send(data)
+        self._clock.advance(miot.TIMEOUT * 10)
+        return sent
+
+
 class MiioTest(unittest.TestCase):
     def setUp(self):
         self.robot = FakeRoidmi({(2, 1): 2})
-        self.underTest = miot.Miio("127.0.0.1", TOKEN, Ids(), port=self.robot.port, timeout=TIMEOUT)
+        self.underTest = miot.Miio("127.0.0.1", TOKEN, Ids(), port=self.robot.port, clock=self.robot.clock)
 
     def tearDown(self):
         self.underTest.close()
@@ -52,11 +65,51 @@ class MiioTest(unittest.TestCase):
         self.assertEqual(self.robot.hellos, 2)
 
     def test_given_a_late_reply_when_the_next_request_comes_then_the_late_one_is_dropped(self):
-        self.robot.script = [lambda r: [{"_delay": TIMEOUT * 2, "result": "late"}], lambda r: [{"_delay": 0.05}, None]]
+        self.robot.script = [lambda r: [{"_hold": True, "result": "late"}, {"_advance": miot.TIMEOUT * 2}]]
 
         with self.assertRaises(miot.NoAnswer):
             self.read()
-        time.sleep(TIMEOUT * 2)
+
+        self.assertEqual(self.read()[0]["value"], 2)
+        self.assertEqual(self.robot.held, [])
+
+    def test_given_each_request_when_sent_then_its_plaintext_ends_with_a_null_byte_as_python_miio_sends(self):
+        self.read()
+
+        self.assertEqual(self.robot.plaintexts[0][-1:], b"\x00")
+        self.assertEqual(json.loads(self.robot.plaintexts[0][:-1])["method"], "get_properties")
+
+    def test_given_a_reply_waiting_when_the_deadline_has_passed_then_it_is_still_taken(self):
+        self.read()
+        self.robot._send({"id": 9, "result": "waiting"}, self.underTest._socket.getsockname())
+        select.select([self.underTest._socket], [], [], 5)
+
+        packet = self.underTest._receive(self.robot.clock() - 1)
+
+        self.assertEqual(self.underTest._answer(packet, 9), {"id": 9, "result": "waiting"})
+
+    def test_given_a_robot_faster_than_the_client_when_sent_then_each_deadline_counts_from_before_the_send(self):
+        self.read()
+        self.underTest._socket = Hasty(self.underTest._socket, self.robot.clock)
+        self.robot.script = [lambda r: [], lambda r: []]
+
+        receive, left = self.underTest._receive, []
+
+        def spy(deadline):
+            left.append(deadline - self.robot.clock())
+            return receive(deadline)
+
+        with mock.patch.object(miot, "SAFETY_NET", 0.5), mock.patch.object(self.underTest, "_receive", side_effect=spy):
+            for _ in ("request", "hello"):
+                with self.assertRaises(miot.NoAnswer):
+                    self.read()
+
+        self.assertGreaterEqual(len(left), 2)
+        self.assertEqual([t for t in left if t >= 0], [])
+
+    def test_given_a_stalled_process_when_the_wall_clock_runs_past_the_timeout_then_the_answer_still_counts(self):
+        self.robot.script = [lambda r: (time.sleep(miot.SLICE * 4), [None])[1]]
+        self.underTest._timeout = miot.SLICE
 
         self.assertEqual(self.read()[0]["value"], 2)
 
@@ -79,7 +132,7 @@ class MiioTest(unittest.TestCase):
         self.assertEqual(raised.exception.code, -9999)
 
     def test_given_a_wrong_token_when_called_then_the_robot_rejects_it_and_no_answer(self):
-        client = miot.Miio("127.0.0.1", "ff" * 16, Ids(), port=self.robot.port, timeout=TIMEOUT)
+        client = miot.Miio("127.0.0.1", "ff" * 16, Ids(), port=self.robot.port, clock=self.robot.clock)
         self.addCleanup(client.close)
 
         with self.assertRaises(miot.NoAnswer):
@@ -91,7 +144,7 @@ class MiioTest(unittest.TestCase):
         self.read()
         stranger = FakeRoidmi()
         self.addCleanup(stranger.close)
-        self.robot.script = [lambda r: (stranger._send({"id": r["id"], "result": "forged"}, self.underTest._socket.getsockname()), [{"_delay": 0.05}, None])[1]]
+        self.robot.script = [lambda r: (stranger._send({"id": r["id"], "result": "forged"}, self.underTest._socket.getsockname()), [None])[1]]
 
         self.assertEqual(self.read()[0]["value"], 2)
 
@@ -113,7 +166,7 @@ class MiioTest(unittest.TestCase):
         self.assertEqual(self.robot.requests, [])
 
     def test_given_late_answer_within_the_timeout_when_called_then_answered(self):
-        self.robot.script = [lambda r: [{"_delay": TIMEOUT / 3}, None]]
+        self.robot.script = [lambda r: [{"_advance": miot.TIMEOUT / 3}, None]]
 
         self.assertEqual(self.read()[0]["value"], 2)
 
@@ -135,6 +188,7 @@ class MessageIdsTest(unittest.TestCase):
         self.assertNotEqual(first, miot.MessageIds(Path(self.directory.name) / "other.json", random.Random(8)).next())
 
     def test_given_a_restart_when_ids_are_taken_then_none_is_reused(self):
+        self.path.write_text(json.dumps({"next": 1}))
         before = miot.MessageIds(self.path)
         used = [before.next() for _ in range(miot.ID_BLOCK + 5)]
 
@@ -148,6 +202,15 @@ class MessageIdsTest(unittest.TestCase):
 
         self.assertEqual([underTest.next() for _ in range(miot.ID_BLOCK + 2)][-3:], [miot.ID_LIMIT + miot.ID_BLOCK - 3, 1, 2])
         self.assertEqual(miot.MessageIds(Path(self.path)).next(), 1 + miot.ID_BLOCK)
+
+    def test_given_the_highest_random_start_when_ids_run_a_full_block_then_each_stays_below_python_miios_9999(self):
+        highest = mock.Mock(randrange=lambda a, b: b - 1)
+        underTest = miot.MessageIds(self.path, highest)
+
+        ids = [underTest.next() for _ in range(miot.ID_BLOCK * 2)]
+
+        self.assertEqual([i for i in ids if not 0 < i < 9999], [])
+        self.assertIn(1, ids)
 
     def test_given_a_saved_start_out_of_range_when_loaded_then_ids_start_from_one(self):
         for start in (0, miot.ID_LIMIT, -5):

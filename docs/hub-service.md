@@ -77,7 +77,9 @@ The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-
 | `GET settings`, `PATCH settings` | `roidmi_settings_request.json`, only the keys that change | `roidmi_settings.json` |
 
 - **Values.** `fan` is `off` (mop only), `quiet`, `standard`, `max` or `max_plus`; `mode` is `sweep`, `mop` or `sweep_and_mop`; `water` is `off`, `low`, `medium`, `high` or `ultra`. `mop_attached` and `firmware` are read-only.
-- **Errors.** `refused` and `unreachable` as above. An action or a write whose outcome the robot never confirmed gets `502` `unreachable` with the detail `outcome_unknown`; after an action it carries the status read back, when there is one. A call that waits more than 5 s behind another gets `503` with `busy`.
+- **Errors.** `refused` and `unreachable` as above. An action or a write whose outcome the robot never confirmed gets `502` `unreachable` with the detail `outcome_unknown`; after an action it carries the status read back, when there is one. An action the robot accepted, whose status can't be read after it, answers `200` with `activity` `unknown` and no readings, so the app doesn't send it again. A call that waits more than 5 s behind another gets `503` with `busy`.
+- **Faults.** Only the public spec's fault codes, 1 to 25, count as errors, in `errors` and in pushes. Other codes the robot reports there are logged and ignored.
+- **Listing.** When Bumper doesn't answer, `GET /api/v1/robots` still lists the ROIDMI, and leaves the Ecovacs robots out.
 - **Online.** The robot is online while its last poll answered within a minute.
 - **Pushes.** `finished`, `error` and `low_battery` carry `robot` and go out only while `ROIDMI_PUSHES` is `true`; otherwise each is only logged.
 
