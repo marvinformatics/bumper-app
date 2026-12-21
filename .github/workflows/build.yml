@@ -90,6 +90,11 @@ jobs:
       - name: Run the hub's tests, with the contract fixtures the app reads too
         run: '"${RUNNER_TEMP}/hub/bin/python" -m unittest discover -s hub -t hub -v'
 
+      - name: Build the hub's manifests and the example overlay with the runner's kubectl
+        run: |
+          kubectl kustomize hub > /dev/null
+          kubectl kustomize deploy/hub-example > /dev/null
+
   warm-up:
     needs: changes
     if: needs.changes.outputs.markdown-only != 'true'
