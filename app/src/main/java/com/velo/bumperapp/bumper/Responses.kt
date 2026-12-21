@@ -116,16 +116,27 @@ object Responses {
 
   fun schedules(sched: JsonElement?): List<Schedule> =
       sched.objects().map { o ->
-        val plan =
-            o.obj("content")?.text("jsonStr")?.let {
-              runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull()
-            }
+        val plan = plan(o)?.obj("content")
+        val type = plan?.text("type").orEmpty()
         Schedule(
+            sid = o.text("sid"),
             enabled = o.flag("enable") == true,
             repeat = o.text("repeat"),
             time = ClockTime(o.int("hour"), o.int("minute")),
-            type = plan?.obj("content")?.text("type").orEmpty(),
+            type = type,
+            rooms =
+                if (type == Schedule.ROOMS)
+                    plan?.text("value").orEmpty().split(",").filter {
+                      it.isNotBlank()
+                    }
+                else emptyList(),
         )
+      }
+
+  /** The plan inside a schedule's `content.jsonStr`, which the robot stores as a JSON string. */
+  fun plan(schedule: JsonObject): JsonObject? =
+      schedule.obj("content")?.text("jsonStr")?.let {
+        runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull()
       }
 
   fun netInfo(o: JsonObject) = NetInfo(o.text("ip"), o.text("ssid"), o.text("rssi"), o.text("mac"))

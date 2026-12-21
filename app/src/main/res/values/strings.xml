@@ -98,10 +98,20 @@
     <string name="settings_reset_detail">Only do this after replacing the part.</string>
     <string name="settings_totals">Lifetime</string>
     <string name="settings_totals_line">%1$d m² · %2$d h · %3$d cleanings</string>
-    <string name="settings_schedules">Schedules (read only)</string>
+    <string name="settings_schedules">Schedules</string>
     <string name="settings_no_schedules">No schedules.</string>
-    <string name="settings_schedule_off">off</string>
     <string name="settings_every_day">Every day</string>
+    <string name="schedule_add">Add schedule</string>
+    <string name="schedule_new">New schedule</string>
+    <string name="schedule_edit">Edit schedule</string>
+    <string name="schedule_on">On</string>
+    <string name="schedule_time">Time</string>
+    <string name="schedule_what">What to clean</string>
+    <string name="schedule_other_type">Cleans %1$s; pick one to change it.</string>
+    <string name="schedule_save">Save</string>
+    <string name="schedule_delete">Delete</string>
+    <string name="schedule_delete_title">Delete this schedule?</string>
+    <string name="schedule_delete_detail">The robot stops running it.</string>
     <string name="settings_network">Network</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
 

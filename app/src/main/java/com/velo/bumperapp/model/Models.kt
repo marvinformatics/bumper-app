@@ -113,13 +113,41 @@ data class Consumable(val type: ConsumableType, val left: Int, val total: Int) {
 /** Lifetime cleaning totals. */
 data class Totals(val areaM2: Int, val seconds: Int, val count: Int)
 
-/** A cleaning schedule; `repeat` holds one flag per weekday, Sunday first. */
+/**
+ * A cleaning schedule; `repeat` holds one flag per weekday, Sunday first. `type` is the robot's
+ * clean type: `auto` for the whole house, `spotArea` for the rooms in `rooms`. A new schedule has
+ * an empty `sid` until the robot stores it.
+ */
 data class Schedule(
+    val sid: String,
     val enabled: Boolean,
     val repeat: String,
     val time: ClockTime,
     val type: String,
-)
+    val rooms: List<String> = emptyList(),
+) {
+  val wholeHouse: Boolean
+    get() = type == WHOLE_HOUSE
+
+  /** Runs on at least one day and, when it cleans rooms, names at least one. */
+  val ready: Boolean
+    get() = '1' in repeat && (type != ROOMS || rooms.isNotEmpty())
+
+  fun withDay(index: Int, on: Boolean) =
+      copy(repeat = repeat.padEnd(DAYS, '0').replaceRange(index, index + 1, if (on) "1" else "0"))
+
+  fun cleaningWholeHouse() = copy(type = WHOLE_HOUSE, rooms = emptyList())
+
+  fun cleaningRooms(mssids: List<String>) = copy(type = ROOMS, rooms = mssids)
+
+  companion object {
+    const val WHOLE_HOUSE = "auto"
+    const val ROOMS = "spotArea"
+    const val DAYS = 7
+
+    fun new(time: ClockTime) = Schedule("", true, "1".repeat(DAYS), time, WHOLE_HOUSE)
+  }
+}
 
 /** The robot's Wi-Fi connection. */
 data class NetInfo(val ip: String, val ssid: String, val rssi: String, val mac: String)

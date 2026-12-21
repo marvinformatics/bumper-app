@@ -12,6 +12,7 @@ import com.velo.bumperapp.model.ConsumableType
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.Dnd
 import com.velo.bumperapp.model.Overview
+import com.velo.bumperapp.model.Schedule
 import com.velo.bumperapp.model.Server
 import com.velo.bumperapp.model.Settings
 import com.velo.bumperapp.model.Status
@@ -268,6 +269,18 @@ class Session(
 
   fun resetConsumable(type: ConsumableType) = launchForRobot {
     robot?.resetConsumable(type) ?: return@launchForRobot
+    loadOverview()
+  }
+
+  /** Adds `schedule` to the robot when it has no `sid` yet, otherwise changes it. */
+  fun saveSchedule(schedule: Schedule) = launchForRobot {
+    val robot = robot ?: return@launchForRobot
+    if (schedule.sid.isEmpty()) robot.addSchedule(schedule) else robot.editSchedule(schedule)
+    loadOverview()
+  }
+
+  fun deleteSchedule(sid: String) = launchForRobot {
+    robot?.deleteSchedule(sid) ?: return@launchForRobot
     loadOverview()
   }
 

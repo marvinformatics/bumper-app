@@ -96,10 +96,20 @@
     <string name="settings_reset_detail">Faça isso só depois de trocar a peça.</string>
     <string name="settings_totals">Total</string>
     <string name="settings_totals_line">%1$d m² · %2$d h · %3$d limpezas</string>
-    <string name="settings_schedules">Agendamentos (só leitura)</string>
+    <string name="settings_schedules">Agendamentos</string>
     <string name="settings_no_schedules">Nenhum agendamento.</string>
-    <string name="settings_schedule_off">desligado</string>
     <string name="settings_every_day">Todos os dias</string>
+    <string name="schedule_add">Novo agendamento</string>
+    <string name="schedule_new">Novo agendamento</string>
+    <string name="schedule_edit">Editar agendamento</string>
+    <string name="schedule_on">Ligado</string>
+    <string name="schedule_time">Horário</string>
+    <string name="schedule_what">O que limpar</string>
+    <string name="schedule_other_type">Limpa %1$s; escolha uma opção para mudar.</string>
+    <string name="schedule_save">Salvar</string>
+    <string name="schedule_delete">Excluir</string>
+    <string name="schedule_delete_title">Excluir este agendamento?</string>
+    <string name="schedule_delete_detail">O robô deixa de executá-lo.</string>
     <string name="settings_network">Rede</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
 

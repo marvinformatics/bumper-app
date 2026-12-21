@@ -1,18 +1,11 @@
 package com.velo.bumperapp.ui
 
-import android.os.Handler
-import android.os.Looper
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -21,35 +14,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
-import com.velo.bumperapp.bumper.Robot
-import com.velo.bumperapp.model.Server
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.android.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 
 /** The app's real Compose tree against a fake Bumper, driven by the system Back dispatcher. */
-@RunWith(AppTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w411dp-h891dp")
-class BackNavigationTest {
-  @get:Rule val compose = createEmptyComposeRule()
-
-  private val scope =
-      CoroutineScope(SupervisorJob() + Handler(Looper.getMainLooper()).asCoroutineDispatcher())
-
-  private val robot = FakeBumper { name, data ->
+class BackNavigationTest : AppTest() {
+  override val robot = FakeBumper { name, data ->
     when (name) {
       "getCleanInfo_V2" -> FakeBumper.ok("""{"state":"idle"}""")
       "getMapSubSet" if data.get("type").asString == "ar" ->
@@ -59,39 +29,6 @@ class BackNavigationTest {
               ?: (200 to """{"ret":"fail","debug":"unsupported"}""")
     }
   }
-
-  private class SavedStore : SessionStore {
-    override var server: Server? = Server("http://bumper.test")
-    override var deviceId: String? = FakeBumper.DEVICE.did
-
-    override fun roomNames(mid: String) = emptyMap<String, String>()
-
-    override fun renameRoom(mid: String, mssid: String, name: String) {}
-  }
-
-  private lateinit var session: Session
-  private lateinit var activity: ComponentActivity
-
-  @Before
-  fun showHome() {
-    session =
-        Session(
-            scope = scope,
-            io = Dispatchers.IO,
-            store = SavedStore(),
-            devices = { listOf(FakeBumper.DEVICE) },
-            robotFor = { server, device -> Robot(robot.client(server), device) },
-            render = { map ->
-              map.grid.frame()?.let { MapUi(map, it, ImageBitmap(it.width, it.height)) }
-            },
-        )
-    session.start()
-    activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-    activity.setContent { App(session) }
-    waitFor(R.string.home_clean_all)
-  }
-
-  @After fun stopSession() = scope.cancel()
 
   @Test
   fun givenTheMapTab_whenBack_thenHome() {
@@ -206,20 +143,7 @@ class BackNavigationTest {
     compose.waitForIdle()
   }
 
-  private fun text(@StringRes id: Int) = compose.onNodeWithText(activity.getString(id))
-
-  private fun waitFor(@StringRes id: Int) = waitUntil {
-    compose.onAllNodes(hasText(activity.getString(id))).fetchSemanticsNodes().isNotEmpty()
-  }
-
-  private fun waitUntil(condition: () -> Boolean) =
-      compose.waitUntil(TIMEOUT_MS) {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-      }
-
   private companion object {
-    const val TIMEOUT_MS = 5_000L
     const val FAR = 100_000
   }
 }

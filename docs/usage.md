@@ -38,4 +38,6 @@ The dock is the green dot and the robot the blue one; the robot's position refre
 
 ## Settings
 
-Do-not-disturb (on or off, start and end), volume, continuous cleaning, advanced mode, TrueDetect, auto-empty, consumables with the life left and a reset (confirmed first, for after replacing the part), lifetime totals, schedules (read only) and the robot's network. Settings a robot does not report are hidden.
+Do-not-disturb (on or off, start and end), volume, continuous cleaning, advanced mode, TrueDetect, auto-empty, consumables with the life left and a reset (confirmed first, for after replacing the part), lifetime totals, schedules and the robot's network. Settings a robot does not report are hidden.
+
+Schedules live on the robot, so they run with the phone off. The switch next to a schedule turns it on or off. Tap a schedule to change its time, its days, and what it cleans: the whole home, or the rooms you pick from the map. The editor also deletes it, after asking. **Add schedule** starts a new one for the map in use: every day, the whole home. Each change rewrites only the fields you edited and keeps everything else the robot stored with the schedule.

@@ -1,5 +1,6 @@
 package com.velo.bumperapp.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +36,6 @@ import com.velo.bumperapp.R
 import com.velo.bumperapp.model.ClockTime
 import com.velo.bumperapp.model.Consumable
 import com.velo.bumperapp.model.Schedule
-import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -46,6 +46,7 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
   val overview = state.overview
   var resetting by remember { mutableStateOf<Consumable?>(null) }
   var editingTime by remember { mutableStateOf<Boolean?>(null) }
+  var editingSchedule by remember { mutableStateOf<Schedule?>(null) }
 
   Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
     if (overview == null) {
@@ -159,15 +160,25 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
                 listOfNotNull(
                         schedule.time.toString(),
                         Labels.cleanType(context, schedule.type).ifBlank { null },
-                        stringResource(R.string.settings_schedule_off).takeUnless {
-                          schedule.enabled
-                        },
                     )
                     .joinToString(" · ")
             )
           },
           supportingContent = { Text(days(schedule)) },
+          trailingContent = {
+            Switch(
+                checked = schedule.enabled,
+                onCheckedChange = { session.saveSchedule(schedule.copy(enabled = it)) },
+            )
+          },
+          modifier = Modifier.clickable { editingSchedule = schedule },
       )
+    }
+    TextButton(
+        onClick = { editingSchedule = Schedule.new(ClockTime(NEW_SCHEDULE_HOUR, 0)) },
+        modifier = Modifier.padding(horizontal = 8.dp),
+    ) {
+      Text(stringResource(R.string.schedule_add))
     }
 
     overview.net?.let {
@@ -203,6 +214,15 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
     )
   }
 
+  editingSchedule?.let { schedule ->
+    ScheduleDialog(
+        schedule = schedule,
+        state = state,
+        session = session,
+        onDismiss = { editingSchedule = null },
+    )
+  }
+
   val dnd = overview?.settings?.dnd
   val start = editingTime
   if (dnd != null && start != null) {
@@ -217,14 +237,14 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
   }
 }
 
+private const val NEW_SCHEDULE_HOUR = 9
+
 @Composable
 private fun days(schedule: Schedule): String {
   if (schedule.repeat.all { it == '1' }) return stringResource(R.string.settings_every_day)
-  val week = listOf(DayOfWeek.SUNDAY) + DayOfWeek.entries.filter { it != DayOfWeek.SUNDAY }
   return schedule.repeat
       .mapIndexedNotNull { index, flag ->
-        week
-            .getOrNull(index)
+        WEEK.getOrNull(index)
             ?.takeIf { flag == '1' }
             ?.getDisplayName(TextStyle.SHORT, Locale.getDefault())
       }
@@ -253,7 +273,7 @@ private fun Toggle(title: String, detail: String?, checked: Boolean, onChange: (
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(initial: ClockTime, onDismiss: () -> Unit, onConfirm: (ClockTime) -> Unit) {
+internal fun TimeDialog(initial: ClockTime, onDismiss: () -> Unit, onConfirm: (ClockTime) -> Unit) {
   val picker = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
   AlertDialog(
       onDismissRequest = onDismiss,
