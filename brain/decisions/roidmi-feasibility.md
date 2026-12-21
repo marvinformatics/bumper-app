@@ -1,6 +1,6 @@
 ---
 type: decision
-title: The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
+title: The ROIDMI EVE joins the app through the hub, then is cut off the internet
 updated: 2026-12-21
 sources:
   - owner 2026-12-21 "Can you add my other vacuum cleaner to bumper?"
@@ -22,7 +22,7 @@ sources:
   - owner dialog 2026-12-21 "Same rule as the T9 now"
 ---
 
-# The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
+# The ROIDMI EVE joins the app through the hub, then is cut off the internet
 
 ## Orders
 
@@ -93,25 +93,23 @@ Home and its map.
 - The [scope](scope-ecovacs-via-bumper.md) widens to a second robot brand:
   the ROIDMI EVE, through a local bridge, next to the Ecovacs robots through
   Bumper.
-- A small bridge next to Bumper talks miio to the ROIDMI with its token. The
-  app gets it as a second robot, built in steps, basic first: status, start,
-  pause, dock, fan and mode, and the same push watcher (finished, stuck);
+- The local bridge is the ROIDMI driver inside the [hub](single-gateway.md),
+  which talks miio to the robot with its token; there is no separate bridge
+  service. The app reaches the ROIDMI only through the hub, and the robot is
+  local only.
+- The app gets it as a second robot, built in steps, basic first: status,
+  start, pause, dock, fan and mode, and the same pushes (finished, stuck);
   then room, zone and spot cleaning on the static map, no-go zones and walls,
   room rename, schedule editing, do-not-disturb, consumables, and a cleaning
-  log kept by the bridge.
-- How the app reaches the bridge is open. The owner first chose the existing
-  basic auth, at the same public address and password as the Bumper web UI;
-  the owner's later message asks for a single gateway instead, with the
-  bridge local only ([single gateway](single-gateway.md),
-  [conflicts](../conflicts.md)).
-- When the ROIDMI gets stuck, the bridge applies the T9's rule from day one:
-  two tries, five minutes apart, skipping low battery
+  log kept by the hub.
+- When the ROIDMI gets stuck, the hub applies the T9's rule from day one: two
+  tries, five minutes apart, skipping low battery
   ([push notifications](push-notifications.md)).
 - Its cloud traffic is then blocked with REJECT rules, as researched. Mi Home,
   the live map, cleaning history and event pushes stop working; the
   schedules live on the robot and keep running.
 - No live map for it: the map lives only in Xiaomi's cloud. A static map
-  captured before the cut gives the room ids and coordinates, and the bridge
+  captured before the cut gives the room ids and coordinates, and the hub
   can keep its own cleaning history by polling.
 - Before the block, the map is downloaded once from Xiaomi's cloud, with the
   owner approving the sign-in on the phone again, to learn its format and keep
@@ -119,10 +117,10 @@ Home and its map.
 - A short test also redirects the map-upload host to a proxy in the owner's
   cluster, to see whether uploads can be intercepted. It will likely fail like
   the control channel did, and Mi Home may miss a map update during it.
-- Manager decision, not an owner order: the bridge and the app support are
-  built and verified first, and the internet block goes on only after local
-  control is proven, so the owner is never left without control. The design
-  comes first, as a doc PR.
+- Manager decision, not an owner order: the hub's ROIDMI driver and the app
+  support are built and verified first, and the internet block goes on only
+  after local control is proven, so the owner is never left without control.
+  The design comes first, as a doc PR.
 - Manager decision, not an owner order: the lockdown starts with a 24-hour
   trial that covers a scheduled run and a power cycle.
 - Manager decision, not an owner order: the block lets only NTP out, UDP
@@ -223,10 +221,13 @@ recorded here. Nothing was written to the robot.
   "Also cut it off the internet" widens it.
 - The basic set of the "Also cut it off the internet" option: "Widened
   (Recommended)" adds the controls the plugin study found.
+- The separate bridge service and the "Behind existing basic auth
+  (Recommended)" access: the owner's hub answers replace both
+  ([single gateway](single-gateway.md), [conflicts](../conflicts.md)).
 
 ## Applied
 
 Feasibility check done 2026-12-21. The design is in review as a doc PR,
-[#17](https://github.com/marvinformatics/bumper-app/pull/17); then the bridge
-and the app support, verified, then the internet block
+[#17](https://github.com/marvinformatics/bumper-app/pull/17); then the hub
+with both drivers and the app support, verified, then the internet block
 ([master plan](../plan/master-plan.md)).

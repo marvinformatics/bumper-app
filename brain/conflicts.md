@@ -10,6 +10,10 @@ How entries are written: [AGENTS.md](AGENTS.md#recording-a-conflict).
 
 ## Open, needs the owner
 
+None.
+
+## Resolved
+
 ### How the app reaches the ROIDMI bridge
 
 - 2026-12-21, owner, dialog answer "Behind existing basic auth
@@ -22,11 +26,12 @@ How entries are written: [AGENTS.md](AGENTS.md#recording-a-conflict).
   authenticate over local network.  Bumper and roidmi are local only". Asks
   for: one gateway as the only internet-facing service, with the bridge and
   Bumper local only and pairing only from the local network.
-- Open, needs the owner: the later message reads as replacing the basic-auth
-  answer, and the manager is asking follow-up questions
-  ([single gateway](decisions/single-gateway.md)).
-
-## Resolved
+- Resolution, by the owner, the same day: the follow-up answers "One hub
+  service (Recommended)", "Pair on LAN, token after (Recommended)", "Make it
+  LAN only (Recommended)" and "Together" replace the basic-auth answer. The
+  app reaches the ROIDMI only through the hub, which is the only
+  internet-facing service; pairing works only from the local network.
+  Applied in [single gateway](decisions/single-gateway.md).
 
 ### A push for a low-battery recharge mid-clean
 
