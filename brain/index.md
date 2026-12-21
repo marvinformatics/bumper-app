@@ -14,12 +14,12 @@ How the brain works: [AGENTS.md](AGENTS.md).
 
 ### Scope
 
-- [Full control of every Ecovacs robot that Bumper lists](decisions/scope-ecovacs-via-bumper.md)
+- [Full control of every Ecovacs robot that Bumper lists, and the ROIDMI EVE](decisions/scope-ecovacs-via-bumper.md)
 - [Schedule editing and a notification when cleaning finishes](decisions/schedules-and-notifications.md)
 - [Cleaning-finished notifications through Google push, from a watcher in this repo](decisions/push-notifications.md)
 - [Four gaps from the original app join the plan](decisions/original-app-gaps.md)
 - [A no-go zone editor in the app, started ahead of the other original-app gaps](decisions/no-go-editor.md)
-- [The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet](decisions/roidmi-feasibility.md)
+- [The ROIDMI EVE joins the app through a local bridge, then is cut off the internet](decisions/roidmi-feasibility.md)
 - [No-go zones halfway under the two tables, proposed by Claude and confirmed by the owner](decisions/no-go-under-tables.md)
 - [The robot's existing nightly schedule stays as it is](decisions/robot-schedule-kept.md)
 

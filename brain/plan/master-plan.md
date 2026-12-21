@@ -16,7 +16,8 @@ sources:
 ## Goal
 
 An Android app that gives the owner full control of every Ecovacs robot vacuum
-a self-hosted Bumper server lists, with no Ecovacs cloud, installed on the
+a self-hosted Bumper server lists, with no Ecovacs cloud, and basic local
+control of the owner's ROIDMI EVE through a local bridge, installed on the
 phone through Obtainium
 ([scope](../decisions/scope-ecovacs-via-bumper.md),
 [releases](../decisions/obtainium-releases.md)).
@@ -58,7 +59,10 @@ phone through Obtainium
 | Cleaning log: past cleans with time, m² and minutes, and a detail view with the map and path; the watcher records each finished clean ([decision](../decisions/original-app-gaps.md)) | planned, after warnings | |
 | Map editing on the robot: room names, combining and dividing rooms, renaming the map, virtual wall lines, no-mop zones ([decision](../decisions/original-app-gaps.md)) | planned, after the cleaning log; unconfirmed commands checked against primary sources and tried once on the T9, with the owner's OK before any write; no-go editing moved out to its own row, ahead | |
 | Cleaning extras: several zones in one custom clean with sizes, the live cleaning path, firmware version, carpet boost ([decision](../decisions/original-app-gaps.md)) | planned, after map editing; carpet boost checked like map editing | |
-| The owner's other robot, a ROIDMI EVE: Xiaomi-ecosystem, not Ecovacs, so Bumper can't host it ([decision](../decisions/roidmi-feasibility.md)) | feasibility check done 2026-12-21: model `roidmi.vacuum.v60`; the token saved privately, never printed; one read-only local miio status read worked, so local control is feasible; its cloud traffic cannot be intercepted; the scope is not widened until the owner approves the bridge, app and lockdown plan | |
+| ROIDMI EVE feasibility: a read-only local check ([decision](../decisions/roidmi-feasibility.md)) | done 2026-12-21: model `roidmi.vacuum.v60`; the token saved privately, never printed; one local miio status read worked; its cloud traffic cannot be intercepted; the map capture of today's scheduled run is being analysed, read-only | |
+| ROIDMI EVE design, as a doc PR: bridge, app support, push watcher, internet block ([decision](../decisions/roidmi-feasibility.md)) | next | |
+| ROIDMI EVE bridge next to Bumper talking miio; the app gets it as a second robot with status, start, pause, dock, fan and mode, plus the push watcher (finished, stuck); no map or room cleaning | planned, after the design; built and verified before the internet block | |
+| Cut the ROIDMI EVE off the internet with REJECT rules; Mi Home, its map and cloud schedules stop working | planned, only after local control is proven (manager call) | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the no-go editor and the four gap rows above | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |

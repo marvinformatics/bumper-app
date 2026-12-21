@@ -1,6 +1,6 @@
 ---
 type: decision
-title: The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
+title: The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
 updated: 2026-12-21
 sources:
   - owner 2026-12-21 "Can you add my other vacuum cleaner to bumper?"
@@ -11,9 +11,11 @@ sources:
   - owner 2026-12-21 "It's a roidmi eve. What is this token you want saved?"
   - owner 2026-12-21 "Can you run out for me and I do remote sign in from my phone?"
   - owner 2026-12-21 "Done", approving the Xiaomi sign-in
+  - owner dialog 2026-12-21 "Also cut it off the internet"
+  - owner 2026-12-21 "Can you capture map work to learn about it?"
 ---
 
-# The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
+# The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
 
 ## Orders
 
@@ -36,32 +38,47 @@ lockdown plan to approve."
 The owner means: the manager runs the token extractor, and the owner approves
 the Xiaomi sign-in from the phone. This amends who extracts the token.
 
+Dialog 2026-12-21, "The ROIDMI EVE answers locally with its token. What next?
+Note: its map lives only in Xiaomi's cloud, so a local setup gets status and
+commands (start, pause, dock, fan, mode, schedules maybe) but no map or room
+cleaning.": "Also cut it off the internet". The option read: "Basic control
+as above plus block its cloud traffic (REJECT, as researched). Loses Mi Home,
+its map and cloud schedules." The "as above" option read, with the cluster
+name left out: "A small bridge in [the owner's cluster] talks miio to the
+ROIDMI; the app gets a second robot with status, start/pause/dock, fan/mode,
+plus the same push watcher (finished/stuck). Keeps the Xiaomi cloud on, so Mi
+Home and its map still work."
+
 ## Reason
 
-The robot is not Ecovacs, so Bumper cannot host it, and one report says it
-may ignore local commands. A cheap read-only check shows whether local control
-works at all before anything is built.
+The robot is not Ecovacs, so Bumper cannot host it; a local miio bridge can.
+The read-only check proved that local control works. The owner wants it
+controlled from this app and kept off the internet, accepting the loss of Mi
+Home, its map and cloud schedules.
 
 ## What it means
 
-- The [scope](scope-ecovacs-via-bumper.md) stays "Ecovacs via Bumper". It is
-  not widened yet.
-- Approved now: the manager reads the token extractor first, then runs it
-  while the owner approves the Xiaomi sign-in from the phone. The token is
-  never printed; it goes into a local key file outside the repo and is never
-  pasted in a chat. Then one read-only status check talks to the robot
-  locally.
-- If the robot answers, the owner gets a plan for a bridge, the app and the
-  lockdown to approve. Only that approval widens the scope.
+- The [scope](scope-ecovacs-via-bumper.md) widens to a second robot brand:
+  the ROIDMI EVE, through a local bridge, next to the Ecovacs robots through
+  Bumper.
+- A small bridge next to Bumper talks miio to the ROIDMI with its token. The
+  app gets a second robot with status, start, pause, dock, fan and mode, and
+  the same push watcher (finished, stuck).
+- Its cloud traffic is then blocked with REJECT rules, as researched. Mi Home,
+  its map and its cloud schedules stop working.
+- No map and no room cleaning for it: the map lives only in Xiaomi's cloud.
+- Manager decision, not an owner order: the bridge and the app support are
+  built and verified first, and the internet block goes on only after local
+  control is proven, so the owner is never left without control. The design
+  comes first, as a doc PR.
 
-## Research so far
+## Research
 
 No network details of the robot are recorded.
 
-- 2026-12-21: "It's a roidmi eve. What is this token you want saved?" The
-  owner confirms the robot is a ROIDMI EVE, and the cloud listing confirms
-  the model id `roidmi.vacuum.v60`. The owner asked what the token is, and the
-  manager explained it.
+- The owner confirmed the robot is a ROIDMI EVE ("It's a roidmi eve. What is
+  this token you want saved?", owner 2026-12-21), and the cloud listing
+  confirms the model id `roidmi.vacuum.v60`.
 - python-miio supports its local control (`RoidmiVacuumMiot`).
 - Its map is cloud-only, and there is no Valetudo or root path.
 - Cutting it off from the cloud needs firewall REJECT rules, not DROP.
@@ -75,7 +92,9 @@ must be a season with this information)"
 
 - A passive capture runs on the owner's router, with no container on it. It
   found the robot's cloud channel is TLS ("OT over TLS"), so the device token
-  cannot decrypt it, and map uploads go over HTTPS to Xiaomi storage.
+  cannot decrypt it, and map uploads go over HTTPS to Xiaomi storage. It also
+  covered a scheduled run the owner flagged ("FWIW, roidmi is running
+  scheduled run now", owner 2026-12-21).
 - mitmproxy then ran in the owner's cluster behind a router redirect that
   could be switched off, to learn whether the robot checks the server's
   certificate. It does: the channel uses TLS with a device pre-shared key and
@@ -84,11 +103,10 @@ must be a season with this information)"
   included, cannot be intercepted.
 - The temporary proxy and redirect are being removed. The robot was offline
   for about a minute and reconnected on its own.
-- Local control through the device token is the only path left.
-- 2026-12-21: "FWIW, roidmi is running scheduled run now". The passive capture
-  covers this scheduled run.
-- This is research under the feasibility check. The scope is still not
-  widened.
+- Local control through the device token is the only path.
+- 2026-12-21: "Can you capture map work to learn about it?" The manager is
+  analysing today's passive capture of the scheduled run, read-only, for the
+  map upload channel.
 
 ## Feasibility result
 
@@ -97,19 +115,17 @@ must be a season with this information)"
   printed, and the full device listing was deleted.
 - One read-only local status query over miio worked straight from the LAN.
   It returned battery, state (charging), no faults, fan speed, and the last
-  clean's time and area.
-- Local control is feasible. Nothing was sent to the robot beyond that
-  status read.
-- The scope is not widened; that is the owner's call, on the bridge, app and
-  lockdown plan.
+  clean's time and area. Nothing else was sent to the robot.
 
 ## Replaced
 
-"You extract the token yourself", from the option the owner chose on
-2026-12-21: the owner then asked the manager to run the extractor.
+- "You extract the token yourself", from the feasibility option: the owner
+  asked the manager to run the extractor.
+- The feasibility-only stage, where the scope was not widened: the owner's
+  "Also cut it off the internet" widens it.
 
 ## Applied
 
-The feasibility check is done, 2026-12-21: a read-only local status read
-worked, so local control is feasible. Widening the scope waits on the owner
+Feasibility check done 2026-12-21. Next: the design as a doc PR, then the
+bridge and the app support, verified, then the internet block
 ([master plan](../plan/master-plan.md)).
