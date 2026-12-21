@@ -51,3 +51,5 @@ Append-only. Dates are the owner's local dates.
 - PR #10's review: APPROVE, with fixes made first: real Compose back tests and per-mode drafts.
 - T1 and T2 were written to the robot as two no-go zones and read back; the robot now has five ([no-go under the tables](decisions/no-go-under-tables.md)).
 - Ingested the dialog answer "Leave it": the robot's existing nightly schedule is kept as is ([schedule kept](decisions/robot-schedule-kept.md)). Schedule editing was offered only inside an option the owner did not choose, so it is not a plan item.
+- Ingested "I would like app to be able to configure schedule, and to get a notification once it completes": schedule editing and a cleaning-finished notification join the [master plan](plan/master-plan.md), waiting on the owner's design answers ([decision](decisions/schedules-and-notifications.md)). It supersedes the earlier note that schedule editing was not a plan item; it extends "Leave it", so it is not a conflict.
+- Removed a stray blank line in `index.md`'s Scope list.

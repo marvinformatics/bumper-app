@@ -27,8 +27,9 @@ The owner's choice.
 
 - The robot keeps its one enabled schedule, a daily full clean at night, as
   it is. Nobody changes or disables it.
-- The app still shows schedules read-only. Editing schedules is not a plan
-  item: it was offered only as part of an option the owner did not choose.
+- The owner later ordered schedule editing in the app
+  ([schedule editing](schedules-and-notifications.md)). Until then the app
+  shows schedules read-only.
 
 ## Replaced
 
