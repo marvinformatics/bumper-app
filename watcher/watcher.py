@@ -81,11 +81,23 @@ class Refused(RuntimeError):
 
 
 class Bumper:
-    """Sends commands to a robot through Bumper's REST API, as the app does."""
+    """Reads Bumper's device list and sends commands to a robot through its REST API, as the app does."""
 
     def __init__(self, base, post=None):
         self._base = base.rstrip("/")
         self._post = post or self._http_post
+
+    def robot_count(self):
+        devices = self._post(f"{self._base}/api/appsvr/app.do", {"todo": "GetGlobalDeviceList"}).get("devices")
+        if not isinstance(devices, list):
+            raise RuntimeError(f"device list without devices: {devices!r}")
+        return len(devices)
+
+    def check(self):
+        try:
+            log.info("Bumper's REST API at %s answers, %d robots", self._base, self.robot_count())
+        except Exception as e:
+            log.warning("Bumper's REST API at %s doesn't answer: %s", self._base, e)
 
     def resume(self, robot):
         self._command(robot, "clean_V2", {"act": "resume"})
@@ -271,6 +283,12 @@ def serve_health(health, port=8080):
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
+def check_in_background(bumper):
+    thread = threading.Thread(target=bumper.check, daemon=True)
+    thread.start()
+    return thread
+
+
 def tick_forever(runner, beat):
     while True:
         beat()
@@ -296,16 +314,20 @@ def main():
         sender = fcm.Fcm(json.load(f))
     store = Store(os.path.join(os.environ.get("STATE_DIR", "."), "state.json"))
     health = Health()
+    host, port = os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "8883"))
+    log.info("broker %s:%d, Bumper's REST API %s", host, port, os.environ["BUMPER_API"])
+    bumper = Bumper(os.environ["BUMPER_API"])
     runner = Runner(
         Detector(store, time.time),
         threading.Lock(),
         sender.send,
-        Bumper(os.environ["BUMPER_API"]),
+        bumper,
         beat=lambda: health.beat("worker", WORKER_LIMIT),
     )
     serve_health(health)
     threading.Thread(target=runner.work_forever, daemon=True).start()
     threading.Thread(target=tick_forever, args=(runner, lambda: health.beat("tick", TICK_LIMIT)), daemon=True).start()
+    check_in_background(bumper)
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=CLIENT_ID)
     client.tls_set(ca_certs=os.environ["MQTT_CA_FILE"])
@@ -341,7 +363,7 @@ def main():
         client.disconnect()
 
     signal.signal(signal.SIGTERM, stop)
-    listen(client, os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "8883")))
+    listen(client, host, port)
     if not runner.wait_idle(DRAIN_SECONDS):
         log.warning("stopped with actions still queued")
 
