@@ -18,7 +18,7 @@ Convention over configuration: defaults that just work everywhere (app, build, C
 
 - `app/`: the Android app, package `com.velo.bumperapp`. Published as a signed APK on GitHub releases.
 - `watcher/`: a Python service that listens to the robot's reports on Bumper's MQTT broker, sends the app's push notifications through FCM, and resumes a job stuck on an error. Deployed to Kubernetes with `kubectl apply -n <namespace> -k watcher`; its broker address, CA and FCM key come from a ConfigMap and a Secret created out-of-band, never from the repo. Tests: `python3 -m unittest discover -s watcher -t watcher`.
-- ROIDMI EVE (planned): a miio bridge in `watcher/` gives the app a second, non-Ecovacs robot, then the robot is cut off the internet. Design and decision points: [docs/roidmi.md](docs/roidmi.md). The robot's token and address come only from a Secret and a ConfigMap created out-of-band.
+- Hub (planned): `hub/` replaces `watcher/` with one service that drives the Ecovacs robots through Bumper and the ROIDMI EVE through miio, and serves the app's only API. The app pairs on the LAN only, and only the hub's public listener is published. Design: [docs/hub.md](docs/hub.md) and [docs/roidmi.md](docs/roidmi.md). Addresses, tokens and certificates come only from a Secret and a ConfigMap created out-of-band.
 - `contract/push/`: one example of each push the watcher sends. The watcher's tests build each one exactly, and the app's tests read each one.
 
 ## Build and test

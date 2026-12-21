@@ -1,42 +1,47 @@
 ---
-title: ROIDMI EVE (design)
-nav_order: 6
+title: ROIDMI driver (design)
+nav_order: 7
 ---
 
-# ROIDMI EVE: design
+# ROIDMI driver: design
 
-A design for adding a second robot to the app: a ROIDMI EVE, miio model `roidmi.vacuum.v60`. Nothing on this page is built yet.
+A design. Nothing on this page is built yet.
 
-The robot isn't an Ecovacs robot, so Bumper can't host it. Instead:
-1. A small bridge speaks miio to the robot on the local network.
-2. The app shows the robot as a second robot.
-3. Once local control is proven in the app, the robot's internet traffic is blocked.
+The [hub](hub.md) drives a ROIDMI EVE, miio model `roidmi.vacuum.v60`, through this driver. Bumper can't host the robot, because it isn't an Ecovacs robot. Once local control is proven in the app, the robot's internet traffic is blocked.
 
 ## What is known
 
-### Talking to the robot
+### What has been seen on the robot
 
 - **Protocol.** The robot speaks MIoT properties and actions over miio: UDP port 54321 on the local network, encrypted with its 32-character device token.
-- **Read-only status read.** One works from the LAN. It returns the battery, the robot's state and error, the fan level and mode, and the last clean's time and area.
-- **What is local.** Every control in the robot's own Mi Home plugin is a MIoT property or action. A study of the plugin, read only and with nothing sent, shows which ones and their formats.
-  - Over miio, these should work: status, every setting, cleaning the whole home or chosen rooms, zones and spots, the no-go zone and wall list, room edits, schedules and do not disturb.
-  - None of these has been tried locally yet; the read-only status read is the only call made so far.
-- **Cloud only.** These live only in Xiaomi's cloud and are lost when the robot is cut off:
-  - the map and the cleaning path (the robot uploads them to Xiaomi's file storage);
+- **Status reads.** Read-only status reads from the LAN have answered with the battery, state, error, fan, mode, and the last clean's time and area.
+- **Failed reads.** In two of three read sessions, a read failed with `-9999 "user ack timeout"`, and the same read answered on a later try. How often this happens, and why, is unknown.
+- **Wi-Fi delay.** A two-packet ping showed 150–280 ms round trips over the robot's Wi-Fi.
+- **NTP.** A 10-minute passive capture showed the robot asking for the time both from the router and from a public NTP server directly. Which DNS resolver it uses was not seen, so it is unknown.
+- **The cloud channel.** It is TLS, pinned to Xiaomi's private root, so it can't be intercepted.
+- **Map uploads.** A test of whether the map uploads can be intercepted is in progress. If they can, the [static map](#static-map) design changes.
+
+### From a read-only study of the robot's Mi Home plugin
+
+Nothing was sent during the study, and its code is not copied here.
+
+- **Controls.** Every control is a MIoT property or action. They should work over miio locally, but none has been tried yet:
+  - cleaning the whole home, rooms, zones or a spot;
+  - the no-go zone and wall list;
+  - room edits;
+  - schedules and do not disturb;
+  - every setting.
+- **Cloud only.** These are lost when the robot is cut off:
+  - the map and the cleaning path;
   - the list of saved maps;
   - the cleaning history;
   - the robot's events: finished, errors, a schedule starting, and the answers to map edits.
-- **No interception.** The robot's cloud channel is TLS, pinned to Xiaomi's private root, so it can't be intercepted.
 
-### Quirks
-
-- **Flaky reads.** Some reads fail with `-9999 "user ack timeout"`, and the same read a few seconds later answers. The robot is on Wi-Fi, with 150–280 ms round trips. A failed read is normal, not an outage.
-- **Clock.** The robot gets its time over NTP, from the router, which forwards it to a public time server.
-
-### Properties and actions the bridge uses
+### Properties and actions
 
 | What | siid.piid or siid.aiid | Access |
 |:-----|:-----------------------|:-------|
+| Firmware version | 1.4 | read |
 | State: sleeping, idle, paused, cleaning, going home, charging, error, remote control, full, off, going home paused | 2.1 | read |
 | Error code, 0 means none | 2.2 | read |
 | Fan: off (mop only), quiet, standard, strong, max | 2.4 | read, write |
@@ -50,15 +55,20 @@ The robot isn't an Ecovacs robot, so Bumper can't host it. Instead:
 | Carpet boost, double clean, path type, auto-empty frequency | 8.9, 8.20, 13.8, 8.2 | read, write |
 | Volume, mute | 9.1, 9.2 | read, write |
 | Filter, main brush, side brush, sensors: % and time left | 10, 11, 12, 15 | read; reset with action `.1` of each |
+| Map memory | 13.5 | read, write |
 | Current task: idle, whole home, rooms or zones, spot, … | 14.1 | read |
 | No-go zones and walls | 13.3 | write only |
 | Clean: whole home, rooms, zones, spot | action 14.1 | |
 | Stop; dock | actions 2.2; 3.1 | |
 | Pause; resume | actions 8.8; 8.5 | |
+| Pause and resume going home | actions 8.9; 8.10 | |
 | Locate | action 8.1 | |
-| Room rename; room merge and split | actions 13.4; 13.6 | |
 
-Formats, described here rather than copied:
+The driver never reads the property holding the owner's Xiaomi account id, and never logs it or the token.
+
+### Formats
+
+These are described here, not copied from the plugin.
 
 - **Clean (action 14.1).** It takes a task type and a JSON string:
   - empty for the whole home;
@@ -66,11 +76,10 @@ Formats, described here rather than copied:
   - up to five four-corner areas for zones;
   - a four-corner area for a spot.
   Coordinates are in mm, in the robot's frame.
-- **No-go zones and walls (13.3).** One JSON list replaces the whole set. Each entry is:
-  - a kind: no-go, no-mop, or a wall drawn as a thin rectangle;
-  - and four corners.
-  Newer firmware takes up to 15 entries. The property can't be read back, and the robot confirms a write only through a cloud event.
-- **Schedules (8.6).** One JSON document, rewritten in full on every change. It holds a list of entries plus the UTC offset in hours and in seconds. Each entry is:
+- **No-go zones and walls (13.3).** One JSON list replaces the whole set. Each entry is a kind (no-go, no-mop, or a wall drawn as a thin rectangle) and four corners.
+  - The format depends on the firmware. Builds older than a threshold the plugin checks take an older format with fewer entries.
+  - The property can't be read back, and the robot confirms a write only through a cloud event.
+- **Schedules (8.6).** One JSON document, rewritten in full on every change. It holds a list of entries plus the UTC offset in hours and in seconds. Each entry has:
   - a start, in seconds after local midnight;
   - enabled;
   - fan;
@@ -80,220 +89,137 @@ Formats, described here rather than copied:
   - room ids (none means the whole home);
   - whether the rooms use their own settings.
   The robot runs the entries itself.
-- **Do not disturb (8.10).** One JSON value: start, end, enabled, plus the same UTC offset.
+- **Do not disturb (8.10).** One JSON value: start, end, enabled, plus the same UTC offset. The robot's current value has no window set.
 - **The map file** (cloud only):
   - a 16-byte header holding the cell count;
-  - one byte per 5 cm cell, which says whether the cell is unknown, floor, wall, or the room it belongs to;
-  - a JSON trailer with the size and origin, the rooms and their names, the zones, the dock, the robot's position and the path.
+  - one byte per 5 cm cell, saying whether it is unknown, floor, wall, or which room it belongs to;
+  - a JSON trailer with the size and origin, the rooms, the zones with their kinds, the dock, the robot's position and the path.
 
-## Bridge
+## miio client
 
-The bridge is a Python service in `watcher/`, next to the watcher, deployed by the same `kubectl apply -k watcher`. It runs as its own StatefulSet, `roidmi-bridge`, with one replica and a volume for its state. It reuses the watcher's `fcm.py` and `push.py`, and has the same pod hardening.
+The hub has its own small client (`miot.py`). It needs only `cryptography`, which is already pinned by hash. python-miio stays the reference, and the fixtures encode made-up values.
 
-- **miio client.** The bridge has its own small miio client (`miot.py`): the hello handshake, AES-128-CBC keyed from the token, and `get_properties`, `set_properties` and `action`. It needs only `cryptography`, which `watcher/requirements.txt` already pins by hash. python-miio stays the reference, and the test fixtures encode made-up values.
-- **One caller at a time.** The bridge is the only program that talks to the robot. A lock runs one request at a time, so every reply matches its request id.
-- **What it keeps.** These live on the bridge's volume, because the robot can't give them back once the cloud is gone:
-  - the static map, captured before the cutoff;
-  - the no-go list, since the robot can't read it back;
-  - the cleaning history, recorded from its own polling;
-  - `state.json`, for the pushes.
-- **Config.** Everything comes from objects created out-of-band, so the repo holds no address, id or token:
-  - ConfigMap `roidmi-bridge-config`: `ROBOT_HOST` and `TZ`;
-  - Secret `roidmi-bridge-secret`: `token` and the app's `fcm-key.json`.
-- **Health.** `GET :8080/healthz` answers 503 when no status read has succeeded for 2 minutes.
+- **Handshake and encryption.** The hello handshake, then AES-128-CBC keyed from the token.
+- **Calls.** `get_properties`, `set_properties` and `action`.
+- **Message ids.** They start at a random value, persisted across restarts so a restarted hub never reuses a recent one. A reply whose id doesn't match the request in flight is dropped. A timeout triggers a fresh handshake before the next request.
+- **One request at a time.** A lock serialises the requests. A REST request waits for the lock ahead of the poller, which skips its tick when a request is waiting. A REST request that can't get the lock within 5 s gets `busy`.
+- **Timeouts and retries.** Each request has a 2 s timeout.
+  - **Reads** are retried twice, so a read takes at most about 6 s.
+  - **Whole-value writes** (no-go list, schedules, do not disturb, one setting) are safe to repeat. After a timeout or `-9999`, the driver reads the value back where it can. Otherwise it sends the same value once more. If neither confirms the write, the API says the outcome is unknown.
+  - **Actions** (start, pause, resume, stop, dock, locate) are never retried blindly. After a timeout or `-9999`, the driver reads the state. If the state shows the action took, it answers with that state; otherwise it reports the outcome as unknown.
 
-### REST API
+## Jobs and pushes
 
-JSON, shaped after what the app shows, under `/roidmi/`. Every write is followed by a fresh status read, and the response returns that status. The calls marked † come after the basic set; [Steps](#steps) says which PR adds each.
+The robot's events go only to the cloud, so the driver polls every 15 seconds. Each poll reads the state (2.1), the error (2.2), the current task (14.1), the battery, the area and the time in one request. A failed poll changes nothing.
 
-| Call | Does |
-|:-----|:-----|
-| `GET /roidmi/robots` | the robots the bridge serves: id, name, model, online |
-| `GET /roidmi/status` | state, battery, charging, error, fan, mode, water, mop, current task, area and time, when it was read |
-| `POST /roidmi/clean` `{"act": "start" \| "pause" \| "resume" \| "stop"}` | clean the whole home, pause, resume, stop |
-| `POST /roidmi/dock`, `POST /roidmi/locate` | dock, locate |
-| `PUT /roidmi/fan`, `/mode`, `/water` | one setting each |
-| `GET /roidmi/map` † | the static map: a PNG plus rooms, zones and the dock, in mm |
-| `POST /roidmi/clean` with `rooms`, `zones` or `spot` † | room, zone and spot cleaning |
-| `GET`, `PUT /roidmi/no-go` † | the no-go zones and walls, as the bridge last wrote them |
-| `PUT /roidmi/rooms/<id>` † | rename a room |
-| `GET`, `PUT /roidmi/schedules` † | the schedule document; a `PUT` carries the `etag` it was edited from |
-| `GET`, `PUT /roidmi/dnd` † | do not disturb |
-| `GET /roidmi/overview` † | consumables, totals and settings |
-| `POST /roidmi/consumables/<name>/reset` † | reset the filter, a brush or the sensors |
-| `GET /roidmi/history` † | the cleans the bridge recorded |
-
-Errors are JSON `{"error": ...}`:
-
-- `502 unreachable`: the robot didn't answer. For a write, this means the outcome is unknown, and the app says the change may have been made.
-- `409 refused`: the robot answered with an error.
-- `409 changed`: the schedules changed on the robot since the app read them.
-- `400`: bad input.
-
-### Exposure
-
-The bridge sits behind the existing basic-auth sidecar. The sidecar in front of Bumper's web UI and REST API also routes `/roidmi/` to the bridge's ClusterIP Service. The app uses the server URL and password it already has, and the robot works away from home too.
-
-- **No Ingress.** The bridge never gets an Ingress or a NodePort of its own. The tunnel routes straight to Services, so an Ingress would bypass the basic auth.
-- **Deploy prerequisite.** The sidecar's config lives with the cluster's manifests, not in this repo. Adding the `/roidmi/` route there is a separate change, made before the app's first ROIDMI step is used.
-
-## App
-
-The Bumper path stays as it is. The ROIDMI is added beside it, and the existing tests keep passing unchanged.
-
-- **Robot list.** The robot list merges Bumper's devices with `GET /roidmi/robots`. When the bridge isn't deployed (404) or doesn't answer, there is simply no ROIDMI, with no error shown. A `Device` gets a `kind`: `ECOVACS` or `ROIDMI`.
-- **Two implementations.** The common controls (status, clean, pause, resume, stop, dock, locate, fan) move to an interface. Today's `Robot` implements it over Bumper. A new `RoidmiRobot` implements it over the bridge, with Feign like the rest of the app. Ecovacs-only calls stay on `Robot`.
-- **Capabilities.** Each robot has a set of capabilities, and the screens show only what the robot has. Each step turns on the ROIDMI's capabilities as it lands:
-
-  | Capability | Ecovacs | ROIDMI | Step |
-  |:-----------|:--------|:-------|:-----|
-  | Status, clean, pause, resume, stop, dock, locate | yes | yes | 2 |
-  | Fan, mode, water level | yes | yes | 2 |
-  | Pushes: finished, stuck, and auto-resume | yes | yes | 1, 3 |
-  | Map | live | static, no robot position or path | 4 |
-  | Room, zone and spot cleaning | yes | yes | 4 |
-  | No-go zones and walls | yes | yes | 5 |
-  | Room rename | yes | yes; merge and split stay out | 6 |
-  | Schedules, do not disturb, consumables, totals, settings | yes | yes | 6 |
-  | Cleaning log | yes | from the bridge's own record | 7 |
-
-- **Screens.**
-  - The Map tab leaves the navigation bar when the robot has no map.
-  - Home keeps its status card, with the robot's states mapped to the app's activities: cleaning → cleaning, paused and going home paused → paused, going home → returning, charging and full → docked, idle and sleeping → idle, error → error.
-  - Settings and the schedule dialog show only the fields the robot has. The ROIDMI's schedule dialog has fan, mode and water level per entry.
-- **Errors.** The ROIDMI's error codes get their own strings, apart from the Ecovacs codes.
-
-## Pushes
-
-The robot's own events go only to the cloud, so the bridge polls the status every 15 seconds, reading the properties it needs in one request. A failed read changes nothing: no job ends and no error clears because a read failed.
-
-- **Topic and contract.** Same FCM topic, `bumper-cleaning`, same `type` values. A new `robot` field says which robot a push is about: `"roidmi"` for this robot, absent for the Ecovacs robot, so the existing examples in `contract/push/` stay valid. New examples are added for the ROIDMI's `finished`, `error` and `low_battery` pushes.
-- **Job.** A job starts at the first read in the cleaning state. Its id is that read's time.
-- **finished.** The job reaches going home, then charging or full, with no error. It carries the clean's area and time, and the bridge adds it to its history.
-  - A clean stopped from the app gets no push, as on the Ecovacs robot.
-  - The robot's own dock button can't be told apart from a finished clean, so a clean ended that way counts as finished.
-- **error.** A non-zero error code, pushed once per code per job, like the watcher. The low-battery codes are sent as `low_battery`.
-- **Restarts.** `state.json` keeps the followed job and the pushes already sent, so a restart doesn't repeat a push.
+- **Job.** A job starts when the current task leaves idle. It ends when the current task is idle and the state is idle, charging or full. A mid-job recharge keeps a non-idle task, so it doesn't end the job; that matches the T9 call. A missed going-home read doesn't matter, because the end is decided from the task and the state, not from seeing every step.
+- **finished.** Sent when a job ends with no error, with the clean's area and time. No push for a clean stopped from the app. The robot's own dock button can't be told apart from a finished clean.
+- **error.** A non-zero error, once per code per job. The public MIoT spec's fault list names two low-battery faults: "low battery, find charger" and "low battery and power off". Those are sent as `low_battery`, carrying the battery level. The plugin lists more codes than the spec, and what they mean is unknown.
+- **Delivery.** Pushes carry `robot` and go to the paired phones' FCM tokens, never to the legacy `bumper-cleaning` topic (see [Hub, App](hub.md#app)).
 
 ### Auto-resume
 
-The ROIDMI gets the same rule as the T9: two tries, five minutes apart, with no resume on low battery. It sends the same `resumed`, `docking`, `not_resumed` and `gave_up` pushes, with the `robot` field.
+The T9's rule applies: two tries, five minutes apart, no resume on low battery, and never on a charging robot. The ROIDMI gets the same `resumed`, `docking`, `not_resumed` and `gave_up` pushes.
 
-- **When.** Five minutes after an error during a job, the bridge reads the robot.
-- **Resume.** If the robot is paused in the same job, it gets the resume action, 8.5.
-- **Back to the dock.** If it is paused on its way home, it gets the action that resumes going home, 8.10.
-- **Battery.** Either action needs the battery at 20% or more.
-- **Charging.** A robot that is charging is never resumed or sent home.
-- **Same job.** The bridge's own job decides this: a job ends at the first read that is idle, charging or full, so a new start is a new job. Nothing local identifies a job the way the T9's clean info does.
-- **Low battery.** The low-battery codes get only the `low_battery` push, never a resume.
-- **Counting.** The tries count per error code within a job. After both tries, a robot that is still paused gets `gave_up`; any other state gets `not_resumed`.
-- **First live test.** Neither action has been tried on this robot. Each is tried once live, with the owner's OK, before auto-resume is switched on.
+- **First, observe.** What state the robot is in after an error is unknown: it may be paused (3), in error (7), or paused on the way home (11). Step 6 starts by recording real errors before the rule is switched on.
+- **The check.** Five minutes after an error, the driver reads the robot:
+  - paused, still in the same job, with the battery at 20% or more: resume (8.5);
+  - paused on the way home: resume going home (8.10);
+  - any other state: `not_resumed`;
+  - charging: left alone.
+- **Unread robot.** A robot that can't be read is read again on the next tick, which doesn't count as a try. After 30 minutes of failed reads it gets `not_resumed`, as on the watcher.
+- **Second try.** The second try is five minutes after the first one, then `gave_up` if the robot is still paused.
+- **First live test.** Neither resume action has been tried on this robot. Each is tried once live, with the owner's OK, before the rule is switched on.
 
 ## Static map
 
-Without the cloud there is no live map. The map is downloaded once from Xiaomi's cloud before the cutoff (already approved), and the bridge keeps it:
+Without the cloud there is no live map. In step 7, the map is downloaded once from Xiaomi's cloud, with the owner approving the sign-in, and the hub keeps it. It is served as the hub's [map model](hub.md#map-model) with `live: false`.
 
-- **What the bridge serves.**
-  - A PNG drawn from the cells, coloured by room.
-  - The rooms with their names.
-  - The zones and the dock, converted to mm with the map's origin and its 5 cm cells.
-  - The app reuses its map view and the no-go editor, with no robot position and no path.
-- **No-go list.** The no-go list is seeded from the map's zones. After that, the bridge's copy is the truth, because the robot can't read it back. Each save writes the whole list, and the app says that the robot can't confirm it.
-- **Stale map.** The map goes stale if the robot remaps, for example after it is moved to another floor or a map reset. Room ids and coordinates are then wrong. So merging and splitting rooms stays out, since it would change the map and could not be downloaded again. Renaming changes only names, which the bridge keeps.
+- **Map memory.** Map memory (13.5) must be on, so the robot keeps the same map and room ids. The driver reads it and shows a warning when it is off.
+- **Unknown map id.** One test, with the owner's OK, shows what a room clean does with a map id the robot doesn't have. Room cleaning is built on that answer.
+- **Refresh before the block.** The map is downloaded again right before the block (owner's OK), so the hub has the robot's last map.
+- **Stale map.** If the robot remaps later, room ids and coordinates go stale. The way back is to lift the block, download again, then block again. Room merge and split stay out, because they change the map.
+- **Room names.** Names live in the hub, so a rename writes nothing to the robot, like the T9's names today.
 - **Fixtures.** They use a made-up map, rooms and coordinates.
 
-## Robot schedules
+## No-go zones and walls
 
-The robot stores its schedules itself, in property 8.6, and runs them by its own clock. The robot gets its time over NTP, so the schedules keep running after the cutoff, since the lockdown lets NTP out.
+Step 8. A wrong first write could wipe every zone and wall, so:
 
-The app edits them through the bridge:
+- **Mapping proven first.** The map's zones carry kinds and corners. Before step 8 is built, their mapping to 13.3's kinds is checked against the downloaded map: the list the driver would write must match what Mi Home shows.
+- **Seeding.** The hub's list is seeded from the map. Until it is seeded, no-go writes are refused.
+- **Empty lists.** The driver never writes an empty list unless the app asks for it explicitly, with a confirmation flag.
+- **Firmware.** The driver reads the firmware version (1.4). Below the threshold that changes the format, it refuses no-go writes rather than use the older format.
+- **No confirmation.** The robot can't be read back, so after the block the hub's copy is the truth. The app says the robot can't confirm a save.
+- **Checked while the cloud is up.** The first writes are made before the block, each checked in Mi Home.
 
-- A save writes the whole document. The bridge reads it again first, and refuses with `409 changed` if it differs from what the app was editing.
-- Room ids in an entry are shown by name from the static map.
-- The UTC offset is written from the bridge's `TZ`.
-- Run-once entries (no weekdays) are kept as stored, and the app shows them read-only.
+## Schedules, do not disturb, consumables and settings
 
-Until step 6 lands, the existing schedules keep running untouched, and the app doesn't show them.
+Step 9. The robot runs its schedules by its own clock, and the lockdown lets NTP out.
+
+- **Saves.** A schedule save writes the whole document, after reading it again. If the document changed since the app read it, the save is refused as `changed`.
+- **Rooms.** Room ids are shown by name from the static map.
+- **Time zone.** The UTC offset comes from the hub's `TZ`.
+- **Run-once entries.** They are kept as stored and shown read-only.
+- **Do not disturb and settings.** These go through `PATCH /settings`. Consumable resets use their actions.
+
+## First writes
+
+Every kind of write is tried for the first time live, with the owner's OK, before the block, while Mi Home can still show the result:
+
+- start, pause, resume, stop, dock and locate;
+- fan, mode and water;
+- room, zone and spot cleaning;
+- a no-go write;
+- a schedule;
+- do not disturb;
+- a consumable reset;
+- a settings change.
 
 ## Lockdown
 
-Blocking the robot's internet traffic loses Mi Home, the live map, the cloud history, and voice pack downloads. Firmware updates stop too. The block goes on only after local control is proven in the app, and only after the one-time map download is done.
+Blocking the robot's internet traffic loses Mi Home, the live map, the cloud history and voice-pack downloads. It goes on last, after local control is proven in the app, and after the map is refreshed.
 
 ### Rules
 
-The rules live on the router, not in this repo. A small `roidmi-lock on|off|status` script switches them, like the T9's redirect script. They match the robot by its MAC address and carry a comment tag, so `off` removes exactly them:
+The rules live on the router, not in this repo, switched by a small `roidmi-lock on|off|status` script, like the T9's redirect script. They go in a dedicated chain, jumped to first from `FORWARD`, so rules added later can't reorder them:
 
 ```sh
-iptables -I FORWARD -m mac --mac-source <robot MAC> ! -d <LAN> -j REJECT --reject-with icmp-admin-prohibited -m comment --comment roidmilock
-iptables -I FORWARD -m mac --mac-source <robot MAC> ! -d <LAN> -p tcp -j REJECT --reject-with tcp-reset -m comment --comment roidmilock
-iptables -I FORWARD -m mac --mac-source <robot MAC> ! -d <LAN> -p udp --dport 123 -j ACCEPT -m comment --comment roidmilock
+iptables -N ROIDMI_LOCK
+iptables -A ROIDMI_LOCK -d <LAN> -j RETURN
+iptables -A ROIDMI_LOCK -p udp --dport 123 -j RETURN
+iptables -A ROIDMI_LOCK -p tcp -j REJECT --reject-with tcp-reset
+iptables -A ROIDMI_LOCK -j REJECT --reject-with icmp-admin-prohibited
+iptables -I FORWARD 1 -m mac --mac-source <robot MAC> -j ROIDMI_LOCK
 ```
 
-- **REJECT, not DROP.** A refused connection fails at once. A dropped one leaves the robot waiting through long timeouts and backoffs.
-- **NTP.** The robot asks the router for the time, and the router forwards that to a public server. That forwarded packet passes through `FORWARD`, so the rules let only UDP 123 out and block everything else.
-- **DNS.** The robot asks the router, which is local traffic that isn't forwarded. Its lookups keep working, and the connections that follow are refused.
-- **IPv6.** The same rules go into `ip6tables` if the robot has an IPv6 address.
-- **Restarts.** The router clears ad-hoc rules when it restarts, so `on` also installs a hook in the router's post-start scripts, and `off` removes it.
+- **REJECT, not DROP.** A refused connection fails at once. A dropped one leaves the robot waiting through long timeouts.
+- **NTP.** The robot asks both the router and a public server for the time. UDP 123 out is the one exception, so both paths keep working. The trial checks that the time stays right with only this open.
+- **DNS.** Which resolver the robot uses is unknown. If it is the router, its lookups keep working. If it is a public resolver, they fail, and only NTP by address keeps working; the trial shows which.
+- **IPv6.** Before the trial, the router's neighbour table is checked for an IPv6 address on the robot. If it has one, the same chain goes into `ip6tables`.
+- **Restarts.** The router clears ad-hoc rules when it restarts, so `on` installs a hook in its post-start scripts, and `off` removes it.
 
-### Order
+### Trial
 
-1. Steps 1 to 7 are merged and released. Local control is proven in the app:
-   - status, clean, pause, dock, fan and mode, each tried once with the owner's OK;
-   - one `finished` push and one `error` push seen.
-2. The one-time map download is done.
-3. A trial block of 24 hours, covering one scheduled run. It checks that:
-   - the bridge keeps reading and controlling the robot;
-   - the robot's schedule fires on time;
-   - after one power cycle of the robot, still blocked, it rejoins Wi-Fi, gets its time and answers miio.
-4. The block stays on.
+A 24-hour trial covering one scheduled run. It checks that:
+
+- the hub keeps reading and controlling the robot;
+- the robot's clock stays right with only UDP 123 open;
+- the schedule fires on time;
+- after one power cycle of the robot, still blocked, it rejoins Wi-Fi, gets its time and answers miio;
+- the failures don't get slower or worse after the first day.
 
 ### Rollback
 
-`roidmi-lock off` removes the tagged rules, the boot hook, and the robot's conntrack entries. During the earlier certificate test, the robot reconnected to the cloud in about a minute. Mi Home works again, because the robot is never unbound or reset.
+`roidmi-lock off` removes the chain, the jump, the boot hook and the robot's conntrack entries. During the earlier certificate test, the robot reconnected to the cloud in about a minute. Mi Home works again, because the robot is never unbound or reset.
 
 ### Risks
 
-- **Local miio may get worse.** The `-9999 "user ack timeout"` errors show that local requests pass through a relay process on the robot. If local miio gets worse once the cloud is gone, the trial shows it, and the rollback restores the cloud.
-- **Map writes can't be confirmed.** The robot's answers to map edits, including no-go writes, go only to the cloud. With the block on, the app can't confirm a no-go write or a rename.
+- **Local miio may get worse.** The `-9999` errors might mean local requests pass through a part of the robot that also talks to the cloud. If so, local control could suffer once the cloud is gone; the trial shows it.
+- **A factory reset.** It needs the cloud to pair the robot again. The rollback is the way back.
+- **Firmware frozen.** Firmware updates stop.
+- **Map writes can't be confirmed.** The robot's answers to map edits go only to the cloud.
 
-## Decisions
+## Release
 
-- **Scope: widened.** The basic set comes first, then, built in steps:
-  - room, zone and spot cleaning on the static map;
-  - no-go zones and walls;
-  - room rename;
-  - schedule editing;
-  - do not disturb;
-  - consumables;
-  - a cleaning log kept by the bridge.
-- **Exposure:** behind the existing basic auth, with the same URL and password.
-- **Auto-resume:** the T9's rule from day one: two tries, five minutes apart, no resume on low battery.
-- **Release:** the next pre-release waits and ships with the ROIDMI work.
-- **Trial:** 24 hours covering a scheduled run and a power cycle, before the block becomes permanent.
-- **NTP:** only UDP 123 goes out.
-
-## Steps
-
-Each step is its own PR, reviewed and merged before the next starts. The basic set comes first.
-
-1. **Bridge, basic, with pushes:**
-   - the miio client;
-   - status, clean, pause, resume, stop, dock, locate, fan, mode and water;
-   - the `finished`, `error` and `low_battery` pushes with the `robot` field, and their contract examples;
-   - the manifests.
-2. **App, basic:**
-   - the robot `kind` and the common interface;
-   - capabilities, with the Map tab hidden;
-   - the Home and Settings rows for the basic set;
-   - the error strings.
-3. **Auto-resume:** the T9's rule in the bridge. It is switched on only after each resume action has been tried once live, with the owner's OK.
-4. **Static map:** the map downloaded once, the bridge's map file parser and `GET /roidmi/map`, and room, zone and spot cleaning in the app.
-5. **No-go zones and walls:** the bridge's list, seeded from the map, and the app's editor writing the whole list.
-6. **Schedules, do not disturb, consumables and room rename.**
-7. **Cleaning log:** recorded by the bridge, and shown in the app.
-8. **Lockdown trial:** a release first, on the owner's word, then the router script and the 24-hour trial; see [Order](#order). This step changes nothing in the repo.
-
-Deploy prerequisites, outside this repo, before step 2 is used:
-
-- The basic-auth sidecar routes `/roidmi/` to the `roidmi-bridge` Service. This is a change in the cluster's manifests.
-- `roidmi-bridge-config` and `roidmi-bridge-secret` are created.
+There is no release for this work without the owner's word. For rc.3, the owner said "Wait".
