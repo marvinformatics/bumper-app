@@ -59,10 +59,8 @@ The APK is signed with schemes v2 and v3. Releases are built only by the release
 - `test` runs `gradlew test`; `assemble` builds the debug APK and uploads it.
 - `ci` is the required check. It passes only when the jobs above did, and on a pull request it fails while `main`'s tests are red.
 
-The Gradle home cache key starts with `GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` at the top of the workflow. Bumping its number (`bumper-1-` to `bumper-2-`) resets only that Gradle home entry: no older one matches the new prefix, so the next `warm-up` starts from an empty home. The extracted entries (`gradle-dependencies-v2-…`, `gradle-transforms-v2-…`, `gradle-build-cache-v2-…`) are keyed by their content without the prefix, so they stay, and a new home entry that ends up with the same content points at them again. To drop those too:
+The Gradle home cache key starts with `GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` at the top of the workflow. Bumping its number (`bumper-1-` to `bumper-2-`) resets only that Gradle home entry: no older one matches the new prefix, so the next `warm-up` starts from an empty home. The entries extracted from the home (every key starting with `gradle-`: dependencies, transforms, build cache, compiled scripts, wrapper and the rest) are keyed by their content without the prefix, so they stay, and a new home entry that ends up with the same content points at them again. To drop them all:
 
 ```sh
-for key in gradle-dependencies-v2 gradle-transforms-v2 gradle-build-cache-v2; do
-  gh cache list --key "$key" --limit 100 --json id --jq '.[].id' | xargs -r -n1 gh cache delete
-done
+gh cache list --key gradle- --limit 100 --json id --jq '.[].id' | xargs -r -n1 gh cache delete
 ```

@@ -226,6 +226,23 @@ class SessionTest {
   }
 
   @Test
+  fun givenMapLoadingForA_whenBSelected_thenTheCancellationIsNoMapError() = runTest {
+    val underTest = session(backgroundScope) { awaitCancellation() }
+    underTest.select(deviceA)
+    underTest.loadMap()
+    runCurrent()
+    assertThat(underTest.state.value.mapLoading).isTrue()
+
+    underTest.select(deviceB)
+    runCurrent()
+
+    val state = underTest.state.value
+    assertThat(state.device).isEqualTo(deviceB)
+    assertThat(state.mapError).isNull()
+    assertThat(state.message).isNull()
+  }
+
+  @Test
   fun givenPollAndCommandOfAInFlight_whenBSelected_thenTheirAnswersNeverLand() = runTest {
     val network = HeldDispatcher()
     val underTest = session(backgroundScope, ioOfA = network) { null }
@@ -331,7 +348,7 @@ class SessionTest {
   }
 
   @Test
-  fun givenRenderingFails_whenMapLoaded_thenTheErrorAndRetryShow() = runTest {
+  fun givenRenderingFails_whenMapLoaded_thenTheMapErrorIsSetAndLoadingStops() = runTest {
     val underTest = session(backgroundScope) { error("cannot draw") }
     underTest.select(deviceA)
     underTest.loadMap()
