@@ -39,5 +39,5 @@ The Java and Maven build rules, which do not fit an Android app.
 ## Applied
 
 - The root `AGENTS.md` in the bootstrap commit `dcbe3d9`.
-- The Gradle build itself is still to come
-  ([master plan](../plan/master-plan.md)).
+- The Gradle build, Spotless, Feign, the JUnit tests and their CI jobs, in
+  [#3](https://github.com/marvinformatics/bumper-app/pull/3).

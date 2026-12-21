@@ -22,8 +22,9 @@ session context.
 
 ## What it means
 
-- `brain/` at the repo root, committed and changed through PRs, each with a
-  fresh review, at most one brain PR open at a time.
+- `brain/` at the repo root, committed with the code. Brain-only commits go
+  straight to `main` after a local validator run
+  ([brain changes go direct](brain-direct-to-main.md)).
 - Every session and agent reads [index.md](../index.md) and the
   [master plan](../plan/master-plan.md) first.
 - Every session starts a brain agent and forwards it every owner message and
@@ -33,7 +34,8 @@ session context.
 - Conflicting orders go to the owner, quoting both sides; see
   [conflicts.md](../conflicts.md).
 - bumper-app only; the scope rule is in [the schema](../AGENTS.md).
-- `scripts/check-brain.main.kts` validates the folder in CI's `brain` job.
+- `scripts/check-brain.main.kts` validates the folder, locally before each
+  brain push and in CI's `brain` job on every PR.
 
 ## Replaced
 
