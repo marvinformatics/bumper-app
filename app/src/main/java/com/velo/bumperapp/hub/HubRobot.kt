@@ -219,6 +219,7 @@ class HubRobot(
     val (etag, listed) =
         schedules
             ?: parsed { call { schedules(id) }.let { it.need("etag") to HubJson.schedules(it) } }
+    schedules = null
     val written = call { putSchedules(id, HubJson.schedulesRequest(etag, change(listed))) }
     schedules = parsed { written.need("etag") to HubJson.schedules(written) }
   }

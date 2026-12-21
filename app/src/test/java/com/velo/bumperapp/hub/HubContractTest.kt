@@ -384,6 +384,32 @@ class HubContractTest {
   }
 
   @Test
+  fun givenSchedulesChangedElsewhere_whenTheWriteIsRefused_thenTheNextWriteReadsThemAgain() =
+      runTest {
+        var refused = true
+        val hub = FakeHub {
+          if (refused && it.startsWith("PUT")) FakeHub.error(409, "changed", "schedules_changed")
+          else null
+        }
+        val underTest = robot(hub)
+        val listed = underTest.overview().schedules
+        val failure = runCatching { underTest.deleteSchedule(listed.first().sid) }.exceptionOrNull()
+        refused = false
+
+        underTest.deleteSchedule(listed.first().sid)
+
+        assertThat((failure as BumperException).reason)
+            .isEqualTo(Reason.Changed("schedules_changed"))
+        assertThat(hub.calls.filter { it.endsWith("/schedules") })
+            .containsExactly(
+                "GET /api/v1/robots/did-1/schedules",
+                "PUT /api/v1/robots/did-1/schedules",
+                "GET /api/v1/robots/did-1/schedules",
+                "PUT /api/v1/robots/did-1/schedules",
+            )
+      }
+
+  @Test
   fun givenAScheduleOfAnotherMode_whenSentBack_thenItKeepsThatMode() {
     val other =
         json("api", "schedules").apply {
