@@ -14,4 +14,72 @@ None.
 
 ## Resolved
 
-None yet.
+### How brain changes reach main
+
+- Root [AGENTS.md](../AGENTS.md#brain), since the bootstrap of 2026-12-20,
+  and [the OKF brain decision](decisions/okf-brain.md): "Brain changes go
+  through a PR like everything else"; "Never push to `main`; work on a branch
+  and open a PR"; the "Protect main" ruleset's admin bypass worked only
+  through PRs. Asked for: brain changes as reviewed PRs.
+- 2026-12-20, owner: "Brain changes can go straight to main. No need for pr
+  nor build". Asked for: brain changes pushed to `main` directly, with no
+  build.
+- Resolution, by the owner, 2026-12-20, dialog "Your order \"Brain changes
+  can go straight to main. No need for pr nor build\" conflicts with
+  AGENTS.md: \"Brain changes go through a PR like everything else\", \"Never
+  push to main; work on a branch and open a PR\", and the \"Protect main\"
+  ruleset, whose admin bypass works only via PRs. A ruleset can't allow
+  direct pushes for brain/ alone, so how should I allow it?", answer "Admin
+  bypass 'always', brain only (Recommended)", option text: "Switch the
+  ruleset's admin bypass from PR-only to always, so your identity can push to
+  main; AGENTS.md then says only brain/ commits go direct (validator run
+  locally first), code still via PRs. build.yml ignores pushes that touch
+  only brain/. Policy enforced by agents, not by GitHub". Applied in
+  [brain changes go direct](decisions/brain-direct-to-main.md).
+
+### How the test pre-release is built and published
+
+- Root [AGENTS.md](../AGENTS.md#releasing), since the bootstrap of
+  2026-12-20: "Publishing a GitHub release `v<major>.<minor>.<patch>`
+  releases: it builds the APK, signs it with the release key from repo
+  secrets and attaches it to the release, where Obtainium picks it up. It
+  refuses unless `main`'s push build passed for the tagged commit". Asked
+  for: releases built and signed only by the release workflow.
+- 2026-12-20, the manager's plan after the owner's "Real EC P-256 release key
+  now (Recommended)": build rc.1 locally and upload it by hand. Asked for: a
+  hand-built pre-release.
+- Resolution, by the owner, 2026-12-20, dialog "rc.1 conflict: your repo's
+  AGENTS.md says releases are built and signed only by the release workflow
+  (key from repo secrets, refuses unless main's build is green), but my plan
+  was to build rc.1 locally and upload it by hand. Which way?", answer
+  "Release workflow first (Recommended)", option text: "One small PR adds the
+  release workflow (pre-releases allowed for -rc tags); you set 4 secrets with
+  `! gh secret set` (keystore as base64, passwords, alias), then rc.1 is cut
+  by the workflow like every later release. Adds roughly one PR + review
+  before you get the APK". Applied in
+  [the test pre-release](decisions/test-prerelease.md) and
+  [signed releases](decisions/obtainium-releases.md).
+
+### How the test pre-release is signed
+
+- 2026-12-20, dialog "Which pieces should the project get?", answer "Signed
+  APK releases for Obtainium (Recommended)", option text: "Publishing a GitHub
+  release builds the APK, signed with a new EC P-256 key (never RSA), and
+  attaches it; Obtainium tracks the repo". Asked for: releases signed with an
+  EC P-256 key, never RSA.
+- 2026-12-20, dialog "How should I get you a first APK to test through
+  Obtainium?", answer "Pre-release after review fixes (Recommended)", option
+  text: "Once PR #3's fixes land and an emulator run passes, publish a GitHub
+  pre-release v0.1.0-rc.1 with the APK; in Obtainium add the repo with
+  'Include prereleases' on. It's debug-signed, so the later signed release
+  needs one uninstall/reinstall". Asked for: a debug-signed pre-release.
+  Android's default debug key is RSA 2048, so this meant an RSA-signed APK.
+- Resolution, by the owner, 2026-12-20, dialog "Conflict: rc.1 was to be
+  'debug-signed', but Android's default debug key here is RSA 2048, and your
+  earlier order says releases are signed with an EC P-256 key, never RSA. How
+  should rc.1 be signed?", answer "Real EC P-256 release key now
+  (Recommended)", option text trimmed of a local path: "Generate the app's
+  permanent EC P-256 signing key locally (kept in a local keystore outside
+  the repo, never in the repo) and sign rc.1 with it; no uninstall later, and
+  the release workflow reuses the same key via secrets you set". Applied in
+  [the test pre-release](decisions/test-prerelease.md).

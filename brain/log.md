@@ -1,6 +1,6 @@
 # Log
 
-Append-only. Dates are UTC−3 local dates.
+Append-only. Dates are the owner's local dates.
 
 ## 2026-12-20
 
@@ -18,3 +18,15 @@ Append-only. Dates are UTC−3 local dates.
 - Session logistics, not a project decision: the owner first chose to continue in a fresh session, then replaced that with "Get the work going here".
 - The brain PR [#1](https://github.com/marvinformatics/bumper-app/pull/1) merged; the [master plan](plan/master-plan.md) marks the brain done.
 - The schema's and this log's date note now says "UTC−3 local dates" instead of naming a city, so the brain does not reveal where the owner lives.
+- The app PR [#3](https://github.com/marvinformatics/bumper-app/pull/3) merged: Gradle build, unit tests, CI, and every feature area up to read-only schedules, not yet run on a device. The [master plan](plan/master-plan.md) marks them done; `docs/` pages started.
+- Recorded the manager's calls from #3's reviews: [app PR calls](decisions/app-pr-calls.md).
+- Ingested the owner's questions on integration tests, an emulator run and a first APK, and the three dialog answers: [test pre-release](decisions/test-prerelease.md), [emulator check](decisions/emulator-check.md), [integration tests](decisions/integration-tests.md). The root AGENTS.md's "no integration tests for now" was a statement of state, not an order, so no conflict.
+- Conflict raised: the pre-release was to be debug-signed, and Android's default debug key is RSA, against the earlier "never RSA" release order.
+- The owner resolved it the same day: rc.1 is signed with the permanent EC P-256 release key, kept in a local keystore outside the repo ([conflicts](conflicts.md)).
+- The schema now explains the `brain` job's Kotlin 2.4 check, and that `BrainTest` runs the validator through `gradlew test`.
+- Conflict raised: the manager's plan to build rc.1 locally and upload it by hand, against the root AGENTS.md rule that only the release workflow builds and signs releases.
+- The owner resolved it the same day: the release workflow comes first, allows pre-releases for `-rc` tags, and cuts rc.1 from repo secrets ([conflicts](conflicts.md), [test pre-release](decisions/test-prerelease.md)).
+- The schema now cites owner quotes by date only, calls brain dates the owner's local dates, and defines the manager-call page layout; [app PR calls](decisions/app-pr-calls.md) follows it and links the red-main rule instead of restating it.
+- PR [#4](https://github.com/marvinformatics/bumper-app/pull/4) merged with green CI; the owner waived its re-review, since brain changes no longer need one.
+- Ingested "Brain changes can go straight to main. No need for pr nor build". It conflicted with the root AGENTS.md's PR rule for brain changes; the owner resolved it the same day: admin bypass `always`, brain-only commits go direct after a local validator run, and brain-only pushes start no build ([brain changes go direct](decisions/brain-direct-to-main.md), [conflicts](conflicts.md)).
+- The ruleset "Protect main" now has its admin bypass in `always` mode. The commit that added this line went straight to `main` and also changed the root AGENTS.md and `build.yml`; the owner's answer named those edits, so that one commit was covered.

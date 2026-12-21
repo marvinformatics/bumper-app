@@ -23,12 +23,23 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Gradle wrapper on JDK 21, Spotless with ktfmt, Feign, JUnit, GitHub Actions](decisions/toolchain.md)
 - [Signed APKs on GitHub releases, for Obtainium](decisions/obtainium-releases.md)
 - [Dependabot, with automated PRs from the marvinformatics bot](decisions/dependabot.md)
+- [A test pre-release v0.1.0-rc.1, cut by the release workflow with the permanent EC P-256 key](decisions/test-prerelease.md)
+
+### Testing
+
+- [A read-only emulator run before any APK goes to the owner](decisions/emulator-check.md)
+- [Integration tests against a fake Bumper server](decisions/integration-tests.md)
+
+### Manager calls
+
+- [Calls the manager made in the app PR's reviews](decisions/app-pr-calls.md)
 
 ### Docs and process
 
 - [A docs site, Jekyll with just-the-docs on GitHub Pages](decisions/docs-site.md)
 - [How sessions work with the owner](decisions/working-with-the-owner.md)
 - [bumper-app keeps an OKF brain, updated by a dedicated agent](decisions/okf-brain.md)
+- [Brain-only commits go straight to main, with no PR and no build](decisions/brain-direct-to-main.md)
 
 ## Concepts
 
