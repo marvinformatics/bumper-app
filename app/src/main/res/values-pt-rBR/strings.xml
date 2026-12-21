@@ -111,6 +111,7 @@
     <string name="schedule_delete_title">Excluir este agendamento?</string>
     <string name="schedule_delete_detail">O robô deixa de executá-lo.</string>
     <string name="schedule_other_map">Estes cômodos são de outro mapa; aqui só dá para mudar para a casa toda.</string>
+    <string name="schedule_other_map_whole">Este agendamento é de outro mapa, então os cômodos não podem ser escolhidos aqui.</string>
     <string name="schedule_switch">Agendamento às %1$s, %2$s</string>
     <string name="settings_network">Rede</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>

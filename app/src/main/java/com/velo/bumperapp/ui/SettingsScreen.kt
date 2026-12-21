@@ -158,6 +158,7 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
       val context = LocalContext.current
       val days = days(schedule)
       val switchLabel = stringResource(R.string.schedule_switch, schedule.time.toString(), days)
+      val editable = schedule.sid.isNotEmpty() && schedule.sid !in state.schedulesSaving
       ListItem(
           headlineContent = {
             Text(
@@ -173,13 +174,13 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
             Switch(
                 checked = schedule.enabled,
                 onCheckedChange = { session.switchSchedule(schedule, it) },
-                enabled = schedule.sid !in state.schedulesSaving,
+                enabled = editable,
                 modifier = Modifier.semantics { contentDescription = switchLabel },
             )
           },
           modifier =
               Modifier.clickable(
-                  enabled = schedule.sid !in state.schedulesSaving,
+                  enabled = editable,
                   onClickLabel = stringResource(R.string.schedule_edit),
               ) {
                 editingSchedule = schedule

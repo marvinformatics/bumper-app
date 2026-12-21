@@ -66,6 +66,14 @@ class ScheduleEditingTest : AppTest() {
 
   private fun writes() = robot.commands.count { it.get("cmdName").asString == "setSched_V2" }
 
+  private fun reloadWith(vararg stored: String) {
+    schedules = stored.toList()
+    text(R.string.tab_home).performClick()
+    text(R.string.tab_settings).performClick()
+    val time = JsonParser.parseString(stored.first()).asJsonObject
+    waitUntil { shown("%02d:%02d".format(time.get("hour").asInt, time.get("minute").asInt)) }
+  }
+
   private fun shown(part: String) =
       compose.onAllNodesWithText(part, substring = true).fetchSemanticsNodes().isNotEmpty()
 
@@ -142,10 +150,7 @@ class ScheduleEditingTest : AppTest() {
   @Test
   fun givenARobotWithoutAMap_whenARoomScheduleIsOpened_thenSaysSoAndRoomsCannotBePicked() {
     hasMap = false
-    schedules = listOf(ROOMS_HERE)
-    text(R.string.tab_home).performClick()
-    text(R.string.tab_settings).performClick()
-    waitUntil { shown("06:10") }
+    reloadWith(ROOMS_HERE)
     open("06:10")
 
     waitFor(R.string.map_empty)
@@ -181,6 +186,48 @@ class ScheduleEditingTest : AppTest() {
 
     text(R.string.schedule_edit).assertExists()
     writeGate!!.countDown()
+  }
+
+  @Test
+  fun givenASaveInFlight_whenTheEditorShows_thenNoneOfItsControlsCanBeChanged() {
+    writeGate = CountDownLatch(1)
+    reloadWith(ROOMS_HERE)
+    open("06:10")
+    val room = activity.getString(R.string.map_room_default, "1")
+    waitFor(room)
+    compose.onNodeWithText("Sun").performClick()
+    text(R.string.schedule_save).performClick()
+    waitUntil { session.state.value.schedulesSaving.isNotEmpty() }
+
+    compose.onNodeWithText("Mon").assertIsNotEnabled()
+    compose.onNodeWithText(room).assertIsNotEnabled()
+    text(R.string.clean_type_auto).assertIsNotEnabled()
+    text(R.string.clean_type_rooms).assertIsNotEnabled()
+    compose
+        .onNodeWithText(activity.getString(R.string.schedule_time), substring = true)
+        .assertIsNotEnabled()
+    val switches = compose.onAllNodes(isToggleable()).fetchSemanticsNodes()
+    assertThat(switches).hasSize(2)
+    assertThat(switches).allMatch { SemanticsProperties.Disabled in it.config }
+    writeGate!!.countDown()
+  }
+
+  @Test
+  fun givenAWholeHomeScheduleOfAnotherMap_whenOpened_thenSaysRoomsCannotBePickedHere() {
+    reloadWith(WHOLE_ELSEWHERE)
+    open("07:30")
+
+    waitFor(R.string.schedule_other_map_whole)
+    text(R.string.clean_type_rooms).assertIsNotEnabled()
+  }
+
+  @Test
+  fun givenAScheduleWithoutASid_whenShown_thenItCanBeNeitherSwitchedNorOpened() {
+    reloadWith(NO_SID)
+
+    compose.onAllNodes(isToggleable()).onFirst().assertIsNotEnabled()
+    open("08:45")
+    text(R.string.schedule_edit).assertDoesNotExist()
   }
 
   @Test
@@ -242,5 +289,14 @@ class ScheduleEditingTest : AppTest() {
           "hour":6,"minute":10,"mid":"mid-1","mapNickName":"Map A","index":1,
           "content":{"name":"clean","jsonStr":
           "{\"router\":\"plan\",\"content\":{\"type\":\"spotArea\",\"value\":\"1\",\"subtype\":\"0\",\"areaName\":\"\"}}"}}"""
+    const val WHOLE_ELSEWHERE =
+        """{"enable":1,"trigger":"app","sid":"17000000000013","state":0,"repeat":"1111111",
+          "hour":7,"minute":30,"mid":"mid-other","mapNickName":"Map B","index":2,
+          "content":{"name":"clean",
+          "jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}}"""
+    const val NO_SID =
+        """{"enable":1,"trigger":"app","state":0,"repeat":"1111111","hour":8,"minute":45,
+          "mid":"mid-1","mapNickName":"Map A","index":1,"content":{"name":"clean",
+          "jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}}"""
   }
 }

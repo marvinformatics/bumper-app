@@ -18,7 +18,6 @@ import com.velo.bumperapp.model.Settings
 import com.velo.bumperapp.model.Status
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Water
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -87,6 +86,9 @@ interface SessionStore {
 /**
  * The connection to the chosen robot. Work for a robot (polling, the map, commands) runs under a
  * job that selecting another robot cancels; status is polled only while in the foreground.
+ *
+ * Confined to `scope`'s thread (the main thread in the app): every public call comes from there and
+ * every coroutine resumes there, so its private fields need no synchronization.
  */
 class Session(
     private val scope: CoroutineScope,
@@ -103,8 +105,8 @@ class Session(
   private var robotJob: Job? = null
   private var poller: Job? = null
   private var foreground = false
-  private val overviewGeneration = AtomicInteger()
-  @Volatile private var switching = emptyMap<String, Boolean>()
+  private var overviewGeneration = 0
+  private var switching = emptyMap<String, Boolean>()
 
   /** Reconnects to the saved server and robot, if any. */
   fun start() {
@@ -180,9 +182,9 @@ class Session(
    * written keeps showing its new value.
    */
   private suspend fun loadOverview() {
-    val generation = overviewGeneration.incrementAndGet()
+    val generation = ++overviewGeneration
     val overview = robot?.overview() ?: return
-    if (generation != overviewGeneration.get()) return
+    if (generation != overviewGeneration) return
     _state.update { it.copy(overview = overview.withSwitches(switching)) }
   }
 
@@ -301,6 +303,7 @@ class Session(
   /** Turns a schedule on or off, showing the change before the robot confirms it. */
   fun switchSchedule(schedule: Schedule, on: Boolean) {
     val sid = schedule.sid
+    if (sid.isEmpty()) return
     scheduleWrite(
         sid,
         onStart = {
@@ -316,8 +319,10 @@ class Session(
     }
   }
 
-  fun deleteSchedule(sid: String, onDeleted: () -> Unit = {}) =
-      scheduleWrite(sid, onEnd = { if (it) onDeleted() }) { deleteSchedule(sid) }
+  fun deleteSchedule(sid: String, onDeleted: () -> Unit = {}) {
+    if (sid.isEmpty()) return
+    scheduleWrite(sid, onEnd = { if (it) onDeleted() }) { deleteSchedule(sid) }
+  }
 
   private fun scheduleWrite(
       sid: String,

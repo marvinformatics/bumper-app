@@ -125,7 +125,8 @@ class BackNavigationTest : AppTest() {
       val s = session.state.value
       val sent = robot.commands.map { it.get("cmdName").asString }
       throw AssertionError(
-          "no map: loading=${s.mapLoading} empty=${s.mapEmpty} error=${s.mapError} sent=$sent",
+          "no map: device=${s.device?.did} connecting=${s.connecting} loading=${s.mapLoading} " +
+              "empty=${s.mapEmpty} error=${s.mapError} sent=$sent",
           e,
       )
     }

@@ -66,9 +66,13 @@ fun ScheduleDialog(schedule: Schedule, state: UiState, session: Session, onDismi
         ) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.schedule_on), Modifier.weight(1f))
-            Switch(checked = draft.enabled, onCheckedChange = { draft = draft.copy(enabled = it) })
+            Switch(
+                checked = draft.enabled,
+                onCheckedChange = { draft = draft.copy(enabled = it) },
+                enabled = !saving,
+            )
           }
-          TextButton(onClick = { pickingTime = true }) {
+          TextButton(onClick = { pickingTime = true }, enabled = !saving) {
             Text("${stringResource(R.string.schedule_time)} ${draft.time}")
           }
           FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -78,6 +82,7 @@ fun ScheduleDialog(schedule: Schedule, state: UiState, session: Session, onDismi
               FilterChip(
                   selected = on,
                   onClick = { draft = draft.withDay(index, !on) },
+                  enabled = !saving,
                   label = { Text(day.getDisplayName(TextStyle.SHORT, Locale.getDefault())) },
                   modifier = Modifier.semantics { contentDescription = name },
               )
@@ -88,11 +93,12 @@ fun ScheduleDialog(schedule: Schedule, state: UiState, session: Session, onDismi
             FilterChip(
                 selected = draft.wholeHouse,
                 onClick = { draft = draft.cleaningWholeHouse() },
+                enabled = !saving,
                 label = { Text(stringResource(R.string.clean_type_auto)) },
             )
             FilterChip(
                 selected = draft.type == Schedule.ROOMS,
-                enabled = roomsHere,
+                enabled = roomsHere && !saving,
                 onClick = {
                   draft =
                       draft.cleaningRooms(draft.rooms.filter { it in visible }, map?.mid.orEmpty())
@@ -105,15 +111,22 @@ fun ScheduleDialog(schedule: Schedule, state: UiState, session: Session, onDismi
                 stringResource(R.string.schedule_other_type, Labels.cleanType(context, draft.type))
             )
           }
-          if (draft.type == Schedule.ROOMS) {
+          if (map != null && !roomsHere) {
+            Text(
+                stringResource(
+                    if (draft.type == Schedule.ROOMS) R.string.schedule_other_map
+                    else R.string.schedule_other_map_whole
+                )
+            )
+          } else if (draft.type == Schedule.ROOMS) {
             when {
-              map != null && !roomsHere -> Text(stringResource(R.string.schedule_other_map))
               map != null ->
                   FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     map.rooms.forEach { room ->
                       val picked = room.mssid in draft.rooms
                       FilterChip(
                           selected = picked,
+                          enabled = !saving,
                           onClick = {
                             val shown = draft.rooms.filter { it in visible }
                             draft =

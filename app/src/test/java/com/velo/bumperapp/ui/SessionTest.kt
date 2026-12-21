@@ -84,10 +84,16 @@ class SessionTest {
     }
   }
 
-  /** A robot with one whole-home schedule at 03:[minute]; it can refuse writes, then reads. */
+  /**
+   * A robot with one whole-home schedule at 03:[minute], on when [enabled]; it can refuse writes,
+   * and then refuse reads too while [refusalBreaksReads].
+   */
   private class ScheduleRobot {
     var minute = 15
+    var enabled = true
+    var sid = SCHEDULE
     var writesFail = false
+    var refusalBreaksReads = true
     var callsPerOverview = 0
     private var readsFail = false
 
@@ -95,12 +101,13 @@ class SessionTest {
       when {
         name == "getSched_V2" && !readsFail ->
             FakeBumper.ok(
-                """[{"sid":"$SCHEDULE","enable":1,"repeat":"1111111","hour":3,"minute":$minute,
+                """[{${if (sid.isEmpty()) "" else "\"sid\":\"$sid\","}
+                  "enable":${if (enabled) 1 else 0},"repeat":"1111111","hour":3,"minute":$minute,
                   "mid":"mid-1","content":{"name":"clean",
                   "jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}}]"""
             )
         name == "setSched_V2" && !writesFail -> FakeBumper.ok("{}")
-        name == "setSched_V2" -> REFUSED.also { readsFail = true }
+        name == "setSched_V2" -> REFUSED.also { readsFail = refusalBreaksReads }
         name == "getSched_V2" -> 502 to "Bad Gateway"
         else -> FakeBumper.map(name, data)?.let { FakeBumper.ok(it) } ?: REFUSED
       }
@@ -401,6 +408,78 @@ class SessionTest {
     settle(network)
 
     assertThat(robot.writes()).isEqualTo(1)
+    assertThat(underTest.state.value.schedule()?.enabled).isTrue()
+  }
+
+  @Test
+  fun givenASwitchTheRobotRefuses_whenTheListIsReloaded_thenItShowsTheRobotsValue() = runTest {
+    val robot = ScheduleRobot()
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    robot.writesFail = true
+    robot.refusalBreaksReads = false
+
+    underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+    settle(network)
+
+    assertThat(robot.writes()).isEqualTo(1)
+    assertThat(underTest.state.value.schedule()?.enabled).isTrue()
+  }
+
+  @Test
+  fun givenASwitchTheRobotTook_whenTheRobotChangesItLater_thenARefreshShowsTheRobotsValue() =
+      runTest {
+        val robot = ScheduleRobot()
+        val network = HeldDispatcher()
+        val underTest = scheduleSession(robot, network)
+        underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+        robot.enabled = false
+        settle(network)
+        assertThat(underTest.state.value.schedule()?.enabled).isFalse()
+
+        robot.enabled = true
+        underTest.refreshOverview()
+        settle(network)
+
+        assertThat(underTest.state.value.schedule()?.enabled).isTrue()
+      }
+
+  @Test
+  fun givenAReloadStartedBeforeASwitch_whenItAnswersMidWrite_thenTheNewValueStays() = runTest {
+    val robot = ScheduleRobot()
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    underTest.refreshOverview()
+    answerAndHold(network, robot, robot.callsPerOverview - 1)
+    runCurrent()
+    assertThat(network.size).isEqualTo(1)
+    val reloaded = robot.fake.commands.size + 1
+
+    underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+    runCurrent()
+    network.releaseOne()
+    runCurrent()
+
+    assertThat(robot.fake.commands.size).isEqualTo(reloaded)
+    assertThat(robot.writes()).isZero()
+    assertThat(underTest.state.value.schedule()?.enabled).isFalse()
+    settle(network)
+  }
+
+  @Test
+  fun givenAScheduleWithoutASid_whenSwitchedOrDeleted_thenNothingIsSent() = runTest {
+    val robot = ScheduleRobot()
+    robot.sid = ""
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    val schedule = underTest.state.value.schedule()!!
+    assertThat(schedule.sid).isEmpty()
+
+    underTest.switchSchedule(schedule, false)
+    underTest.deleteSchedule(schedule.sid)
+    settle(network)
+
+    assertThat(robot.writes()).isZero()
     assertThat(underTest.state.value.schedule()?.enabled).isTrue()
   }
 

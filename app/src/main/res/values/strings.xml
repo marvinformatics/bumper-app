@@ -113,6 +113,7 @@
     <string name="schedule_delete_title">Delete this schedule?</string>
     <string name="schedule_delete_detail">The robot stops running it.</string>
     <string name="schedule_other_map">These rooms are on another map, so here you can only switch to the whole home.</string>
+    <string name="schedule_other_map_whole">This schedule belongs to another map, so its rooms can\'t be picked here.</string>
     <string name="schedule_switch">Schedule at %1$s, %2$s</string>
     <string name="settings_network">Network</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
