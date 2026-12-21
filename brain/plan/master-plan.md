@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Master plan
-updated: 2026-12-20
+updated: 2026-12-21
 sources:
   - https://github.com/marvinformatics/bumper-app/pull/3
   - owner dialog 2026-12-20 "Pre-release after review fixes (Recommended)"
@@ -36,10 +36,11 @@ phone through Obtainium
 | Settings: suction, water level, and the robot's other options | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Consumables: brushes, filter, mop, and their resets | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Schedules, read-only for now | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Release workflow: builds, signs from the `release` environment's secrets and attaches the APK; also publishes pre-releases for `-rc` tags ([decision](../decisions/obtainium-releases.md)) | in review, comes before rc.1 | [#6](https://github.com/marvinformatics/bumper-app/pull/6) |
-| The owner's EC P-256 release key and the four `release` environment secrets ([decision](../decisions/test-prerelease.md)) | planned, the owner's step | |
-| Read-only emulator check before any APK goes to the owner ([decision](../decisions/emulator-check.md)) | planned | |
-| Test pre-release `v0.1.0-rc.1`, cut by the release workflow ([decision](../decisions/test-prerelease.md)) | planned, after the three rows above | |
+| Review follow-ups for the app, and the build's Kotlin plugin and download-retry fixes | done | [#5](https://github.com/marvinformatics/bumper-app/pull/5), [#7](https://github.com/marvinformatics/bumper-app/pull/7), [#9](https://github.com/marvinformatics/bumper-app/pull/9) |
+| Release workflow: builds, signs from the `release` environment's secrets and attaches the APK; also publishes pre-releases for `-rc` tags ([decision](../decisions/obtainium-releases.md)) | done | [#6](https://github.com/marvinformatics/bumper-app/pull/6), [#8](https://github.com/marvinformatics/bumper-app/pull/8) |
+| The EC P-256 release key, and the `release` environment (`v*` tags only) with its four signing secrets ([decision](../decisions/test-prerelease.md)) | done 2026-12-21, set up by the manager at the owner's request | |
+| Read-only emulator check before any APK goes to the owner ([decision](../decisions/emulator-check.md)) | done 2026-12-20 on #3's code; not repeated after #5 to #9 | |
+| Test pre-release `v0.1.0-rc.1`, cut by the release workflow from `0863a33` ([decision](../decisions/test-prerelease.md)) | approved by the owner 2026-12-21, publishing | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |

@@ -55,8 +55,9 @@ repo's GitHub releases and installs the APK attached to them.
   `v0.1.0-rc.1`, the same way (owner dialog 2026-12-20, "Release workflow
   first (Recommended)"; see [test pre-release](test-prerelease.md)).
 - The workflow's four secrets (the keystore as base64, its passwords and the
-  key alias) are the `release` environment's secrets, set by the owner with
-  `gh secret set --env release`.
+  key alias) are the `release` environment's secrets, set with
+  `gh secret set --env release`; the manager set them on 2026-12-21 at the
+  owner's request.
 - How releases run is in the root [AGENTS.md](../../AGENTS.md#releasing).
 
 ## Replaced
@@ -67,5 +68,8 @@ Nothing.
 
 - The root `AGENTS.md` and the README's Install section, in the bootstrap
   commit `dcbe3d9`.
-- The release workflow is still to come
-  ([master plan](../plan/master-plan.md)).
+- The release workflow, in
+  [#6](https://github.com/marvinformatics/bumper-app/pull/6) and
+  [#8](https://github.com/marvinformatics/bumper-app/pull/8).
+- The `release` environment, limited to `v*` tags, and its four `BUMPER_*`
+  secrets, created on 2026-12-21.

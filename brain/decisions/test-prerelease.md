@@ -1,8 +1,10 @@
 ---
 type: decision
 title: A test pre-release v0.1.0-rc.1, cut by the release workflow with the permanent EC P-256 key
-updated: 2026-12-20
+updated: 2026-12-21
 sources:
+  - owner 2026-12-21 "Set for me"
+  - owner dialog 2026-12-21 "Publish v0.1.0-rc.1 (Recommended)"
   - owner 2026-12-20 "Can you get me a first APK to test?"
   - owner dialog 2026-12-20 "Pre-release after review fixes (Recommended)"
   - owner dialog 2026-12-20 "Real EC P-256 release key now (Recommended)"
@@ -41,6 +43,14 @@ option read: "One small PR adds the release workflow (pre-releases allowed for
 passwords, alias), then rc.1 is cut by the workflow like every later release.
 Adds roughly one PR + review before you get the APK".
 
+2026-12-21: "Set for me", asking the manager to create the `release`
+environment and its secrets.
+
+Dialog 2026-12-21, "Setup is done: the release environment (v* tags only)
+and its 4 signing secrets exist. Shall I publish pre-release v0.1.0-rc.1 from
+main's green commit 0863a33 so Obtainium can find the APK?": "Publish
+v0.1.0-rc.1 (Recommended)".
+
 ## Reason
 
 The owner wants an APK to test on the phone soon. Signing it with the
@@ -52,14 +62,13 @@ rules: no hand-built release, and none unless `main`'s build is green.
 
 - First, one small PR adds the release workflow, which also publishes
   pre-releases for `-rc` tags ([signed releases](obtainium-releases.md)).
-- The owner generates the app's permanent EC P-256 release key locally, keeps
-  it in a local keystore outside the repo, and sets the workflow's four
-  secrets as the `release` environment's secrets with
-  `gh secret set --env release`.
+- The app's permanent EC P-256 release key is kept in a local keystore
+  outside the repo, and the workflow's four signing secrets are the `release`
+  environment's secrets, set with `gh secret set --env release`.
 - After the [emulator check](emulator-check.md) passes, the release workflow
-  builds `v0.1.0-rc.1`, signs it from the `release` environment's secrets and
-  attaches the APK to
-  a GitHub pre-release. Nothing is built or uploaded by hand.
+  builds `v0.1.0-rc.1` from `main`'s green commit `0863a33`, signs it from the
+  `release` environment's secrets and attaches the APK to a GitHub
+  pre-release. Nothing is built or uploaded by hand.
 - No uninstall is needed when the later releases come.
 - The owner adds the repo in Obtainium with "Include prereleases" on.
 - This answer is the owner's word for this one pre-release; later releases
@@ -73,4 +82,12 @@ the plan to build rc.1 locally and upload it by hand; see
 
 ## Applied
 
-Still to come ([master plan](../plan/master-plan.md)).
+- The release workflow, in
+  [#6](https://github.com/marvinformatics/bumper-app/pull/6) and
+  [#8](https://github.com/marvinformatics/bumper-app/pull/8).
+- On 2026-12-21 the manager, at the owner's "Set for me", created the
+  `release` environment, limited to `v*` tags, and its four `BUMPER_*`
+  signing secrets.
+- The [emulator check](emulator-check.md) passed on 2026-12-20 on #3's code.
+- The owner approved publishing `v0.1.0-rc.1` from `0863a33` on 2026-12-21
+  ([master plan](../plan/master-plan.md)).

@@ -1,7 +1,7 @@
 ---
 type: decision
 title: A read-only emulator run before any APK goes to the owner
-updated: 2026-12-20
+updated: 2026-12-21
 sources:
   - owner 2026-12-20 "Did you ran it on simulator?"
   - owner dialog 2026-12-20 "Yes, read-only (Recommended)"
@@ -39,4 +39,14 @@ Nothing.
 
 ## Applied
 
-Still to come, before the [test pre-release](test-prerelease.md).
+- Ran and passed on 2026-12-20, after #3's review fixes and before the
+  [test pre-release](test-prerelease.md): an Android 11 (API 30, x86_64)
+  phone emulator, the APK built locally from #3's code, connected to the
+  owner's Bumper server, read-only, with no commands sent. Screenshots
+  covered connection, home (docked, battery 100%), the map (rooms, no-go
+  zones, dock) and settings with consumables. Logcat showed no crashes.
+- It was not repeated on the code of
+  [#5](https://github.com/marvinformatics/bumper-app/pull/5) to
+  [#9](https://github.com/marvinformatics/bumper-app/pull/9), which merged
+  later, so rc.1's commit `0863a33` was not itself run on the emulator.
+- The screenshots show the real floor plan, so they stay outside the repo.
