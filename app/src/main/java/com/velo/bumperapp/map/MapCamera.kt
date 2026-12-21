@@ -19,7 +19,6 @@ class MapCamera {
   var viewport by mutableStateOf<Viewport?>(null)
     private set
 
-  /** The viewport to draw `frame` on a canvas of this size with; reads state, never writes it. */
   fun viewportFor(frame: MapFrame, width: Float, height: Float): Viewport {
     val current = viewport
     return if (current != null && isLaidOut(frame, width, height)) current

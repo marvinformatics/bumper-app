@@ -286,9 +286,9 @@ class SessionTest {
   fun givenAGestureDroppedByAReload_whenNoticed_thenTheMessageSaysTheMapChanged() = runTest {
     val underTest = session(backgroundScope) { null }
 
-    underTest.notice(R.string.map_changed)
+    underTest.gestureDropped()
 
-    assertThat(underTest.state.value.message).isEqualTo(Message.Notice(R.string.map_changed))
+    assertThat(underTest.state.value.message).isEqualTo(Message.MapChangedMidGesture)
   }
 
   @Test

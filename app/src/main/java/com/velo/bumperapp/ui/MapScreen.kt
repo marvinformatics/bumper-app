@@ -148,7 +148,7 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
                 }
               },
               onRectangle = { a, b -> rectangle = a to b },
-              onDropped = { session.notice(R.string.map_changed) },
+              onDropped = session::gestureDropped,
           )
         }
         state.mapLoading ->
