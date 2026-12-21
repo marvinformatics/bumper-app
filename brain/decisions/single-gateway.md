@@ -12,6 +12,9 @@ sources:
   - owner dialog 2026-12-21 "Reissue as ECDSA P-256 (Recommended)"
   - owner dialog 2026-12-21 "Keep as is for now. I'm the sole user of this"
   - owner dialog 2026-12-21 "LAN only"
+  - owner dialog 2026-12-21 "Deploy as you go. Do not wait on me"
+  - owner dialog 2026-12-21, the second public hostname "(Recommended)"
+  - owner dialog 2026-12-21, the home-only pairing name "(Recommended)"
 ---
 
 # One hub service is the app's only API and the only service reachable from the internet
@@ -60,6 +63,19 @@ owner typed "Keep as is for now. I'm the sole user of this".
 Dialog 2026-12-21, "Revoking a lost phone:": "LAN only". The option read:
 "Listing and revoking phones only at home."
 
+Dialog 2026-12-21, "Hub step 1 is merged. Deploy it to the cluster now? It
+replaces the current push watcher (same pushes, same auto-resume) and adds
+the home-only pairing listener. The app can't use the hub until step 4, so
+for now it just runs the pushes and gets soak time.": the owner typed "Deploy
+as you go. Do not wait on me".
+
+Dialog 2026-12-21, "The hub needs a second public hostname until step 5...
+Which name?": "[second hostname] (Recommended)". The option read: "Ingress +
+[DNS provider] CNAME; only the token-protected API is reachable there."
+
+Dialog 2026-12-21, "And the home-only pairing address?": "[LAN name]
+(Recommended)". The names are left out.
+
 ## Reason
 
 The app talks one protocol for both robots, and the only thing reachable from
@@ -94,6 +110,14 @@ Pushes, auto-resume and the app API sit in one place.
   shared by all phones.
 - Manager decision, not an owner order: from step 1 the hub runs under a
   second public hostname; it takes over Bumper's hostname only at step 5.
+  The owner picked that name: only the token-protected API is reachable
+  there.
+- The home-only pairing name, picked by the owner, resolves only at home, has
+  no public DNS record, and points at the fixed NodePort.
+- Standing go-ahead from the owner: each hub step is deployed after it
+  merges, without asking. Releases still need the owner's word.
+- The step 1 deploy replaces the separate push watcher, with the same pushes
+  and the same auto-resume.
 - The hub is built with both drivers at once.
 - The app no longer talks to Bumper directly
   ([scope](scope-ecovacs-via-bumper.md)).
@@ -113,4 +137,7 @@ The design merged 2026-12-21 as `3700ae5`
 ([#17](https://github.com/marvinformatics/bumper-app/pull/17)), approved on
 its second review at `10a0296`. The certificate was reissued as ECDSA P-256
 the same day, still issued by Let's Encrypt. Step 1, the hub skeleton and
-auth, is starting ([master plan](../plan/master-plan.md)).
+auth, merged as `7430a28`
+([#18](https://github.com/marvinformatics/bumper-app/pull/18)) with `main`
+green, after two reviews and a per-address connection cap; its deploy is
+starting ([master plan](../plan/master-plan.md)).
