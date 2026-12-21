@@ -53,7 +53,9 @@ def start_roidmi(health, send, state):
     gate = miot.Gate()
     client = miot.Miio(host, token, miot.MessageIds(os.path.join(state, "roidmi-ids.json")))
     watch = roidmi.Watch(robot_id, os.path.join(state, "roidmi.json"), send, pushes)
-    driver = roidmi.Roidmi(robot_id, os.environ.get("ROIDMI_NAME", "ROIDMI EVE"), client, gate, watch)
+    driver = roidmi.Roidmi(
+        robot_id, os.environ.get("ROIDMI_NAME", "ROIDMI EVE"), client, gate, watch, configured_firmware=os.environ.get("ROIDMI_FIRMWARE", "").strip()
+    )
     log.info("ROIDMI %s, pushes %s", robot_id, "on" if pushes else "off")
 
     def run():

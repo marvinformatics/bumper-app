@@ -149,7 +149,7 @@ Step 8. A wrong first write could wipe every zone and wall, so:
 - **Mapping proven first.** The map's zones carry kinds and corners. Before step 8 is built, their mapping to 13.3's kinds is checked against the downloaded map: the list the driver would write must match what Mi Home shows.
 - **Seeding.** The hub's list is seeded from the map. Until it is seeded, no-go writes are refused.
 - **Empty lists.** The driver never writes an empty list unless the app asks for it explicitly, with a confirmation flag.
-- **Firmware.** The driver reads the firmware version (1.4). Below the threshold that changes the format, it refuses no-go writes rather than use the older format.
+- **Firmware.** The driver reads the firmware version (1.4). When the robot answers it empty, the driver uses `ROIDMI_FIRMWARE` from `hub-config`. Below the threshold that changes the format, or when neither gives a version, it refuses no-go writes rather than use the older format.
 - **No confirmation.** The robot can't be read back, so after the block the hub's copy is the truth. The app says the robot can't confirm a save.
 - **Checked while the cloud is up.** The first writes are made before the block, each checked in Mi Home.
 

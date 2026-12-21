@@ -241,6 +241,49 @@ class HubSessionTest {
       }
 
   @Test
+  fun givenARefusedPublicUrl_whenPaired_thenThePhoneEntryTheHubJustMadeIsDeleted() = runTest {
+    val answer =
+        FakeHub.example("lan", "pair_response")
+            .replace("https://hub.example.test", "https://evil.test")
+    val hub = FakeHub { if (it == "POST /lan/v1/pair") Answer(201, answer) else null }
+    val underTest = session(backgroundScope, MemoryStore(), hub)
+
+    underTest.pair(login, "Phone 1")
+    runCurrent()
+
+    assertThat(hub.calls)
+        .containsExactly("POST /lan/v1/pair", "DELETE /lan/v1/phones/0123456789abcdef")
+    assertThat(hub.requests.last().headers()["Authorization"].orEmpty().single())
+        .startsWith("Basic ")
+  }
+
+  @Test
+  fun givenTheDeleteFails_whenAPublicUrlIsRefused_thenThePairingStillFailsOnTheUrl() = runTest {
+    val answer =
+        FakeHub.example("lan", "pair_response")
+            .replace("https://hub.example.test", "https://evil.test")
+    val hub = FakeHub {
+      when {
+        it == "POST /lan/v1/pair" -> Answer(201, answer)
+        it.startsWith("DELETE") -> FakeHub.error(503, "busy")
+        else -> null
+      }
+    }
+    val store = MemoryStore()
+    val underTest = session(backgroundScope, store, hub)
+
+    underTest.pair(login, "Phone 1")
+    runCurrent()
+
+    assertThat(underTest.state.value.message)
+        .isEqualTo(
+            Message.Failure(Reason.BadResponse("public_url outside the LAN address's domain"))
+        )
+    assertThat(store.hub).isNull()
+    assertThat(underTest.state.value.connecting).isFalse()
+  }
+
+  @Test
   fun givenA401FromSomethingInFrontOfTheHub_whenPolled_thenThePairingStays() = runTest {
     val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
     var swapping = false

@@ -266,7 +266,7 @@ The hub runs under its second hostname from step 1. That choice means the owner 
 - **Pairing.**
   - The connection screen becomes a pairing screen: the LAN address `https://<lan-name>:30843`, the username and the password.
   - The password is used once, for pairing, and never kept.
-  - The pairing answer gives the public URL, which works both at home and away. The app also follows `GET /api/v1/hub` when it changes. It takes a public URL only if it is `https`, has no user info, and its host is under the parent domain of the LAN address, whose certificate TLS verified; otherwise pairing fails, and a running app keeps the URL it has.
+  - The pairing answer gives the public URL, which works both at home and away. The app also follows `GET /api/v1/hub` when it changes. It takes a public URL only if it is `https`, has no user info, and its host is under the parent domain of the LAN address, whose certificate TLS verified; otherwise pairing fails, after a best-effort delete of the phone entry the hub just made, and a running app keeps the URL it has.
   - Settings gains the paired phones, listable and revocable when at home.
 - **Pushes.** See [Pushes](#pushes).
 - **Tests.** A fake hub serves the `contract/api/v1/` examples. The journey tests run against it the way they run against `FakeBumper` today.
