@@ -54,7 +54,7 @@ The APK is signed with schemes v2 and v3. Releases are built only by the release
 
 - `changes` decides whether a pull request touches only Markdown; then only `brain` runs.
 - `brain` checks `brain/` with `scripts/check-brain.main.kts`.
-- `warm-up` downloads every dependency once and is the only job that writes the Gradle cache.
+- `warm-up` downloads every dependency once and is the only job that writes the Gradle cache. From an empty cache that is a burst of requests, and Maven Central answers bursts from CI runners with `429 Too Many Requests`. Gradle retries a 429 only 3 times over 3 s by default, so `gradle.properties` raises it to 6 attempts starting at a 2 s backoff that doubles, about a minute per file. `org.gradle.internal.network.retry.max.attempts` and `org.gradle.internal.network.retry.initial.backOff` are internal Gradle property names: recheck them in Gradle's `NetworkOperationBackOffAndRetry` on every Gradle upgrade.
 - `format` runs `spotlessCheck`; when it fails, it posts the fix as review suggestions.
 - `test` runs `gradlew test`; `assemble` builds the debug APK and uploads it.
 - `ci` is the required check. It passes only when the jobs above did, and on a pull request it fails while `main`'s tests are red.
