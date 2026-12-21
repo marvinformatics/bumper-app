@@ -101,6 +101,8 @@ it in time. The owner already has a Firebase project with FCM set up.
   and identifiers removed; the owner approved that after first approving
   event names only
   ([conflicts](../conflicts.md)).
+- What the first capture showed, and how the watcher detects a finished
+  clean, is in [how the T9 reports the end of a clean](../concepts/clean-end-detection.md).
 - When the robot hits any error during a job, the watcher sends the resume
   command itself, at most twice per job, five minutes apart. If the robot is
   still in error after the second try, it pushes "needs you". This makes the

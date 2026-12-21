@@ -51,4 +51,4 @@ How the brain works: [AGENTS.md](AGENTS.md).
 
 ## Concepts
 
-None yet.
+- [How the T9 reports the end of a clean](concepts/clean-end-detection.md)
