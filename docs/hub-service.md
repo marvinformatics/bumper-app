@@ -67,7 +67,7 @@ The watcher's pushes carry `robot`, the robot's id.
 
 ### ROIDMI
 
-The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-client) describes. Calls that step 3 doesn't cover get `404` with `unsupported`.
+The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-client) describes. Calls that step 3 doesn't cover get `404` with `unsupported`. That includes the room-name routes, which need the `rooms` capability.
 
 | Call | Body | Answer |
 |:-----|:-----|:-------|

@@ -507,7 +507,7 @@ class ApiTest(unittest.TestCase):
         _, self.token = phones.pair("Phone 1")
         self.harness = Harness(self)
         self.bumper = FakeBumper()
-        names = RoomNames(directory.name)
+        names = self.names = RoomNames(directory.name)
         link = self.bumper.link()
         robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names), [self.harness.driver])
         self.underTest = public.Api(phones, robots, names, "https://hub.example.test")
@@ -527,6 +527,14 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/v1/robots/roidmi-1/dock")[1]["activity"], "returning")
         self.assertEqual(self.call("GET", "/api/v1/robots/roidmi-1/map")[0], 404)
         self.assertEqual(self.bumper.requests, [])
+
+    def test_given_the_roidmi_without_rooms_when_rooms_are_named_then_unsupported_and_nothing_stored(self):
+        for path, body in (("rooms/1", {"map": "mid-1", "name": "Room 1"}), ("room-names", {"map": "mid-1", "names": {"1": "Room 1"}})):
+            with self.subTest(path=path):
+                method = "PUT" if path.startswith("rooms/") else "POST"
+                status, answer = self.call(method, f"/api/v1/robots/roidmi-1/{path}", body)
+                self.assertEqual((status, answer["error"]), (404, "unsupported"))
+        self.assertEqual(self.names.get("roidmi-1", "mid-1"), {})
 
 
 class StartTest(unittest.TestCase):

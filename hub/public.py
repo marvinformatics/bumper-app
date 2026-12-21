@@ -138,6 +138,8 @@ class Api:
 
     def _name_rooms(self, robot_id, request, only_missing=False):
         robot = self._robots.get(robot_id)
+        if "rooms" not in robot.summary()["capabilities"]:
+            raise errors.unsupported("this robot has no rooms yet")
         mid, names = _names_request(request)
         try:
             return {"map": mid, "names": self._names.set(robot.id, mid, names, only_missing)}
