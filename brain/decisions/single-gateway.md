@@ -8,6 +8,10 @@ sources:
   - owner dialog 2026-12-21 "Pair on LAN, token after (Recommended)"
   - owner dialog 2026-12-21 "Make it LAN only (Recommended)"
   - owner dialog 2026-12-21 "Together"
+  - owner dialog 2026-12-21 "Username and password. Can use the same currently used by bumper"
+  - owner dialog 2026-12-21 "Reissue as ECDSA P-256 (Recommended)"
+  - owner dialog 2026-12-21 "Keep as is for now. I'm the sole user of this"
+  - owner dialog 2026-12-21 "LAN only"
 ---
 
 # One hub service is the app's only API and the only service reachable from the internet
@@ -39,6 +43,23 @@ over the public hostname. Web UI stays reachable at home."
 Dialog 2026-12-21, "Order of work?": "Together". The option read: "Build the
 gateway with both drivers at once."
 
+Dialog 2026-12-21, "Hub pairing: how does a new phone prove it's yours
+(besides being on home Wi-Fi)?": the owner typed "Username and password. Can
+use the same currently used by bumper".
+
+Dialog 2026-12-21, "Your wildcard certificate [...] is RSA 2048
+(cert-manager's default) — you should move away from RSA. The hub's LAN
+listener would serve it. What do we do?": "Reissue as ECDSA P-256
+(Recommended)". The option read, with the cluster name left out: "Change the
+cert-manager Certificate to ECDSA P-256; all [...] sites get the new key on
+renewal. [Cluster] change I'd do with you."
+
+Dialog 2026-12-21, "How should pushes reach phones once the hub exists?": the
+owner typed "Keep as is for now. I'm the sole user of this".
+
+Dialog 2026-12-21, "Revoking a lost phone:": "LAN only". The option read:
+"Listing and revoking phones only at home."
+
 ## Reason
 
 The app talks one protocol for both robots, and the only thing reachable from
@@ -59,6 +80,18 @@ Pushes, auto-resume and the app API sit in one place.
   stored hashed on the server and revocable per phone. The token then works
   from anywhere. The pairing endpoint is not reachable through the internet
   tunnel at all.
+- Pairing also asks for a username and password: the same ones Bumper's web
+  UI uses today, kept out of the repo.
+- Listing and revoking phones work only at home, on the local network.
+- Pushes stay as they are for now; the owner is the only user.
+- The certificate the hub's LAN listener serves moves from RSA 2048 to ECDSA
+  P-256: the owner's certificate is reissued, and every site using it gets
+  the new key on renewal. It is a change in the owner's cluster, done with
+  the owner.
+- Manager decision, not an owner order: the LAN listener is a NodePort under
+  a LAN-only name, with a source-address check.
+- Manager decision, not an owner order: room names are kept in the hub and
+  shared by all phones.
 - The hub is built with both drivers at once.
 - The app no longer talks to Bumper directly
   ([scope](scope-ecovacs-via-bumper.md)).
