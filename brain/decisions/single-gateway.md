@@ -111,5 +111,6 @@ Pushes, auto-resume and the app API sit in one place.
 
 The design merged 2026-12-21 as `3700ae5`
 ([#17](https://github.com/marvinformatics/bumper-app/pull/17)), approved on
-its second review at `10a0296`. Step 1, the hub skeleton and auth, is
-starting ([master plan](../plan/master-plan.md)).
+its second review at `10a0296`. The certificate was reissued as ECDSA P-256
+the same day, still issued by Let's Encrypt. Step 1, the hub skeleton and
+auth, is starting ([master plan](../plan/master-plan.md)).
