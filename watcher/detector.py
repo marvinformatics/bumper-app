@@ -92,8 +92,6 @@ class Detector:
         job = state.get("job")
         self._job = job if isinstance(job, dict) and "key" in job else None
         if self._job is not None:
-            self._job.setdefault("mode", CLEANING)
-            self._job.setdefault("pushed", list(self._job.get("errors", [])))
             if self._job["busy"]:
                 self._job["busy"] = False
                 self._job["check_at"] = clock() + RESUME_DELAY
@@ -104,14 +102,12 @@ class Detector:
         self._last_state = state.get("last_state")
         self._last_key = state.get("last_key") or NO_JOB
         self._last_start = state.get("last_start")
-        self._charging = state.get("charging") is True
 
     def report(self, event, robot, data):
         handler = {
             "onCleanInfo_V2": self._clean_info,
             "onStats": self._stats,
             "onError": self._error,
-            "onChargeState": self._charge_state,
         }.get(event)
         if handler is None:
             return []
@@ -142,13 +138,14 @@ class Detector:
         self._save()
         return actions
 
-    def checked(self, key, info, battery):
-        """The robot's clean state (getCleanInfo_V2 data) and battery level, either None if unread."""
+    def checked(self, key, info, battery, charging):
+        """The robot's clean state (getCleanInfo_V2 data), battery level and whether it is charging,
+        each None if unread."""
         job = self._job
         if job is None or job["key"] != key:
             return []
         job["busy"] = False
-        actions = self._decide(job, info, battery)
+        actions = self._decide(job, info, battery, charging)
         self._save()
         return actions
 
@@ -165,11 +162,14 @@ class Detector:
         build = push.docking if job["mode"] == DOCKING else push.resumed
         return [Push(build(key, code, self._tries(job, code), MAX_TRIES, self._at()))]
 
-    def _decide(self, job, info, battery):
+    def _decide(self, job, info, battery, charging):
         code = self._retried_code(job)
+        given_up = code is None
+        if given_up:
+            code = next(iter(job["errors"]), None)
         if code is None or LOW_BATTERY & set(job["errors"]):
             return []
-        if info is None or battery is None:
+        if info is None or battery is None or charging is None:
             log.info("job %s: robot state unread, checked again on the next tick", job["key"])
             job["resume_at"] = self._now()
             return []
@@ -178,9 +178,9 @@ class Detector:
         motion = clean.get("motionState")
         reading = (
             f"state={info.get('state')} trigger={info.get('trigger')} "
-            f"motion={motion} id={running} battery={battery}"
+            f"motion={motion} id={running} battery={battery} charging={charging}"
         )
-        if self._charging:
+        if charging:
             log.info("job %s: robot is on its charger, left to it (%s)", job["key"], reading)
             self._clear_errors(job)
             return []
@@ -197,6 +197,8 @@ class Detector:
             return []
         if motion != "pause":
             return self._not_resumed(job, code, "robot is not paused", reading)
+        if given_up:
+            return self._not_resumed(job, code, "robot stuck again on a code already given up", reading)
         tries = self._tries(job, code)
         if tries >= MAX_TRIES:
             log.info("job %s: still stuck on %s after %d tries (%s)", job["key"], code, tries, reading)
@@ -257,8 +259,6 @@ class Detector:
             job["id"] = cid
         job["seen"] = self._now()
         job["motion"] = motion
-        if motion == "working":
-            self._charging = False
         if motion not in KNOWN_MOTIONS:
             log.info("unknown motion state %s", motion)
         return []
@@ -330,25 +330,20 @@ class Detector:
             self._clear_errors(job)
             return []
         new = [c for c in codes if c not in job["errors"]]
-        job["errors"] = sorted(set(job["errors"]) | set(codes))
+        job["errors"] = sorted(set(codes))
         if not new:
             return []
+        waiting = job["resume_at"] is not None or job["check_at"] is not None or job["busy"]
         fresh = [c for c in new if c not in job["pushed"]]
+        back = [c for c in new if c in job["gave_up"]]
         job["pushed"] = job["pushed"] + fresh
-        actions = [Push(push.error(job["key"], code, self._at())) for code in fresh]
+        actions = [Push(push.error(job["key"], code, self._at())) for code in fresh + back]
         code = self._retried_code(job)
         resumable = not (LOW_BATTERY & set(job["errors"])) and not self._silent(job)
-        waiting = job["resume_at"] is not None or job["check_at"] is not None or job["busy"]
-        if self._charging:
-            log.info("job %s: error %s on the charger, pushed without a resume", job["key"], new)
-        elif code is not None and resumable and not waiting:
-            delay = 0 if self._tries(job, code) >= MAX_TRIES else RESUME_DELAY
-            job["resume_at"] = self._now() + delay
+        if resumable and not waiting and (code is not None or back):
+            stuck_again = code is not None and self._tries(job, code) >= MAX_TRIES
+            job["resume_at"] = self._now() + (0 if stuck_again else RESUME_DELAY)
         return actions
-
-    def _charge_state(self, robot, data):
-        self._charging = data.get("isCharging") == 1
-        return []
 
     def _loose_error(self, codes):
         if not codes:
@@ -361,7 +356,7 @@ class Detector:
         return [Push(push.error(self._last_key, code, self._at())) for code in new]
 
     def _give_up(self, job, code):
-        job["gave_up"] = job["gave_up"] + [code]
+        job["gave_up"] = job["gave_up"] + [c for c in job["errors"] if c not in job["gave_up"]]
         return [Push(push.gave_up(job["key"], code, self._tries(job, code), self._at()))]
 
     @staticmethod
@@ -431,6 +426,5 @@ class Detector:
                 "last_state": self._last_state,
                 "last_key": self._last_key,
                 "last_start": self._last_start,
-                "charging": self._charging,
             }
         )

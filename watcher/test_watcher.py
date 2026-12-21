@@ -70,6 +70,21 @@ class BumperTest(unittest.TestCase):
         self.assertEqual(self.underTest.battery(["did-1", "cls-1", "res-1"]), 64)
         self.assertEqual(self.posts[0][1]["cmdName"], "getBattery")
 
+    def test_given_a_robot_when_its_charge_state_is_read_then_gives_whether_it_charges(self):
+        for value, charging in ((1, True), (0, False)):
+            with self.subTest(value=value):
+                data = {"isCharging": value, "mode": "slot"}
+                self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": data}}}
+
+                self.assertEqual(self.underTest.charging(["did-1", "cls-1", "res-1"]), charging)
+                self.assertEqual(self.posts[-1][1]["cmdName"], "getChargeState")
+
+    def test_given_a_charge_state_without_is_charging_when_read_then_raises(self):
+        self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": {"mode": "slot"}}}}
+
+        with self.assertRaises(RuntimeError):
+            self.underTest.charging(["did-1", "cls-1", "res-1"])
+
     def test_given_a_battery_answer_without_a_level_when_read_then_raises(self):
         self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": {}}}}
 
@@ -93,6 +108,10 @@ class LockCheckingRobot:
         self._call("battery")
         return 80
 
+    def charging(self, robot):
+        self._call("charging")
+        return False
+
     def resume(self, robot):
         self._call("resume")
 
@@ -113,6 +132,10 @@ class FailingReads:
     def battery(self, robot):
         self.calls.append("battery")
         return 80
+
+    def charging(self, robot):
+        self.calls.append("charging")
+        return False
 
     def resume(self, robot):
         self.calls.append("resume")
@@ -136,7 +159,7 @@ class RunnerTest(unittest.TestCase):
         underTest.tick()
         underTest.drain()
 
-        self.assertEqual([name for name, _ in robot.calls], ["clean_info", "battery", "resume"])
+        self.assertEqual([name for name, _ in robot.calls], ["clean_info", "battery", "charging", "resume"])
         self.assertEqual({held for _, held in robot.calls}, {False})
         self.assertEqual(sent, [False, False])
 
@@ -204,7 +227,7 @@ class RunnerTest(unittest.TestCase):
         underTest.tick()
         underTest.drain()
 
-        self.assertEqual(bumper.calls, ["clean_info", "battery", "go_charge"])
+        self.assertEqual(bumper.calls, ["clean_info", "battery", "charging", "go_charge"])
 
     def test_given_queued_actions_when_a_worker_runs_them_then_waiting_for_idle_returns_true(self):
         underTest = Runner(Detector(MemoryStore(), lambda: 0.0), threading.Lock(), lambda m: None, None)

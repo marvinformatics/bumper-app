@@ -98,6 +98,12 @@ class Bumper:
             raise RuntimeError(f"battery reading without a level: {value!r}")
         return value
 
+    def charging(self, robot):
+        value = self._command(robot, "getChargeState", {}).get("isCharging")
+        if value not in (0, 1):
+            raise RuntimeError(f"charge state without isCharging: {value!r}")
+        return value == 1
+
     def _command(self, robot, name, data):
         did, kind, resource = robot
         request = {
@@ -192,14 +198,16 @@ class Runner:
         if isinstance(action, Push):
             self._push(action.message)
         elif isinstance(action, Check):
-            info = battery = None
+            info = battery = charging = None
             try:
                 info = self._read(self._bumper.clean_info, action.robot)
                 if info is not None:
                     battery = self._read(self._bumper.battery, action.robot)
+                if battery is not None:
+                    charging = self._read(self._bumper.charging, action.robot)
             finally:
                 with self._lock:
-                    self.submit(self._detector.checked(action.key, info, battery))
+                    self.submit(self._detector.checked(action.key, info, battery, charging))
         elif isinstance(action, Resume):
             ok = False
             try:
@@ -221,8 +229,7 @@ class Runner:
         return self._read(send, action.robot) is not None
 
     def _read(self, read, robot):
-        """Calls `read`, giving None when it fails and True when it worked without an answer; a
-        failure logs one line, with a traceback only when the call last worked."""
+        """Calls `read`: None when it fails, True when it worked without an answer."""
         name = read.__name__
         try:
             result = read(robot)
@@ -262,8 +269,7 @@ def tick_forever(runner, beat):
 
 
 def listen(client, host, port):
-    """Runs the MQTT client until it is told to stop. The first connection is made by the loop too,
-    so a broker that is down at start is retried like a lost one instead of ending the process."""
+    """Runs the MQTT client until it is told to stop, retrying the first connection too."""
     client.reconnect_delay_set(min_delay=1, max_delay=30)
     client.connect_async(host, port)
     client.loop_forever(retry_first_connection=True)
