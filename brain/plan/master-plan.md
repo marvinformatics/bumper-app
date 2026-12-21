@@ -42,7 +42,7 @@ phone through Obtainium
 | Read-only emulator check before any APK goes to the owner ([decision](../decisions/emulator-check.md)) | done 2026-12-20 on #3's code; not repeated after #5 to #9 | |
 | Test pre-release `v0.1.0-rc.1`, cut by the release workflow from `0863a33` ([decision](../decisions/test-prerelease.md)) | done 2026-12-21: published, installed on the owner's phone through Obtainium | [release](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.1) |
 | Android Back goes to the previous screen instead of closing the app (owner's bug report on rc.1) | in progress, before the integration tests | |
-| No-go zones that reach halfway under the two tables with chairs, where the robot gets stuck | waiting on the owner: who draws them | |
+| No-go zones that reach halfway under the two tables with chairs, where the robot gets stuck ([decision](../decisions/no-go-under-tables.md)) | in progress: proposal being drafted, written to the robot only after the owner's OK | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the Back fix | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |
