@@ -99,9 +99,11 @@ Home and its map.
   then room, zone and spot cleaning on the static map, no-go zones and walls,
   room rename, schedule editing, do-not-disturb, consumables, and a cleaning
   log kept by the bridge.
-- The app reaches the bridge behind the existing basic auth, at the same
-  public address and password as the Bumper web UI, so it works from outside
-  home too.
+- How the app reaches the bridge is open. The owner first chose the existing
+  basic auth, at the same public address and password as the Bumper web UI;
+  the owner's later message asks for a single gateway instead, with the
+  bridge local only ([single gateway](single-gateway.md),
+  [conflicts](../conflicts.md)).
 - When the ROIDMI gets stuck, the bridge applies the T9's rule from day one:
   two tries, five minutes apart, skipping low battery
   ([push notifications](push-notifications.md)).

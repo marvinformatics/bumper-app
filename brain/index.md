@@ -20,6 +20,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Four gaps from the original app join the plan](decisions/original-app-gaps.md)
 - [A no-go zone editor in the app, started ahead of the other original-app gaps](decisions/no-go-editor.md)
 - [The ROIDMI EVE joins the app through a local bridge, then is cut off the internet](decisions/roidmi-feasibility.md)
+- [One gateway API for the app, the only service reachable from the internet](decisions/single-gateway.md)
 - [No-go zones halfway under the two tables, proposed by Claude and confirmed by the owner](decisions/no-go-under-tables.md)
 - [The robot's existing nightly schedule stays as it is](decisions/robot-schedule-kept.md)
 

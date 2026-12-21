@@ -37,8 +37,10 @@ no-go zones, the map, settings, consumables and schedules.
 
 ## What it means
 
-- For Ecovacs robots the app talks only to a Bumper server, never to the
-  Ecovacs cloud.
+- For Ecovacs robots the app goes through a Bumper server, never the Ecovacs
+  cloud. The owner's later message puts a single gateway between the app and
+  Bumper, with Bumper local only; its details are being asked
+  ([single gateway](single-gateway.md)).
 - Robots are discovered from what the server lists; nothing is hard-coded to
   one model. Today that is a DEEBOT T9+.
 - The local scaffold's Xiaomi stub and its manual "floor" field are dropped.
