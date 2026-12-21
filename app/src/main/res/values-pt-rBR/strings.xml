@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_home">Início</string>
+    <string name="tab_map">Mapa</string>
+    <string name="tab_settings">Ajustes</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Salvar</string>
+    <string name="delete">Excluir</string>
+
+    <string name="connection_title">Conectar ao Bumper</string>
+    <string name="connection_url">URL do servidor</string>
+    <string name="connection_url_hint">https://bumper.example.com</string>
+    <string name="connection_user">Usuário (só com basic auth)</string>
+    <string name="connection_password">Senha (só com basic auth)</string>
+    <string name="connection_connect">Conectar</string>
+    <string name="connection_invalid_url">Informe uma URL que comece com http:// ou https://</string>
+    <string name="connection_cleartext_warning">Esta URL usa http://, então o usuário e a senha trafegam sem criptografia. Qualquer pessoa na rede pode lê-los. Use https:// se o servidor aceitar.</string>
+    <string name="connection_robots">Robôs</string>
+    <string name="connection_no_robots">O servidor não lista nenhum robô.</string>
+    <string name="connection_offline">offline</string>
+    <string name="connection_change">Trocar servidor ou robô</string>
+
+    <string name="activity_cleaning">Limpando</string>
+    <string name="activity_paused">Pausado</string>
+    <string name="activity_returning">Voltando à base</string>
+    <string name="activity_charging">Carregando</string>
+    <string name="activity_docked">Na base</string>
+    <string name="activity_idle">Parado</string>
+    <string name="activity_unknown">Desconhecido</string>
+
+    <string name="clean_type_auto">Casa toda</string>
+    <string name="clean_type_rooms">Cômodos</string>
+    <string name="clean_type_zone">Área</string>
+
+    <string name="home_battery">Bateria %1$d%%</string>
+    <string name="home_progress">%1$d m² · %2$d min</string>
+    <string name="home_errors">Códigos de erro: %1$s</string>
+    <string name="home_status_failed">Estado indisponível: %1$s</string>
+    <string name="home_clean_all">Limpar tudo</string>
+    <string name="home_pause">Pausar</string>
+    <string name="home_resume">Continuar</string>
+    <string name="home_stop">Parar</string>
+    <string name="home_dock">Voltar à base</string>
+    <string name="home_locate">Localizar</string>
+    <string name="home_suction">Sucção</string>
+    <string name="home_water">Fluxo de água</string>
+    <string name="home_water_no_mop">Encaixe o mop para mudar o fluxo de água.</string>
+    <string name="home_passes">Passadas</string>
+
+    <string name="suction_quiet">Silenciosa</string>
+    <string name="suction_standard">Padrão</string>
+    <string name="suction_max">Máx</string>
+    <string name="suction_max_plus">Máx+</string>
+    <string name="water_low">Baixo</string>
+    <string name="water_medium">Médio</string>
+    <string name="water_high">Alto</string>
+    <string name="water_ultra">Máximo</string>
+
+    <string name="map_loading">Carregando o mapa…</string>
+    <string name="map_empty">O robô ainda não tem mapa.</string>
+    <string name="map_reload">Recarregar mapa</string>
+    <string name="map_error">Não foi possível carregar o mapa: %1$s</string>
+    <string name="retry">Tentar de novo</string>
+    <string name="map_mode_rooms">Cômodos</string>
+    <string name="map_mode_zone">Área</string>
+    <string name="map_mode_no_go">Zona proibida</string>
+    <string name="map_mode_delete">Excluir zona</string>
+    <string name="map_hint_rooms">Toque nos cômodos para selecioná-los.</string>
+    <string name="map_hint_zone">Arraste para desenhar a área a limpar.</string>
+    <string name="map_hint_no_go">Arraste para desenhar uma zona proibida.</string>
+    <string name="map_hint_delete">Toque numa zona proibida para excluí-la.</string>
+    <string name="map_clean_selected">Limpar selecionados (%1$d)</string>
+    <string name="map_rename">Renomear</string>
+    <string name="map_clean_zone">Limpar área</string>
+    <string name="map_add_no_go">Criar zona proibida</string>
+    <string name="map_room_default">Cômodo %1$s</string>
+    <string name="map_room_name">Nome do cômodo</string>
+    <string name="map_delete_no_go">Excluir esta zona proibida?</string>
+
+    <string name="settings_dnd">Não perturbe</string>
+    <string name="settings_dnd_start">Início</string>
+    <string name="settings_dnd_end">Fim</string>
+    <string name="settings_volume">Volume</string>
+    <string name="settings_continuous">Limpeza contínua</string>
+    <string name="settings_continuous_detail">Retomar a limpeza depois de recarregar</string>
+    <string name="settings_advanced">Modo avançado</string>
+    <string name="settings_true_detect">TrueDetect</string>
+    <string name="settings_true_detect_detail">Desvio de obstáculos</string>
+    <string name="settings_auto_empty">Esvaziamento automático</string>
+    <string name="settings_consumables">Consumíveis</string>
+    <string name="settings_consumable_left">%1$d%% restante</string>
+    <string name="settings_reset">Zerar</string>
+    <string name="settings_reset_title">Zerar %1$s?</string>
+    <string name="settings_reset_detail">Faça isso só depois de trocar a peça.</string>
+    <string name="settings_totals">Total</string>
+    <string name="settings_totals_line">%1$d m² · %2$d h · %3$d limpezas</string>
+    <string name="settings_schedules">Agendamentos (só leitura)</string>
+    <string name="settings_no_schedules">Nenhum agendamento.</string>
+    <string name="settings_schedule_off">desligado</string>
+    <string name="settings_every_day">Todos os dias</string>
+    <string name="settings_network">Rede</string>
+    <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
+
+    <string name="consumable_main_brush">Escova principal</string>
+    <string name="consumable_side_brush">Escova lateral</string>
+    <string name="consumable_filter">Filtro</string>
+    <string name="consumable_unit_care">Manutenção geral</string>
+    <string name="consumable_fragrance">Módulo de aroma</string>
+
+    <string name="error_unauthorized">Usuário ou senha incorretos.</string>
+    <string name="error_unreachable">Não foi possível acessar o servidor: %1$s</string>
+    <string name="error_http">O servidor respondeu HTTP %1$d.</string>
+    <string name="error_bad_response">Resposta inesperada do servidor: %1$s</string>
+    <string name="error_robot">O robô não aceitou %1$s: %2$s</string>
+
+    <string name="done_started">Limpeza iniciada.</string>
+    <string name="done_locate">O robô está tocando um som.</string>
+</resources>

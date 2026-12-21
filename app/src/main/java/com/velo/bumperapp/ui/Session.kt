@@ -1,0 +1,320 @@
+package com.velo.bumperapp.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.ImageBitmap
+import com.velo.bumperapp.R
+import com.velo.bumperapp.bumper.BumperException
+import com.velo.bumperapp.bumper.Robot
+import com.velo.bumperapp.map.MapFrame
+import com.velo.bumperapp.map.PointMm
+import com.velo.bumperapp.map.RobotMap
+import com.velo.bumperapp.model.ConsumableType
+import com.velo.bumperapp.model.Device
+import com.velo.bumperapp.model.Dnd
+import com.velo.bumperapp.model.Overview
+import com.velo.bumperapp.model.Server
+import com.velo.bumperapp.model.Settings
+import com.velo.bumperapp.model.Status
+import com.velo.bumperapp.model.Suction
+import com.velo.bumperapp.model.Water
+import java.io.IOException
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** A map ready to draw: the model, its crop and the floor image. */
+class MapUi(val map: RobotMap, val frame: MapFrame, val image: ImageBitmap)
+
+/** Something to tell the user once, in a snackbar. */
+sealed interface Message {
+  /** A call failed. */
+  data class Failure(val reason: BumperException.Reason) : Message
+
+  /** A command was accepted. */
+  data class Done(@param:StringRes val text: Int) : Message
+}
+
+/** A server just connected to, not saved until one of its robots is selected. */
+data class Candidate(val server: Server, val devices: List<Device>)
+
+/** Everything the screens show. */
+data class UiState(
+    val server: Server? = null,
+    val devices: List<Device> = emptyList(),
+    val candidate: Candidate? = null,
+    val device: Device? = null,
+    val editingConnection: Boolean = false,
+    val connecting: Boolean = false,
+    val status: Status? = null,
+    val statusError: BumperException.Reason? = null,
+    val overview: Overview? = null,
+    val map: MapUi? = null,
+    val mapLoading: Boolean = false,
+    val mapEmpty: Boolean = false,
+    val mapError: BumperException.Reason? = null,
+    val roomNames: Map<String, String> = emptyMap(),
+    val message: Message? = null,
+)
+
+/** What the session keeps between launches. */
+interface SessionStore {
+  var server: Server?
+  var deviceId: String?
+
+  fun roomNames(mid: String): Map<String, String>
+
+  fun renameRoom(mid: String, mssid: String, name: String)
+}
+
+/**
+ * The connection to the chosen robot. Work for a robot (polling, the map, commands) runs under a
+ * job that selecting another robot cancels; status is polled only while in the foreground.
+ */
+class Session(
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher,
+    private val store: SessionStore,
+    private val devices: (Server) -> List<Device>,
+    private val robotFor: (Server, Device) -> Robot,
+    private val render: suspend (RobotMap) -> MapUi?,
+) {
+  private val _state = MutableStateFlow(UiState(server = store.server))
+  val state: StateFlow<UiState> = _state.asStateFlow()
+
+  private var robot: Robot? = null
+  private var robotJob: Job? = null
+  private var poller: Job? = null
+  private var foreground = false
+
+  /** Reconnects to the saved server and robot, if any. */
+  fun start() {
+    val server = store.server ?: return
+    val did = store.deviceId ?: return
+    launchSafely {
+      _state.update { it.copy(connecting = true) }
+      val devices = withContext(io) { devices(server) }
+      val device = devices.find { it.did == did }
+      _state.update { it.copy(devices = devices, connecting = false) }
+      if (device == null) _state.update { it.copy(editingConnection = true) } else select(device)
+    }
+  }
+
+  /** Lists the robots of `server`; it is saved only once one of them is selected. */
+  fun connect(server: Server) = launchSafely {
+    _state.update { it.copy(connecting = true, candidate = null) }
+    val devices = withContext(io) { devices(server) }
+    _state.update { it.copy(candidate = Candidate(server, devices), connecting = false) }
+  }
+
+  fun editConnection(editing: Boolean) = _state.update {
+    it.copy(editingConnection = editing, candidate = null)
+  }
+
+  fun select(device: Device) {
+    val current = _state.value
+    val server = current.candidate?.server ?: current.server ?: return
+    val devices = current.candidate?.devices ?: current.devices
+    store.server = server
+    store.deviceId = device.did
+    robotJob?.cancel()
+    robotJob = SupervisorJob(scope.coroutineContext[Job])
+    robot = robotFor(server, device)
+    _state.update {
+      UiState(server = server, devices = devices, device = device, message = it.message)
+    }
+    restartPolling()
+    launchForRobot { loadOverview() }
+  }
+
+  fun setForeground(value: Boolean) {
+    foreground = value
+    restartPolling()
+  }
+
+  private fun restartPolling() {
+    poller?.cancel()
+    val robot = robot ?: return
+    val robotJob = robotJob ?: return
+    if (!foreground) return
+    poller =
+        scope.launch(robotJob) {
+          while (isActive) {
+            try {
+              val status = robot.status()
+              _state.update { it.copy(status = status, statusError = null) }
+              val map = _state.value.map
+              if (map != null && status.activity.busy) {
+                val positions = robot.positions(map.map.mid)
+                _state.update { s ->
+                  s.copy(
+                      map =
+                          s.map?.let { MapUi(it.map.withPositions(positions), it.frame, it.image) }
+                  )
+                }
+              }
+            } catch (e: BumperException) {
+              _state.update { it.copy(statusError = e.reason) }
+            }
+            delay(POLL_MILLIS)
+          }
+        }
+  }
+
+  private suspend fun loadOverview() {
+    val overview = robot?.overview() ?: return
+    _state.update { it.copy(overview = overview) }
+  }
+
+  fun refreshOverview() = launchForRobot { loadOverview() }
+
+  fun loadMap(force: Boolean = false) {
+    val current = _state.value
+    if (current.mapLoading || (!force && (current.map != null || current.mapEmpty))) return
+    val robot = robot ?: return
+    _state.update { it.copy(mapLoading = true, mapError = null) }
+    launchForRobot {
+      try {
+        val map = robot.map()
+        val ui = map?.let { render(it) }
+        val names = map?.let { store.roomNames(it.mid) }.orEmpty()
+        _state.update { it.copy(map = ui, mapEmpty = ui == null, roomNames = names) }
+      } catch (e: BumperException) {
+        _state.update { it.copy(mapError = e.reason) }
+        throw e
+      } finally {
+        if (currentCoroutineContext().isActive) _state.update { it.copy(mapLoading = false) }
+      }
+    }
+  }
+
+  fun renameRoom(mssid: String, name: String) {
+    val mid = _state.value.map?.map?.mid ?: return
+    store.renameRoom(mid, mssid, name)
+    val names = store.roomNames(mid)
+    _state.update { it.copy(roomNames = names) }
+  }
+
+  fun cleanAll() = command(R.string.done_started) { cleanAll() }
+
+  fun cleanRooms(mssids: Set<String>) = command(R.string.done_started) { cleanRooms(mssids) }
+
+  fun cleanZone(a: PointMm, b: PointMm) = command(R.string.done_started) { cleanZone(a, b) }
+
+  fun pause() = command { pause() }
+
+  fun resume() = command { resume() }
+
+  fun stop() = command { stop() }
+
+  fun returnToDock() = command { returnToDock() }
+
+  fun locate() = command(R.string.done_locate) { locate() }
+
+  fun addNoGoZone(a: PointMm, b: PointMm) = zoneCommand { mid -> addNoGoZone(mid, a, b) }
+
+  fun deleteNoGoZone(mssid: String) = zoneCommand { mid -> deleteNoGoZone(mid, mssid) }
+
+  private fun zoneCommand(block: suspend Robot.(String) -> Unit) {
+    val robot = robot ?: return
+    val mid = _state.value.map?.map?.mid ?: return
+    launchForRobot {
+      robot.block(mid)
+      val zones = robot.zones(mid)
+      _state.update { s ->
+        s.copy(map = s.map?.let { MapUi(it.map.withZones(zones), it.frame, it.image) })
+      }
+    }
+  }
+
+  fun setSuction(value: Suction) = setting({ copy(suction = value) }) { setSuction(value) }
+
+  fun setWater(value: Water) = setting({ copy(water = value) }) { setWater(value) }
+
+  fun setPasses(value: Int) = setting({ copy(passes = value) }) { setPasses(value) }
+
+  fun setDnd(value: Dnd) = setting({ copy(dnd = value) }) { setDnd(value) }
+
+  fun setVolume(value: Int) = setting({ copy(volume = value) }) { setVolume(value) }
+
+  fun setContinuousCleaning(on: Boolean) =
+      setting({ copy(continuousCleaning = on) }) { setContinuousCleaning(on) }
+
+  fun setAdvancedMode(on: Boolean) = setting({ copy(advancedMode = on) }) { setAdvancedMode(on) }
+
+  fun setTrueDetect(on: Boolean) = setting({ copy(trueDetect = on) }) { setTrueDetect(on) }
+
+  fun setAutoEmpty(on: Boolean) = setting({ copy(autoEmpty = on) }) { setAutoEmpty(on) }
+
+  fun resetConsumable(type: ConsumableType) = launchForRobot {
+    robot?.resetConsumable(type) ?: return@launchForRobot
+    loadOverview()
+  }
+
+  fun messageShown() = _state.update { it.copy(message = null) }
+
+  private fun setting(change: Settings.() -> Settings, block: suspend Robot.() -> Unit) {
+    val robot = robot ?: return
+    launchForRobot {
+      robot.block()
+      _state.update { s ->
+        s.copy(overview = s.overview?.let { it.copy(settings = it.settings.change()) })
+      }
+    }
+  }
+
+  private fun command(@StringRes done: Int? = null, block: suspend Robot.() -> Unit) {
+    val robot = robot ?: return
+    launchForRobot {
+      robot.block()
+      if (done != null) _state.update { it.copy(message = Message.Done(done)) }
+      val status =
+          try {
+            robot.status()
+          } catch (_: BumperException) {
+            return@launchForRobot
+          }
+      _state.update { it.copy(status = status, statusError = null) }
+    }
+  }
+
+  private fun launchForRobot(block: suspend () -> Unit) {
+    val job = robotJob ?: return
+    launchSafely(job, block)
+  }
+
+  private fun launchSafely(
+      context: CoroutineContext = EmptyCoroutineContext,
+      block: suspend () -> Unit,
+  ) =
+      scope.launch(context) {
+        try {
+          block()
+        } catch (e: BumperException) {
+          fail(e.reason)
+        } catch (e: IOException) {
+          fail(BumperException.Reason.BadResponse(e.toString()))
+        } catch (e: IllegalArgumentException) {
+          fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
+        }
+      }
+
+  private fun fail(reason: BumperException.Reason) = _state.update {
+    it.copy(connecting = false, message = Message.Failure(reason))
+  }
+
+  private companion object {
+    const val POLL_MILLIS = 3_000L
+  }
+}

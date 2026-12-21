@@ -1,0 +1,113 @@
+package com.velo.bumperapp.map
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class MapCameraTest {
+  private val first = MapFrame(300, 399, 350, 399)
+  private val reloaded = MapFrame(320, 419, 370, 419)
+
+  @Test
+  fun givenPannedMap_whenReloadedWithAnotherFrame_thenTapsUseTheNewFrame() {
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 400f)
+    underTest.pan(30f, -20f)
+
+    val drawn = underTest.layout(reloaded, 400f, 400f)
+
+    assertThat(drawn).isEqualTo(Viewport.fit(reloaded, 400f, 400f))
+    assertThat(underTest.toMm(210f, 130f)).isEqualTo(drawn.toMm(reloaded, 210f, 130f))
+    assertThat(underTest.toMm(210f, 130f)).isNotEqualTo(drawn.toMm(first, 210f, 130f))
+  }
+
+  @Test
+  fun givenReloadedMap_whenPanned_thenTheDrawnViewportMoves() {
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 400f)
+    val fit = underTest.layout(reloaded, 400f, 400f)
+
+    underTest.pan(10f, 5f)
+
+    assertThat(underTest.layout(reloaded, 400f, 400f)).isEqualTo(fit.panned(10f, 5f))
+  }
+
+  @Test
+  fun givenSameFrame_whenLaidOutAgain_thenPanIsKept() {
+    val underTest = MapCamera()
+    val fit = underTest.layout(first, 400f, 400f)
+    underTest.pan(10f, 5f)
+
+    assertThat(underTest.layout(first, 400f, 400f)).isEqualTo(fit.panned(10f, 5f))
+  }
+
+  @Test
+  fun givenFittedMap_whenPannedFarOff_thenPartOfItStaysOnScreen() {
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 400f)
+
+    underTest.pan(-10_000f, 10_000f)
+
+    val viewport = underTest.layout(first, 400f, 400f)
+    assertThat(viewport.offsetX + first.width * viewport.scale).isEqualTo(96f)
+    assertThat(viewport.offsetY).isEqualTo(400f - 96f)
+  }
+
+  @Test
+  fun givenPannedAndZoomedMap_whenDoubleTapped_thenRefits() {
+    val underTest = MapCamera()
+    val fit = underTest.layout(first, 400f, 400f)
+    underTest.pinch(3f, 100f, 100f, 0f, 0f)
+    underTest.pan(40f, 40f)
+
+    val firstTap = underTest.doubleTapped(200f, 200f, 1_000, 300, 30f)
+    val secondTap = underTest.doubleTapped(210f, 195f, 1_200, 300, 30f)
+
+    assertThat(firstTap).isFalse()
+    assertThat(secondTap).isTrue()
+    assertThat(underTest.layout(first, 400f, 400f)).isEqualTo(fit)
+  }
+
+  @Test
+  fun givenTwoTaps_whenTooFarApartInTimeOrSpace_thenNoRefit() {
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 400f)
+    underTest.pan(40f, 40f)
+
+    underTest.doubleTapped(200f, 200f, 1_000, 300, 30f)
+    val late = underTest.doubleTapped(200f, 200f, 1_400, 300, 30f)
+    val far = underTest.doubleTapped(300f, 200f, 1_500, 300, 30f)
+
+    assertThat(late).isFalse()
+    assertThat(far).isFalse()
+    assertThat(underTest.viewport).isNotEqualTo(Viewport.fit(first, 400f, 400f))
+  }
+
+  @Test
+  fun givenNoLayoutYet_whenTapped_thenNoPoint() {
+    assertThat(MapCamera().toMm(1f, 1f)).isNull()
+  }
+
+  @Test
+  fun givenPinch_whenZoomingPastTheLimits_thenScaleStaysBetweenHalfAndTwentyTimesFit() {
+    val underTest = MapCamera()
+    val fit = underTest.layout(first, 400f, 400f)
+
+    underTest.pinch(1000f, 200f, 200f, 0f, 0f)
+    val zoomedIn = underTest.layout(first, 400f, 400f).scale
+    underTest.pinch(0.00001f, 200f, 200f, 0f, 0f)
+    val zoomedOut = underTest.layout(first, 400f, 400f).scale
+
+    assertThat(zoomedIn).isEqualTo(fit.scale * 20)
+    assertThat(zoomedOut).isEqualTo(fit.scale / 2)
+  }
+
+  @Test
+  fun givenViewport_whenZoomedAroundAPoint_thenThatPointStaysPut() {
+    val underTest = Viewport(2f, 10f, 20f)
+
+    val zoomed = underTest.zoomed(3f, 110f, 70f, 0.1f..100f)
+
+    assertThat(zoomed.toMm(first, 110f, 70f)).isEqualTo(underTest.toMm(first, 110f, 70f))
+    assertThat(zoomed.scale).isEqualTo(6f)
+  }
+}
