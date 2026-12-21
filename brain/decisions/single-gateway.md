@@ -92,6 +92,8 @@ Pushes, auto-resume and the app API sit in one place.
   a LAN-only name, with a source-address check.
 - Manager decision, not an owner order: room names are kept in the hub and
   shared by all phones.
+- Manager decision, not an owner order: from step 1 the hub runs under a
+  second public hostname; it takes over Bumper's hostname only at step 5.
 - The hub is built with both drivers at once.
 - The app no longer talks to Bumper directly
   ([scope](scope-ecovacs-via-bumper.md)).
@@ -107,4 +109,7 @@ Pushes, auto-resume and the app API sit in one place.
 
 ## Applied
 
-Not yet ([master plan](../plan/master-plan.md)).
+The design merged 2026-12-21 as `3700ae5`
+([#17](https://github.com/marvinformatics/bumper-app/pull/17)), approved on
+its second review at `10a0296`. Step 1, the hub skeleton and auth, is
+starting ([master plan](../plan/master-plan.md)).
