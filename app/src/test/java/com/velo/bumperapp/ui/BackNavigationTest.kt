@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -131,6 +132,47 @@ class BackNavigationTest {
   }
 
   @Test
+  fun givenARoomSelection_whenBack_thenItIsClearedOnTheMap() {
+    openMap()
+    tapRoom()
+
+    back()
+
+    compose.onNodeWithText(activity.getString(R.string.map_clean_selected, 0)).assertIsNotEnabled()
+    text(R.string.map_hint_rooms).assertIsDisplayed()
+  }
+
+  @Test
+  fun givenTheConnectionEditOpenedFromTheMap_whenBack_thenMapAndBackAgainHome() {
+    openMap()
+    compose
+        .onNodeWithContentDescription(activity.getString(R.string.connection_change))
+        .performClick()
+    text(R.string.cancel).assertIsDisplayed()
+
+    back()
+
+    text(R.string.map_reload).assertIsDisplayed()
+
+    back()
+
+    waitFor(R.string.home_clean_all)
+  }
+
+  @Test
+  fun givenTheConnectionEditOpensBeforeTheNextFrame_whenBack_thenTheEditIsCancelled() {
+    openMap()
+
+    compose.runOnUiThread {
+      session.editConnection(true)
+      activity.onBackPressedDispatcher.onBackPressed()
+    }
+    compose.waitForIdle()
+
+    text(R.string.map_reload).assertIsDisplayed()
+  }
+
+  @Test
   fun givenHome_whenBack_thenTheActivityFinishes() {
     back()
 
@@ -142,7 +184,6 @@ class BackNavigationTest {
     waitUntil { session.state.value.map != null }
   }
 
-  /** Drags across the map, which fills the space between the mode hint and the action row. */
   private fun drag(@StringRes hint: Int, @StringRes action: Int) {
     val top = text(hint).fetchSemanticsNode().boundsInRoot.bottom
     val bottom = text(action).fetchSemanticsNode().boundsInRoot.top
@@ -171,7 +212,6 @@ class BackNavigationTest {
     compose.onAllNodes(hasText(activity.getString(id))).fetchSemanticsNodes().isNotEmpty()
   }
 
-  /** Waits with the main looper running, so answers from the fake Bumper reach the session. */
   private fun waitUntil(condition: () -> Boolean) =
       compose.waitUntil(TIMEOUT_MS) {
         shadowOf(Looper.getMainLooper()).idle()

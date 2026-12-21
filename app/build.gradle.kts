@@ -92,7 +92,6 @@ tasks.withType<Test>().configureEach {
   val classpath = brainValidator
   val root = rootDir
   val sdkDir = robolectricSdkDir
-  dependsOn(syncRobolectricSdk)
   inputs.files(classpath)
   inputs.files(syncRobolectricSdk)
   inputs.dir(root.resolve("brain"))
