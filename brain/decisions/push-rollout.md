@@ -64,5 +64,9 @@ Nothing. It adds the owner's word on publishing to the
 
 The watcher merged 2026-12-21 as `92a711b`
 ([#12](https://github.com/marvinformatics/bumper-app/pull/12)), and main is
-green. The deploy, the secret and rc.2 are next
+green. On 2026-12-21 the watcher was deployed and is healthy, the release
+secret was set, and `v0.1.0-rc.2` was published as a pre-release
+(versionCode 10002, same signing cert, Firebase config included). The
+"finished" push from tonight's clean is still to confirm; a small watcher
+follow-up is in [#14](https://github.com/marvinformatics/bumper-app/pull/14)
 ([master plan](../plan/master-plan.md)).

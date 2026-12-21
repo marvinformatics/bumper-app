@@ -52,5 +52,6 @@ wait.
 ## Applied
 
 Schedule editing and the watcher merged 2026-12-21 (the watcher as
-`92a711b`). rc.2 is held for the deploy and the Firebase secret
-([master plan](../plan/master-plan.md)).
+`92a711b`). Once the deploy was healthy and the secret was in, `v0.1.0-rc.2`
+was published as a pre-release the same day: versionCode 10002, same signing
+cert, Firebase config included ([master plan](../plan/master-plan.md)).
