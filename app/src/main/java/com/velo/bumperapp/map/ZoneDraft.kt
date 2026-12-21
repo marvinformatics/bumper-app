@@ -72,7 +72,7 @@ object ZoneShapes {
   }
 
   fun grown(rect: MmRect, by: Int, bounds: MmRect): MmRect {
-    fun spare(side: Int) = (side - MIN_MM) / 2 / SNAP_MM * SNAP_MM
+    fun spare(side: Int) = ((side - MIN_MM) / 2 / SNAP_MM * SNAP_MM).coerceAtLeast(0)
     val x = maxOf(by, -spare(rect.right - rect.left))
     val y = maxOf(by, -spare(rect.top - rect.bottom))
     return MmRect(

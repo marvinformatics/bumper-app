@@ -77,6 +77,20 @@ class ZoneDraftTest {
   }
 
   @Test
+  fun givenAZoneBelowTheMinimumSize_whenShrunk_thenItStaysAsItIs() {
+    val tiny = MmRect(0, 0, 100, 100)
+
+    assertThat(ZoneShapes.grown(tiny, -50, map)).isEqualTo(tiny)
+  }
+
+  @Test
+  fun givenAZoneAtTheMapsEdge_whenGrown_thenItGrowsOnlyInsideTheMap() {
+    val atEdge = MmRect(4000, 0, 5000, 1000)
+
+    assertThat(ZoneShapes.grown(atEdge, 50, map)).isEqualTo(MmRect(3950, -50, 5000, 1050))
+  }
+
+  @Test
   fun givenAChosenCornerDragged_whenResized_thenTheCornerMovesByTheFingersTravelWithoutJumping() {
     val underTest = draft().resized(0, Corner.TOP_RIGHT, 20, -10)
 

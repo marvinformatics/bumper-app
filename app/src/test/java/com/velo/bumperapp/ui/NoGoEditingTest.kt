@@ -359,6 +359,56 @@ class NoGoEditingTest : AppTest() {
     assertThat(session.state.value.zoneDraft).isNull()
   }
 
+  @Test
+  fun givenUnsavedEdits_whenTheMapIsReloadedWithChangedZones_thenTheEditsAreDropped() {
+    openEditor()
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+    zones["4"] = MmRect(-16_000, -16_000, -15_000, -15_000).value()
+
+    text(R.string.map_reload).performClick()
+    settle()
+
+    text(R.string.save).assertIsNotEnabled()
+    assertThat(shownZones()).containsExactly(MmRect(-16_000, -16_000, -15_000, -15_000))
+  }
+
+  @Test
+  fun givenUnsavedEdits_whenTheMapIsReloadedWithTheSameZones_thenTheEditsStay() {
+    openEditor()
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+
+    text(R.string.map_reload).performClick()
+    settle()
+
+    saveShowing(R.string.done_zones_saved)
+    assertThat(shownZones()).containsExactly(MmRect(-17_500, -18_000, -16_500, -17_000))
+  }
+
+  @Test
+  fun givenTheServerFailsOnTheNewZone_whenSaved_thenItSaysTheZonesMayHaveBeenSaved() {
+    openEditor()
+    addFailure = { 502 to "bad gateway" }
+    drag(PointMm(-17_500, -17_500), PointMm(-17_000, -17_500))
+
+    saveShowing(R.string.error_zones_unknown)
+
+    assertThat(writes().map { it.take(3) }).containsExactly("add")
+  }
+
+  @Test
+  fun givenAScreenReader_whenTheZoneIsMovedLeftDownAndShrunk_thenThatIsSaved() {
+    openEditor()
+
+    act(R.string.map_zone_next)
+    act(R.string.map_zone_left)
+    act(R.string.map_zone_down)
+    act(R.string.map_zone_shrink)
+
+    saveShowing(R.string.done_zones_saved)
+
+    assertThat(shownZones()).containsExactly(MmRect(-18_000, -18_000, -17_100, -17_100))
+  }
+
   private fun act(@StringRes label: Int) {
     val name = activity.getString(label)
     val actions =

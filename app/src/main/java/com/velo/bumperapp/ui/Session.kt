@@ -112,7 +112,6 @@ class Session(
   private var poller: Job? = null
   private var foreground = false
   private var overviewGeneration = 0
-  private var zoneSaves = 0
   private var switching = emptyMap<String, Boolean>()
 
   /** Reconnects to the saved server and robot, if any. */
@@ -205,13 +204,11 @@ class Session(
     if (current.mapLoading || (!force && (current.map != null || current.mapEmpty))) return
     val robot = robot ?: return
     _state.update { it.copy(mapLoading = true, mapError = null) }
-    val saves = zoneSaves
     launchForRobot {
       try {
         val map = robot.map()
         val ui = map?.let { render(it) }
         val names = map?.let { store.roomNames(it.mid) }.orEmpty()
-        if (saves != zoneSaves) return@launchForRobot
         _state.update { it.copy(map = ui, mapEmpty = ui == null, roomNames = names) }
       } catch (e: CancellationException) {
         throw e
@@ -259,7 +256,6 @@ class Session(
     val robot = robot ?: return
     val current = _state.value
     if (current.zonesSaving || current.mapLoading) return
-    zoneSaves++
     _state.update { it.copy(zonesSaving = true) }
     launchForRobot {
       var outcome: Message? = null
@@ -303,7 +299,9 @@ class Session(
   }
 
   private fun Reason.leavesWriteUnknown() =
-      this is Reason.Unreachable || this is Reason.Robot && TIMEOUT.containsMatchIn(detail)
+      this is Reason.Unreachable ||
+          this is Reason.Http && status >= 500 ||
+          this is Reason.Robot && TIMEOUT.containsMatchIn(detail)
 
   private suspend fun readBackZones(robot: Robot, mid: String) {
     try {
