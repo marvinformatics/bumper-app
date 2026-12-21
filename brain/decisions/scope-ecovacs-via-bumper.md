@@ -43,8 +43,9 @@ no-go zones, the map, settings, consumables and schedules.
   one model. Today that is a DEEBOT T9+.
 - The local scaffold's Xiaomi stub and its manual "floor" field are dropped.
 - The owner's other robot, a ROIDMI EVE, joins as a second robot through a
-  local miio bridge, then is cut off the internet. It gets status and basic
-  commands, but no map or room cleaning ([ROIDMI EVE](roidmi-feasibility.md)).
+  local miio bridge, then is cut off the internet. It gets the basic commands
+  first, then room, zone and spot cleaning on a static map, no-go zones,
+  schedules and more; it has no live map ([ROIDMI EVE](roidmi-feasibility.md)).
 - The feature areas are in the [master plan](../plan/master-plan.md).
 
 ## Replaced

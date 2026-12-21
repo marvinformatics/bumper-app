@@ -17,6 +17,9 @@ sources:
   - owner 2026-12-21 "phone is connected, xiaomi app open of vacuum, use this opportunity to experiment"
   - owner 2026-12-21 "get an agent to experiment with the app as well, see what we can capture from it"
   - owner 2026-12-21 "nothing to learn from android app?"
+  - owner dialog 2026-12-21 "Widened (Recommended)"
+  - owner dialog 2026-12-21 "Behind existing basic auth (Recommended)"
+  - owner dialog 2026-12-21 "Same rule as the T9 now"
 ---
 
 # The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
@@ -61,6 +64,23 @@ a short test redirecting the map-upload host to a proxy in [the owner's
 cluster]; likely fails like the control channel did, Mi Home may miss a map
 update during the test." It includes the one-time download.
 
+Dialog 2026-12-21, "ROIDMI in the app: how much should the first version
+cover? (After the internet cut there's no live map; the bridge would use
+today's downloaded map for rooms and zone coordinates.)": "Widened
+(Recommended)". The option read: "Basic set plus room/zone/spot cleaning on
+the static map, no-go zones and walls, room rename, schedule editing,
+do-not-disturb, consumables, and a cleaning log kept by the bridge. Built in
+steps, basic first."
+
+Dialog 2026-12-21, "How should the app reach the ROIDMI bridge?": "Behind
+existing basic auth (Recommended)". The option read, with the address left
+out: "Same [public address of the Bumper web UI] and password; works from
+outside home too."
+
+Dialog 2026-12-21, "When the ROIDMI gets stuck, should the bridge auto-resume
+it like the T9 (2 tries, 5 min apart)?": "Same rule as the T9 now". The option
+read: "2 tries, 5 min apart, skip low battery, from day one."
+
 ## Reason
 
 The robot is not Ecovacs, so Bumper cannot host it; a local miio bridge can.
@@ -74,18 +94,23 @@ Home and its map.
   the ROIDMI EVE, through a local bridge, next to the Ecovacs robots through
   Bumper.
 - A small bridge next to Bumper talks miio to the ROIDMI with its token. The
-  app gets a second robot with status, start, pause, dock, fan and mode, and
-  the same push watcher (finished, stuck).
+  app gets it as a second robot, built in steps, basic first: status, start,
+  pause, dock, fan and mode, and the same push watcher (finished, stuck);
+  then room, zone and spot cleaning on the static map, no-go zones and walls,
+  room rename, schedule editing, do-not-disturb, consumables, and a cleaning
+  log kept by the bridge.
+- The app reaches the bridge behind the existing basic auth, at the same
+  public address and password as the Bumper web UI, so it works from outside
+  home too.
+- When the ROIDMI gets stuck, the bridge applies the T9's rule from day one:
+  two tries, five minutes apart, skipping low battery
+  ([push notifications](push-notifications.md)).
 - Its cloud traffic is then blocked with REJECT rules, as researched. Mi Home,
   the live map, cleaning history and event pushes stop working; the
   schedules live on the robot and keep running.
 - No live map for it: the map lives only in Xiaomi's cloud. A static map
   captured before the cut gives the room ids and coordinates, and the bridge
   can keep its own cleaning history by polling.
-- The plugin study found more local control than the basic set the owner
-  approved (room, zone and spot cleaning, no-go zones and walls, room edits,
-  DND, consumables, settings). Whether the app takes any of it on is for the
-  design doc and the owner.
 - Before the block, the map is downloaded once from Xiaomi's cloud, with the
   owner approving the sign-in on the phone again, to learn its format and keep
   a static floor-plan image for the app.
@@ -96,6 +121,10 @@ Home and its map.
   built and verified first, and the internet block goes on only after local
   control is proven, so the owner is never left without control. The design
   comes first, as a doc PR.
+- Manager decision, not an owner order: the lockdown starts with a 24-hour
+  trial that covers a scheduled run and a power cycle.
+- Manager decision, not an owner order: the block lets only NTP out, UDP
+  port 123.
 
 ## Research
 
@@ -190,9 +219,12 @@ recorded here. Nothing was written to the robot.
   asked the manager to run the extractor.
 - The feasibility-only stage, where the scope was not widened: the owner's
   "Also cut it off the internet" widens it.
+- The basic set of the "Also cut it off the internet" option: "Widened
+  (Recommended)" adds the controls the plugin study found.
 
 ## Applied
 
-Feasibility check done 2026-12-21. Next: the design as a doc PR, then the
-bridge and the app support, verified, then the internet block
+Feasibility check done 2026-12-21. The design is in review as a doc PR,
+[#17](https://github.com/marvinformatics/bumper-app/pull/17); then the bridge
+and the app support, verified, then the internet block
 ([master plan](../plan/master-plan.md)).
