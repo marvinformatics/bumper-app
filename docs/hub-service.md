@@ -18,7 +18,7 @@ One StatefulSet, `hub`, runs two containers from the same code, `hub/hub.py`:
 
 No Service exposes a health port. Each `/healthz` answers 503 only when one of that container's own threads stops beating: in `api` the MQTT loop, the watcher's worker and tick, and the listener; in `lan` its listener. Each container's liveness probe restarts only that container. A broker or a Bumper that is down never fails it, so a Bumper restart doesn't take the public API down: `api`'s answer reports the broker in its body instead, as `connected`, `connecting`, or `down` once it has been unreachable for a minute.
 
-Each `lan` connection holds one of 16 slots, and is cut 20 s after it opened, whatever it is doing; a client finding every slot taken is closed at once. A `Content-Length` that isn't a plain number gets `400` on both listeners, and the public listener drops a connection idle for 10 s.
+`lan` holds at most 16 connections, and at most 4 from one address, so one device can't lock the others out. Each is cut 20 s after it opened, whatever it is doing; a client over either limit is closed at once. A `Content-Length` that isn't a plain number gets `400` on both listeners, and the public listener drops a connection idle for 10 s.
 
 Both mount the state volume: `lan` writes `phones.json`, and `api` only reads it, again whenever it changed, before each call. `api` records each phone's last use in `usage.json`, at most once a minute per phone.
 

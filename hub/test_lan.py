@@ -385,9 +385,9 @@ class ServeTest(unittest.TestCase):
         raw = socket.create_connection(("127.0.0.1", self.port), timeout=timeout, source_address=(source, 0))
         return context.wrap_socket(raw, server_hostname="lan.example.test")
 
-    def request(self, method, path, body=None):
+    def request(self, method, path, body=None, source="127.0.0.1"):
         connection = http.client.HTTPConnection("lan.example.test", self.port)
-        connection.sock = self.tls_connection()
+        connection.sock = self.tls_connection(source)
         try:
             connection.request(method, path, body=body, headers={"Authorization": basic()})
             response = connection.getresponse()
@@ -452,6 +452,21 @@ class ServeTest(unittest.TestCase):
                 connection.close()
 
         self.assertTrue(self.records.wait_for("TLS with 127.0.0.1 failed", count=2))
+        self.assertEqual(self.request("GET", "/lan/v1/phones")[0], 200)
+
+    def test_given_one_address_holding_four_connections_when_it_opens_a_fifth_then_closed_while_others_get_in(self):
+        idle = [socket.create_connection(("127.0.0.1", self.port), timeout=5) for _ in range(lan.ADDRESS_CONNECTIONS)]
+        try:
+            with socket.create_connection(("127.0.0.1", self.port), timeout=5) as fifth:
+                self.assertEqual(read_to_end(fifth), b"")
+            self.assertTrue(self.records.wait_for("refused 127.0.0.1, 4 connections already open from it"))
+
+            self.assertEqual(self.request("GET", "/lan/v1/phones", source="127.0.0.3")[0], 200)
+        finally:
+            for connection in idle:
+                connection.close()
+
+        self.assertTrue(self.records.wait_for("TLS with 127.0.0.1 failed", count=lan.ADDRESS_CONNECTIONS))
         self.assertEqual(self.request("GET", "/lan/v1/phones")[0], 200)
 
     def test_given_a_client_that_never_finishes_its_request_when_the_deadline_passes_then_it_is_cut(self):

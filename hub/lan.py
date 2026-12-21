@@ -18,6 +18,7 @@ log = logging.getLogger("hub.lan")
 
 BODY_LIMIT = 4 * 1024
 CONNECTIONS = 16
+ADDRESS_CONNECTIONS = 4
 CONNECTION_SECONDS = 20
 FREE_FAILURES = 2
 LONGEST_WAIT = 15 * 60
@@ -207,26 +208,38 @@ def _cut(request):
 
 
 def serve(lan, sources, certificate, port, beat=lambda: None):
-    limit = CONNECTIONS
+    limit, per_address = CONNECTIONS, ADDRESS_CONNECTIONS
     slots = threading.BoundedSemaphore(limit)
+    counting = threading.Lock()
+    open_from = {}
 
     class Server(http.server.ThreadingHTTPServer):
         daemon_threads = True
 
         def verify_request(self, request, client_address):
-            if not sources.allows(client_address[0]):
-                log.warning("refused %s, outside the home network", client_address[0])
+            address = client_address[0]
+            if not sources.allows(address):
+                log.warning("refused %s, outside the home network", address)
                 return False
-            if not slots.acquire(blocking=False):
-                log.warning("refused %s, %d connections already open", client_address[0], limit)
-                return False
+            with counting:
+                if open_from.get(address, 0) >= per_address:
+                    log.warning("refused %s, %d connections already open from it", address, per_address)
+                    return False
+                if not slots.acquire(blocking=False):
+                    log.warning("refused %s, %d connections already open", address, limit)
+                    return False
+                open_from[address] = open_from.get(address, 0) + 1
             return True
 
         def process_request_thread(self, request, client_address):
             try:
                 super().process_request_thread(request, client_address)
             finally:
-                slots.release()
+                with counting:
+                    left = open_from.pop(client_address[0]) - 1
+                    if left:
+                        open_from[client_address[0]] = left
+                    slots.release()
 
         def finish_request(self, request, client_address):
             guard = request.dup()
