@@ -21,6 +21,41 @@ class MapCameraTest {
   }
 
   @Test
+  fun givenPannedMap_whenReloadedWithASameSizeFrame_thenTheNewFrameIsDrawnFitted() {
+    val sameSize = MapFrame(400, 499, 450, 499)
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 400f)
+    underTest.pan(30f, -20f)
+
+    val drawn = underTest.viewportFor(sameSize, 400f, 400f)
+
+    assertThat(drawn).isEqualTo(Viewport.fit(sameSize, 400f, 400f))
+    assertThat(underTest.viewport).isEqualTo(Viewport.fit(first, 400f, 400f).panned(30f, -20f))
+  }
+
+  @Test
+  fun givenPannedMap_whenTheCanvasIsResized_thenTheMapIsDrawnFittedToTheNewSize() {
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 400f)
+    underTest.pan(30f, -20f)
+
+    val drawn = underTest.viewportFor(first, 600f, 300f)
+
+    assertThat(drawn).isEqualTo(Viewport.fit(first, 600f, 300f))
+  }
+
+  @Test
+  fun givenPannedMap_whenDrawnAgain_thenThePanIsKept() {
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 400f)
+    underTest.pan(30f, -20f)
+
+    val drawn = underTest.viewportFor(first, 400f, 400f)
+
+    assertThat(drawn).isEqualTo(Viewport.fit(first, 400f, 400f).panned(30f, -20f))
+  }
+
+  @Test
   fun givenReloadedMap_whenPanned_thenTheDrawnViewportMoves() {
     val underTest = MapCamera()
     underTest.layout(first, 400f, 400f)
