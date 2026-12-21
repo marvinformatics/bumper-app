@@ -5,7 +5,7 @@ nav_order: 7
 
 # ROIDMI driver: design
 
-A design. Nothing on this page is built yet.
+Mostly a design. Step 3 is built: the [miio client](#miio-client), [jobs and pushes](#jobs-and-pushes) without auto-resume, and status, the controls, fan, mode and water, as the [hub service](hub-service.md#roidmi) lists them. None of it has written to the robot yet; see [First writes](#first-writes).
 
 The [hub](hub.md) drives a ROIDMI EVE, miio model `roidmi.vacuum.v60`, through this driver. Bumper can't host the robot, because it isn't an Ecovacs robot. Once local control is proven in the app, the robot's internet traffic is blocked.
 

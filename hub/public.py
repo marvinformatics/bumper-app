@@ -38,9 +38,10 @@ def _names_request(request):
 class Robots:
     """Every robot the drivers know, by id; Bumper's list is read again when an id is missing."""
 
-    def __init__(self, link, make):
+    def __init__(self, link, make, others=()):
         self._link = link
         self._make = make
+        self._others = {r.id: r for r in others}
         self._lock = threading.Lock()
         self._known = {}
 
@@ -52,11 +53,11 @@ class Robots:
                 robot = known[device["did"]] = self._known.get(device["did"]) or self._make(device)
                 robot.device = device
             self._known = known
-            return list(known.values())
+            return list(known.values()) + list(self._others.values())
 
     def get(self, robot_id):
         with self._lock:
-            found = self._known.get(robot_id)
+            found = self._others.get(robot_id) or self._known.get(robot_id)
         if found is None:
             found = next((r for r in self.list() if r.id == robot_id), None)
         if found is None:

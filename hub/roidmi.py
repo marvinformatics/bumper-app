@@ -1,0 +1,366 @@
+"""The ROIDMI EVE driver over miio: status, the controls, fan, mode and water, and the poller that finds jobs."""
+
+import logging
+import threading
+import time
+
+import errors
+import push
+from miot import UNKNOWN_OUTCOME, MiioError, NoAnswer
+from phones import _read, _write_atomically
+
+log = logging.getLogger("hub.roidmi")
+
+MODEL = "roidmi.vacuum.v60"
+PROPERTIES = {
+    "firmware": (1, 4),
+    "state": (2, 1),
+    "error": (2, 2),
+    "fan": (2, 4),
+    "mode": (2, 8),
+    "battery": (3, 1),
+    "charging": (3, 2),
+    "mop": (8, 1),
+    "area": (8, 7),
+    "water": (8, 11),
+    "seconds": (8, 19),
+    "task": (14, 1),
+}
+NEVER_READ = {(8, 8)}
+STATUS = ["state", "error", "task", "battery", "charging", "area", "seconds"]
+READ_TRIES = 3
+SLEEPING, IDLE, PAUSED, CLEANING, RETURNING, CHARGING, FAULT, REMOTE, FULL, OFF, RETURN_PAUSED = range(1, 12)
+ACTIVITIES = {
+    SLEEPING: "idle",
+    IDLE: "idle",
+    PAUSED: "paused",
+    CLEANING: "cleaning",
+    RETURNING: "returning",
+    CHARGING: "charging",
+    FAULT: "idle",
+    FULL: "docked",
+    RETURN_PAUSED: "paused",
+}
+BUSY = {"cleaning", "paused", "returning"}
+TASK_MODES = {1: "auto", 2: "rooms"}
+CHARGING_NOW = 1
+FANS = {"off": 0, "quiet": 1, "standard": 2, "max": 3, "max_plus": 4}
+MODES = {"sweep": 0, "mop": 1, "sweep_and_mop": 2}
+WATERS = {"off": 0, "low": 1, "medium": 2, "high": 3, "ultra": 4}
+SETTINGS = {"fan": FANS, "mode": MODES, "water": WATERS}
+WHOLE_HOME = 1
+ACTIONS = {
+    "start": ((14, 1), [WHOLE_HOME, ""], lambda r: r.get("task") not in (None, 0) or r.get("state") == CLEANING),
+    "pause": ((8, 8), [], lambda r: r.get("state") in (PAUSED, RETURN_PAUSED)),
+    "resume": ((8, 5), [], lambda r: r.get("state") in (CLEANING, RETURNING)),
+    "stop": ((2, 2), [], lambda r: r.get("task") == 0),
+    "dock": ((3, 1), [], lambda r: r.get("state") in (RETURNING, CHARGING, FULL)),
+}
+CONTROLS = {"pause", "resume", "stop", "dock"}
+ENDED = {SLEEPING, IDLE, CHARGING, FULL}
+LOW_BATTERY = {1, 2}
+POLL_SECONDS = 15
+ONLINE_SECONDS = 60
+NO_JOB = "robot"
+
+
+def _key(name):
+    siid, piid = PROPERTIES[name]
+    return f"{siid}.{piid}"
+
+
+def _choice(table, value):
+    return next((k for k, v in table.items() if v == value), None)
+
+
+def status_of(reading, now):
+    state = reading.get("state")
+    activity = ACTIVITIES.get(state, "unknown")
+    busy = activity in BUSY
+    task = reading.get("task")
+    error = reading.get("error")
+    return {
+        "activity": activity,
+        "battery": reading.get("battery"),
+        "charging": reading.get("charging") == CHARGING_NOW,
+        "errors": [error] if error else [],
+        "clean": {
+            "mode": TASK_MODES.get(task, "other") if task else None,
+            "area_m2": reading.get("area") if busy else None,
+            "seconds": reading.get("seconds") if busy else None,
+        },
+        "read_at": int(now),
+    }
+
+
+class Roidmi:
+    """The ROIDMI behind its miio client; every call holds the Gate."""
+
+    def __init__(self, robot_id, name, client, gate, watch, clock=time.time):
+        self.id = robot_id
+        self._name = name
+        self._client = client
+        self._gate = gate
+        self._watch = watch
+        self._clock = clock
+        self.firmware = None
+
+    def summary(self):
+        return {
+            "id": self.id,
+            "kind": "roidmi",
+            "name": self._name,
+            "model": MODEL,
+            "online": self._watch.online(),
+            "capabilities": [],
+        }
+
+    def read(self, names, tries=READ_TRIES):
+        keys = [PROPERTIES[n] for n in names]
+        if NEVER_READ & set(keys):
+            raise ValueError("that property is never read")
+        params = [{"did": _key(n), "siid": s, "piid": p} for n, (s, p) in zip(names, keys)]
+        for attempt in range(tries):
+            try:
+                answer = self._client.call("get_properties", params)
+                break
+            except NoAnswer as e:
+                failure = e
+            except MiioError as e:
+                if e.code != UNKNOWN_OUTCOME:
+                    raise errors.refused(f"the robot refused the read: {e.code}") from e
+                failure = e
+            log.info("read try %d of %d failed: %s", attempt + 1, tries, failure)
+        else:
+            raise errors.unreachable("the robot didn't answer")
+        items = answer if isinstance(answer, list) else []
+        values = {i.get("did"): i.get("value") for i in items if isinstance(i, dict) and i.get("code", 0) == 0}
+        return {n: values.get(_key(n)) for n in names}
+
+    def read_firmware(self):
+        with self._gate.rest():
+            self.firmware = self.read(["firmware"])["firmware"]
+        log.info("firmware %s", self.firmware)
+
+    def _status(self):
+        return status_of(self.read(STATUS), self._clock())
+
+    def status(self):
+        with self._gate.rest():
+            return self._status()
+
+    def clean(self, request):
+        if request.get("mode") in ("rooms", "area", "spot"):
+            raise errors.unsupported("this robot cleans only the whole home for now")
+        if request.get("mode") != "auto":
+            raise errors.bad_request("mode is auto, rooms, area or spot")
+        return self._act("start")
+
+    def control(self, action):
+        if action not in CONTROLS:
+            raise errors.unsupported(f"{action} isn't supported on this robot yet")
+        status = self._act(action)
+        if action in ("stop", "dock"):
+            self._watch.stopped_by_app()
+        return status
+
+    def _act(self, action):
+        (siid, aiid), ins, took = ACTIONS[action]
+        with self._gate.rest():
+            try:
+                answer = self._client.call("action", {"did": f"call-{siid}-{aiid}", "siid": siid, "aiid": aiid, "in": ins})
+            except (NoAnswer, MiioError) as e:
+                if isinstance(e, MiioError) and e.code != UNKNOWN_OUTCOME:
+                    raise errors.refused(f"the robot refused {action}: {e.code}") from e
+                return self._checked(action, took, e)
+            code = answer.get("code") if isinstance(answer, dict) else None
+            if code != 0:
+                raise errors.refused(f"the robot refused {action}: {code}")
+            return self._status()
+
+    def _checked(self, action, took, failure):
+        log.warning("%s has no answer (%s), reading the state", action, failure)
+        try:
+            reading = self.read(STATUS)
+        except errors.ApiError as e:
+            raise errors.unreachable("outcome_unknown") from e
+        if not took(reading):
+            raise errors.unreachable("outcome_unknown", **status_of(reading, self._clock()))
+        return status_of(reading, self._clock())
+
+    def settings(self):
+        with self._gate.rest():
+            return self._settings()
+
+    def _settings(self):
+        reading = self.read(["fan", "mode", "water", "mop"])
+        return {
+            "fan": _choice(FANS, reading["fan"]),
+            "mode": _choice(MODES, reading["mode"]),
+            "water": _choice(WATERS, reading["water"]),
+            "mop_attached": reading["mop"] is True,
+            "firmware": self.firmware,
+        }
+
+    def patch_settings(self, changes):
+        writes = []
+        for key, value in changes.items():
+            if key not in SETTINGS or value not in SETTINGS[key]:
+                raise errors.bad_request(f"{key}: not a setting this robot takes, or not a value it takes")
+            writes.append((key, SETTINGS[key][value]))
+        with self._gate.rest():
+            for key, value in writes:
+                self._write(key, value)
+            return self._settings()
+
+    def _write(self, name, value):
+        siid, piid = PROPERTIES[name]
+        params = [{"did": _key(name), "siid": siid, "piid": piid, "value": value}]
+        for attempt in range(2):
+            try:
+                answer = self._client.call("set_properties", params)
+            except (NoAnswer, MiioError) as e:
+                if isinstance(e, MiioError) and e.code != UNKNOWN_OUTCOME:
+                    raise errors.refused(f"the robot refused {name}: {e.code}") from e
+                log.warning("writing %s has no answer (%s), reading it back", name, e)
+                if self._read_back(name) == value:
+                    return
+                continue
+            code = answer[0].get("code") if isinstance(answer, list) and answer and isinstance(answer[0], dict) else None
+            if code != 0:
+                raise errors.refused(f"the robot refused {name}: {code}")
+            return
+        raise errors.unreachable("outcome_unknown")
+
+    def _read_back(self, name):
+        try:
+            return self.read([name])[name]
+        except errors.ApiError:
+            return None
+
+    def consumables(self):
+        raise errors.unsupported("this robot has no consumables yet")
+
+    def reset_consumable(self, name):
+        raise errors.unsupported("this robot has no consumables yet")
+
+    def map(self):
+        raise errors.unsupported("this robot has no map yet")
+
+    def positions(self):
+        raise errors.unsupported("this robot has no map yet")
+
+    def zones(self):
+        raise errors.unsupported("this robot has no zones yet")
+
+    def put_zones(self, request):
+        raise errors.unsupported("this robot has no zones yet")
+
+    def schedules(self):
+        raise errors.unsupported("this robot has no schedules yet")
+
+    def put_schedules(self, request):
+        raise errors.unsupported("this robot has no schedules yet")
+
+
+class Watch:
+    """Polls the robot every 15 s, follows jobs by the current task and the state, and sends the pushes."""
+
+    def __init__(self, robot_id, path, send, pushes, clock=time.time):
+        self._robot = robot_id
+        self._path = path
+        self._send = send
+        self._pushes = pushes
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._state = self._load()
+        self._seen = None
+
+    def _load(self):
+        state = _read(self._path, {})
+        empty = {"job": None, "loose": [], "last": NO_JOB}
+        if not isinstance(state, dict) or not isinstance(state.get("job") or {}, dict):
+            log.error("%s doesn't hold a job, so it starts empty", self._path)
+            return empty
+        return {**empty, **{k: state[k] for k in empty if k in state}}
+
+    def online(self):
+        return self._seen is not None and self._clock() - self._seen < ONLINE_SECONDS
+
+    def stopped_by_app(self):
+        with self._lock:
+            if self._state["job"]:
+                self._state["job"]["stopped"] = True
+                self._save()
+
+    def _save(self):
+        _write_atomically(self._path, self._state)
+
+    def tick(self, driver, gate):
+        with gate.poll() as free:
+            if not free:
+                log.debug("poll skipped, a request is waiting")
+                return
+            try:
+                reading = driver.read(STATUS, tries=1)
+            except errors.ApiError as e:
+                log.info("poll failed: %s", e.detail)
+                return
+        self._seen = self._clock()
+        for message in self.observe(reading):
+            self._deliver(message)
+
+    def observe(self, reading):
+        task, state, error = reading.get("task"), reading.get("state"), reading.get("error")
+        now = int(self._clock())
+        messages = []
+        with self._lock:
+            job = self._state["job"]
+            if job is None and task:
+                job = self._state["job"] = {"key": str(now), "area": None, "seconds": None, "errors": [], "stopped": False}
+                log.info("job %s started", job["key"])
+            if job:
+                job["area"] = reading.get("area") if reading.get("area") is not None else job["area"]
+                job["seconds"] = reading.get("seconds") if reading.get("seconds") is not None else job["seconds"]
+            if error and job and error not in job["errors"]:
+                job["errors"].append(error)
+                messages.append(self._error(job["key"], error, reading, now))
+            elif error and not job and error not in self._state["loose"]:
+                self._state["loose"].append(error)
+                messages.append(self._error(self._state["last"], error, reading, now))
+            if not error:
+                self._state["loose"] = []
+            if job and not task and state in ENDED:
+                log.info("job %s ended", job["key"])
+                if not error and not job["stopped"]:
+                    messages.append(push.finished(self._robot, job["key"], job["area"] or 0, job["seconds"] or 0, now))
+                self._state["job"] = None
+                self._state["last"] = job["key"]
+            self._save()
+        return messages
+
+    def _error(self, job, code, reading, now):
+        if code in LOW_BATTERY:
+            return push.low_battery(self._robot, job, code, reading.get("battery") or 0, now)
+        return push.error(self._robot, job, code, now)
+
+    def _deliver(self, message):
+        kind = message["message"]["data"]["type"]
+        if not self._pushes:
+            log.info("push %s not sent, ROIDMI_PUSHES is off", kind)
+            return
+        try:
+            self._send(message)
+            log.info("push %s sent", kind)
+        except Exception:
+            log.exception("push %s failed", kind)
+
+
+def poll_forever(watch, driver, gate, beat, stopping, seconds=POLL_SECONDS):
+    while not stopping.is_set():
+        try:
+            watch.tick(driver, gate)
+        except Exception:
+            log.exception("poll failed")
+        beat()
+        stopping.wait(seconds)
