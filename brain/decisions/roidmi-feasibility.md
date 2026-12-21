@@ -9,6 +9,7 @@ sources:
   - owner 2026-12-21 "You can run mitmproxy on [the owner's cluster]"
   - owner 2026-12-21 "FWIW, roidmi is running scheduled run now"
   - owner 2026-12-21 "It's a roidmi eve. What is this token you want saved?"
+  - owner 2026-12-21 "Can you run out for me and I do remote sign in from my phone?"
 ---
 
 # The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
@@ -30,6 +31,10 @@ don't paste it here). Then one read-only status check from [a machine on the
 owner's network]. If it answers, I come back with the bridge + app +
 lockdown plan to approve."
 
+2026-12-21: "Can you run out for me and I do remote sign in from my phone?"
+The owner means: the manager runs the token extractor, and the owner approves
+the Xiaomi sign-in from the phone. This amends who extracts the token.
+
 ## Reason
 
 The robot is not Ecovacs, so Bumper cannot host it, and one report says it
@@ -40,9 +45,11 @@ works at all before anything is built.
 
 - The [scope](scope-ecovacs-via-bumper.md) stays "Ecovacs via Bumper". It is
   not widened yet.
-- Approved now: the owner extracts the robot's token and keeps it in a local
-  key file outside the repo, never pasted in a chat. Then one read-only
-  status check talks to the robot locally.
+- Approved now: the manager reads the token extractor first, then runs it
+  while the owner approves the Xiaomi sign-in from the phone. The token is
+  never printed; it goes into a local key file outside the repo and is never
+  pasted in a chat. Then one read-only status check talks to the robot
+  locally.
 - If the robot answers, the owner gets a plan for a bridge, the app and the
   lockdown to approve. Only that approval widens the scope.
 
@@ -53,8 +60,8 @@ No network details of the robot are recorded.
 - 2026-12-21: "It's a roidmi eve. What is this token you want saved?" The
   owner confirms the robot is a ROIDMI EVE. The exact miio model id is still
   to confirm from the cloud listing; `roidmi.vacuum.v60` (EVE Plus) was the
-  earlier guess. The owner asked what the token is, and the manager is
-  explaining it; the token step waits on that.
+  earlier guess. The owner asked what the token is, and the manager
+  explained it.
 - python-miio supports its local control.
 - Its map is cloud-only, and there is no Valetudo or root path.
 - Cutting it off from the cloud needs firewall REJECT rules, not DROP.
@@ -86,9 +93,10 @@ must be a season with this information)"
 
 ## Replaced
 
-Nothing.
+"You extract the token yourself", from the option the owner chose on
+2026-12-21: the owner then asked the manager to run the extractor.
 
 ## Applied
 
-Waiting for the owner's token; the manager is explaining what it is
-([master plan](../plan/master-plan.md)).
+The manager is reading the token extractor before running it, with the owner
+approving the sign-in from the phone ([master plan](../plan/master-plan.md)).
