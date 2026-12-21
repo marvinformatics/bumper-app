@@ -12,7 +12,7 @@ Convention over configuration: defaults that just work everywhere (app, build, C
 - Every session launches a dedicated brain agent at its start and keeps it running for the whole session. The session forwards it every owner message and dialog answer verbatim, after removing any mention of other projects; the agent records decisions and keeps the master plan current.
 - The brain agent is bumper-app-only: it is never told about, and never records, any other project.
 - A new owner order that conflicts with the brain or this file goes to the owner, quoting both sides, before anyone acts on it.
-- Brain changes go through a PR like everything else; `scripts/check-brain.main.kts`, a dependency-free Kotlin script added in the brain PR, validates the folder, run by CI's `brain` job and by a JUnit test.
+- Commits that change only `brain/` go straight to `main`, with no PR and no review, after `kotlin scripts/check-brain.main.kts brain` passes locally. Everything else goes through a PR. The script, a dependency-free Kotlin validator, also runs in CI's `brain` job on every PR and in a JUnit test.
 
 ## Modules
 
@@ -73,6 +73,6 @@ Convention over configuration: defaults that just work everywhere (app, build, C
 ## Git
 
 - Commit with `git commit -s -S` and a single-line message, no co-author or attribution lines.
-- Never push to `main`; work on a branch and open a PR.
+- Never push to `main`; work on a branch and open a PR. The one exception is a commit that changes only `brain/` (see Brain).
 - PRs merge by squash, with the PR title as the one-line message.
-- The "Protect main" ruleset enforces this: `main` only changes through squash-merged PRs with green CI, keeps a linear history, and cannot be deleted or force-pushed. Its one bypass actor is the repository admin role in `pull_request` mode, used only for the exceptions under Code review. The required check is the `ci` job in `build.yml`, which fails unless the brain check and every test row passed, so a new row needs no ruleset change. A PR that changes only `.md` files runs only the brain check.
+- The "Protect main" ruleset enforces this: `main` only changes through squash-merged PRs with green CI, apart from brain-only direct pushes, keeps a linear history, and cannot be deleted or force-pushed. Its one bypass actor is the repository admin role in `always` mode, used only for brain-only direct pushes and the red-main exception under Code review; GitHub can't limit it to `brain/`, so agents keep to that. The required check is the `ci` job in `build.yml`, which fails unless the brain check and every test row passed, so a new row needs no ruleset change. A PR that changes only `.md` files runs only the brain check.

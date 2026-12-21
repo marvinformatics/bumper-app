@@ -39,6 +39,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [A docs site, Jekyll with just-the-docs on GitHub Pages](decisions/docs-site.md)
 - [How sessions work with the owner](decisions/working-with-the-owner.md)
 - [bumper-app keeps an OKF brain, updated by a dedicated agent](decisions/okf-brain.md)
+- [Brain-only commits go straight to main, with no PR and no build](decisions/brain-direct-to-main.md)
 
 ## Concepts
 

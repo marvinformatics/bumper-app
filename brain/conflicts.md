@@ -14,6 +14,29 @@ None.
 
 ## Resolved
 
+### How brain changes reach main
+
+- Root [AGENTS.md](../AGENTS.md#brain), since the bootstrap of 2026-12-20,
+  and [the OKF brain decision](decisions/okf-brain.md): "Brain changes go
+  through a PR like everything else"; "Never push to `main`; work on a branch
+  and open a PR"; the "Protect main" ruleset's admin bypass worked only
+  through PRs. Asked for: brain changes as reviewed PRs.
+- 2026-12-20, owner: "Brain changes can go straight to main. No need for pr
+  nor build". Asked for: brain changes pushed to `main` directly, with no
+  build.
+- Resolution, by the owner, 2026-12-20, dialog "Your order \"Brain changes
+  can go straight to main. No need for pr nor build\" conflicts with
+  AGENTS.md: \"Brain changes go through a PR like everything else\", \"Never
+  push to main; work on a branch and open a PR\", and the \"Protect main\"
+  ruleset, whose admin bypass works only via PRs. A ruleset can't allow
+  direct pushes for brain/ alone, so how should I allow it?", answer "Admin
+  bypass 'always', brain only (Recommended)", option text: "Switch the
+  ruleset's admin bypass from PR-only to always, so your identity can push to
+  main; AGENTS.md then says only brain/ commits go direct (validator run
+  locally first), code still via PRs. build.yml ignores pushes that touch
+  only brain/. Policy enforced by agents, not by GitHub". Applied in
+  [brain changes go direct](decisions/brain-direct-to-main.md).
+
 ### How the test pre-release is built and published
 
 - Root [AGENTS.md](../AGENTS.md#releasing), since the bootstrap of

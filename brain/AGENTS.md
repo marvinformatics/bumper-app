@@ -98,7 +98,10 @@ it and tells the manager. For each input:
 3. Otherwise update the pages it touches: a new or changed decision page, the
    master plan's status, the concept pages.
 4. Add it to `index.md` if a page is new, and append a dated line to `log.md`.
-5. Batch updates into small brain PRs, at most one open at a time.
+5. Run `kotlin scripts/check-brain.main.kts brain` and, when it passes,
+   commit and push the brain-only change straight to `main`, with no PR
+   ([brain changes go direct](decisions/brain-direct-to-main.md)). A change
+   that also touches anything outside `brain/` goes through a PR.
 
 Status questions ("is 0.1.0 released yet?") change nothing unless the answer
 changes the plan.
@@ -122,10 +125,12 @@ run as `kotlin scripts/check-brain.main.kts brain`. It fails unless every doc
 except `index.md` and `log.md` has frontmatter with `type` and `title`, every
 relative link resolves, and `index.md` links every doc.
 
-- In CI, the `brain` job runs it with the runner's own Kotlin, first on the
-  fixtures in `scripts/check-brain-fixtures/` (a valid one must pass, a broken
-  one must fail naming each problem), then on `brain/`. The required `ci` job
-  fails unless every job it needs succeeded.
+- Before every brain-only push to `main`, run it locally; a push that touches
+  only `brain/` starts no CI build.
+- In CI, on every PR, the `brain` job runs it with the runner's own Kotlin,
+  first on the fixtures in `scripts/check-brain-fixtures/` (a valid one must
+  pass, a broken one must fail naming each problem), then on `brain/`. The
+  required `ci` job fails unless every job it needs succeeded.
 - The `brain` job's first step after checkout fails unless the runner's
   Kotlin is 2.4. When a runner image update moves it to another version, that
   step fails on purpose: check the script still runs on the new version, then
