@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: cold-7i-
+  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: cold-7j-
 
 jobs:
   changes:
