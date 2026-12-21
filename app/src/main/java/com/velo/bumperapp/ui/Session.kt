@@ -220,6 +220,9 @@ class Session(
     val pairing = withContext(io) { remote.pair(login, phone) }
     _state.update { it.copy(loginsUsed = it.loginsUsed + 1) }
     if (!HubUrls.isPublicOf(pairing.publicUrl, login.url)) {
+      try {
+        withContext(io) { remote.revoke(login, pairing.phoneId) }
+      } catch (_: BumperException) {}
       throw BumperException(Reason.BadResponse("public_url outside the LAN address's domain"))
     }
     val hub = HubLink(pairing.publicUrl, pairing.token)

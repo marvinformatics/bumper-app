@@ -123,6 +123,7 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `ROIDMI_HOST`, optional: the ROIDMI's LAN address. Without it, or without its token, the hub runs without the ROIDMI;
   - `ROIDMI_ID` and `ROIDMI_NAME`, optional: its id in the API, `roidmi` by default, and its name;
   - `ROIDMI_PUSHES`: `true` to send its pushes; anything else, or unset, only logs them;
+  - `ROIDMI_FIRMWARE`, optional: the firmware version to use when the robot answers its firmware property (1.4) empty, as some units do. A version the robot reports always wins;
   - `TZ`, required: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` every command carries; `api` gets it through `envFrom`. Without it the pod runs on UTC, and the robot reads its schedules and do not disturb an offset off.
 - Secret `hub-secret`:
   - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;

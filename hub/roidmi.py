@@ -97,14 +97,14 @@ def status_of(reading, now):
 class Roidmi:
     """The ROIDMI behind its miio client; every call holds the Gate."""
 
-    def __init__(self, robot_id, name, client, gate, watch, clock=time.time):
+    def __init__(self, robot_id, name, client, gate, watch, clock=time.time, configured_firmware=None):
         self.id = robot_id
         self._name = name
         self._client = client
         self._gate = gate
         self._watch = watch
         self._clock = clock
-        self.firmware = None
+        self.firmware = configured_firmware or None
 
     def summary(self):
         return {
@@ -140,8 +140,10 @@ class Roidmi:
 
     def read_firmware(self):
         with self._gate.rest():
-            self.firmware = self.read(["firmware"])["firmware"]
-        log.info("firmware %s", self.firmware)
+            reported = self.read(["firmware"])["firmware"]
+        if reported:
+            self.firmware = reported
+        log.info("firmware %s, %s", self.firmware, "reported by the robot" if reported else "from ROIDMI_FIRMWARE")
 
     def _status(self):
         return status_of(self.read(STATUS), self._clock())

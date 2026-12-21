@@ -170,6 +170,23 @@ class ReadTest(unittest.TestCase):
 
         self.assertEqual(harness.driver.settings()["firmware"], "0.0.0_2")
 
+    def configured(self, firmware, reported):
+        harness = Harness(self)
+        harness.driver = roidmi.Roidmi("roidmi-1", "ROIDMI 1", harness.client, harness.gate, harness.watch, clock=lambda: NOW, configured_firmware=firmware)
+        harness.robot.props[(1, 4)] = reported
+        with self.assertLogs("hub.roidmi", "INFO"):
+            harness.driver.read_firmware()
+        return harness.driver.settings()["firmware"]
+
+    def test_given_an_empty_firmware_property_when_read_then_the_configured_firmware_is_used(self):
+        self.assertEqual(self.configured("0.0.0_9", ""), "0.0.0_9")
+
+    def test_given_a_reported_firmware_when_read_then_it_wins_over_the_configured_one(self):
+        self.assertEqual(self.configured("0.0.0_9", "0.0.0_2"), "0.0.0_2")
+
+    def test_given_neither_firmware_when_read_then_it_stays_unknown(self):
+        self.assertIsNone(self.configured("", ""))
+
 
 class ControlTest(unittest.TestCase):
     def test_given_each_control_when_sent_then_its_action_once_and_the_state_after(self):
