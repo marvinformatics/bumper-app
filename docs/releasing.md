@@ -20,7 +20,7 @@ keytool -genkeypair -keystore <keystore.p12> -storetype PKCS12 -alias <alias> \
   -storepass:file <password-file> -keypass:file <password-file>
 ```
 
-An existing PKCS12 keystore works whatever its file name, `.jks` included; `keytool -list -keystore <file>` shows `Keystore type: PKCS12`. The `tr -d '\n…'` above leaves the password file without a trailing newline, and any password file used below must have none: `gh secret set` stores the newline as part of the password.
+An existing PKCS12 keystore works whatever its file name, `.jks` included; `keytool -list -keystore <file>` shows `Keystore type: PKCS12`. A trailing newline in a password file is harmless: `gh secret set` trims it from stdin, and `keytool -storepass:file` reads only the first line.
 
 The certificate ships inside every APK, so it is public: keep the DN free of personal details. Keep the keystore and its password backed up. Android only installs an update signed with the same key, so if the key is lost, every Obtainium user must uninstall the app, losing its settings, and install it again.
 

@@ -26,25 +26,23 @@ class MapCamera {
     else Viewport.fit(frame, width, height)
   }
 
-  fun layout(frame: MapFrame, width: Float, height: Float): Viewport {
-    val current = viewport
-    if (current != null && isLaidOut(frame, width, height)) return current
+  fun layout(frame: MapFrame, width: Float, height: Float) {
+    if (viewport != null && isLaidOut(frame, width, height)) return
     this.frame = frame
     this.width = width
     this.height = height
-    return refit() ?: error("refit after setting the frame")
+    refit()
   }
 
   private fun isLaidOut(frame: MapFrame, width: Float, height: Float) =
       frame == this.frame && width == this.width && height == this.height
 
   /** Back to the whole map, centred. */
-  fun refit(): Viewport? {
-    val frame = frame ?: return null
+  fun refit() {
+    val frame = frame ?: return
     val fit = Viewport.fit(frame, width, height)
     limits = fit.scale * ZOOM_OUT_LIMIT..fit.scale * ZOOM_IN_LIMIT
     viewport = fit
-    return fit
   }
 
   fun pinch(zoom: Float, centroidX: Float, centroidY: Float, panX: Float, panY: Float) {

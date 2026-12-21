@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test
 class MapCameraTest {
   private val first = MapFrame(300, 399, 350, 399)
   private val reloaded = MapFrame(320, 419, 370, 419)
+  private val fitFirst = Viewport.fit(first, 400f, 400f)
+  private val fitReloaded = Viewport.fit(reloaded, 400f, 400f)
 
   @Test
   fun givenPannedMap_whenReloadedWithAnotherFrame_thenTapsUseTheNewFrame() {
@@ -13,9 +15,10 @@ class MapCameraTest {
     underTest.layout(first, 400f, 400f)
     underTest.pan(30f, -20f)
 
-    val drawn = underTest.layout(reloaded, 400f, 400f)
+    underTest.layout(reloaded, 400f, 400f)
 
-    assertThat(drawn).isEqualTo(Viewport.fit(reloaded, 400f, 400f))
+    val drawn = underTest.viewportFor(reloaded, 400f, 400f)
+    assertThat(drawn).isEqualTo(fitReloaded)
     assertThat(underTest.toMm(210f, 130f)).isEqualTo(drawn.toMm(reloaded, 210f, 130f))
     assertThat(underTest.toMm(210f, 130f)).isNotEqualTo(drawn.toMm(first, 210f, 130f))
   }
@@ -30,7 +33,7 @@ class MapCameraTest {
     val drawn = underTest.viewportFor(sameSize, 400f, 400f)
 
     assertThat(drawn).isEqualTo(Viewport.fit(sameSize, 400f, 400f))
-    assertThat(underTest.viewport).isEqualTo(Viewport.fit(first, 400f, 400f).panned(30f, -20f))
+    assertThat(underTest.viewport).isEqualTo(fitFirst.panned(30f, -20f))
   }
 
   @Test
@@ -52,27 +55,29 @@ class MapCameraTest {
 
     val drawn = underTest.viewportFor(first, 400f, 400f)
 
-    assertThat(drawn).isEqualTo(Viewport.fit(first, 400f, 400f).panned(30f, -20f))
+    assertThat(drawn).isEqualTo(fitFirst.panned(30f, -20f))
   }
 
   @Test
   fun givenReloadedMap_whenPanned_thenTheDrawnViewportMoves() {
     val underTest = MapCamera()
     underTest.layout(first, 400f, 400f)
-    val fit = underTest.layout(reloaded, 400f, 400f)
+    underTest.layout(reloaded, 400f, 400f)
 
     underTest.pan(10f, 5f)
 
-    assertThat(underTest.layout(reloaded, 400f, 400f)).isEqualTo(fit.panned(10f, 5f))
+    assertThat(underTest.viewportFor(reloaded, 400f, 400f)).isEqualTo(fitReloaded.panned(10f, 5f))
   }
 
   @Test
   fun givenSameFrame_whenLaidOutAgain_thenPanIsKept() {
     val underTest = MapCamera()
-    val fit = underTest.layout(first, 400f, 400f)
+    underTest.layout(first, 400f, 400f)
     underTest.pan(10f, 5f)
 
-    assertThat(underTest.layout(first, 400f, 400f)).isEqualTo(fit.panned(10f, 5f))
+    underTest.layout(first, 400f, 400f)
+
+    assertThat(underTest.viewportFor(first, 400f, 400f)).isEqualTo(fitFirst.panned(10f, 5f))
   }
 
   @Test
@@ -82,7 +87,7 @@ class MapCameraTest {
 
     underTest.pan(-10_000f, 10_000f)
 
-    val viewport = underTest.layout(first, 400f, 400f)
+    val viewport = underTest.viewportFor(first, 400f, 400f)
     assertThat(viewport.offsetX + first.width * viewport.scale).isEqualTo(96f)
     assertThat(viewport.offsetY).isEqualTo(400f - 96f)
   }
@@ -90,7 +95,7 @@ class MapCameraTest {
   @Test
   fun givenPannedAndZoomedMap_whenDoubleTapped_thenRefits() {
     val underTest = MapCamera()
-    val fit = underTest.layout(first, 400f, 400f)
+    underTest.layout(first, 400f, 400f)
     underTest.pinch(3f, 100f, 100f, 0f, 0f)
     underTest.pan(40f, 40f)
 
@@ -99,7 +104,7 @@ class MapCameraTest {
 
     assertThat(firstTap).isFalse()
     assertThat(secondTap).isTrue()
-    assertThat(underTest.layout(first, 400f, 400f)).isEqualTo(fit)
+    assertThat(underTest.viewportFor(first, 400f, 400f)).isEqualTo(fitFirst)
   }
 
   @Test
@@ -114,7 +119,7 @@ class MapCameraTest {
 
     assertThat(late).isFalse()
     assertThat(far).isFalse()
-    assertThat(underTest.viewport).isNotEqualTo(Viewport.fit(first, 400f, 400f))
+    assertThat(underTest.viewport).isNotEqualTo(fitFirst)
   }
 
   @Test
@@ -125,15 +130,15 @@ class MapCameraTest {
   @Test
   fun givenPinch_whenZoomingPastTheLimits_thenScaleStaysBetweenHalfAndTwentyTimesFit() {
     val underTest = MapCamera()
-    val fit = underTest.layout(first, 400f, 400f)
+    underTest.layout(first, 400f, 400f)
 
     underTest.pinch(1000f, 200f, 200f, 0f, 0f)
-    val zoomedIn = underTest.layout(first, 400f, 400f).scale
+    val zoomedIn = underTest.viewportFor(first, 400f, 400f).scale
     underTest.pinch(0.00001f, 200f, 200f, 0f, 0f)
-    val zoomedOut = underTest.layout(first, 400f, 400f).scale
+    val zoomedOut = underTest.viewportFor(first, 400f, 400f).scale
 
-    assertThat(zoomedIn).isEqualTo(fit.scale * 20)
-    assertThat(zoomedOut).isEqualTo(fit.scale / 2)
+    assertThat(zoomedIn).isEqualTo(fitFirst.scale * 20)
+    assertThat(zoomedOut).isEqualTo(fitFirst.scale / 2)
   }
 
   @Test
