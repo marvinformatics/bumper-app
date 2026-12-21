@@ -23,7 +23,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Gradle wrapper on JDK 21, Spotless with ktfmt, Feign, JUnit, GitHub Actions](decisions/toolchain.md)
 - [Signed APKs on GitHub releases, for Obtainium](decisions/obtainium-releases.md)
 - [Dependabot, with automated PRs from the marvinformatics bot](decisions/dependabot.md)
-- [A test pre-release v0.1.0-rc.1, signed with the permanent EC P-256 release key](decisions/test-prerelease.md)
+- [A test pre-release v0.1.0-rc.1, cut by the release workflow with the permanent EC P-256 key](decisions/test-prerelease.md)
 
 ### Testing
 

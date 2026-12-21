@@ -1,6 +1,6 @@
 # Log
 
-Append-only. Dates are UTC−3 local dates.
+Append-only. Dates are the owner's local dates.
 
 ## 2026-12-20
 
@@ -24,3 +24,6 @@ Append-only. Dates are UTC−3 local dates.
 - Conflict raised: the pre-release was to be debug-signed, and Android's default debug key is RSA, against the earlier "never RSA" release order.
 - The owner resolved it the same day: rc.1 is signed with the permanent EC P-256 release key, kept in a local keystore outside the repo ([conflicts](conflicts.md)).
 - The schema now explains the `brain` job's Kotlin 2.4 check, and that `BrainTest` runs the validator through `gradlew test`.
+- Conflict raised: the manager's plan to build rc.1 locally and upload it by hand, against the root AGENTS.md rule that only the release workflow builds and signs releases.
+- The owner resolved it the same day: the release workflow comes first, allows pre-releases for `-rc` tags, and cuts rc.1 from repo secrets ([conflicts](conflicts.md), [test pre-release](decisions/test-prerelease.md)).
+- The schema now cites owner quotes by date only, calls brain dates the owner's local dates, and defines the manager-call page layout; [app PR calls](decisions/app-pr-calls.md) follows it and links the red-main rule instead of restating it.

@@ -7,6 +7,7 @@ sources:
   - owner dialog 2026-12-20 "Signed APK releases for Obtainium (Recommended)"
   - owner dialog 2026-12-20 "Yes, for this session (Recommended)"
   - owner dialog 2026-12-20 "Real EC P-256 release key now (Recommended)"
+  - owner dialog 2026-12-20 "Release workflow first (Recommended)"
 ---
 
 # Signed APKs on GitHub releases, for Obtainium
@@ -25,6 +26,15 @@ push the bootstrap commit to main, open PRs, and merge each on APPROVE plus
 green CI? (Releases still ask you each time.)": "Yes, for this session
 (Recommended)".
 
+Dialog 2026-12-20, "rc.1 conflict: your repo's AGENTS.md says releases are
+built and signed only by the release workflow (key from repo secrets, refuses
+unless main's build is green), but my plan was to build rc.1 locally and
+upload it by hand. Which way?": "Release workflow first (Recommended)". The
+option read: "One small PR adds the release workflow (pre-releases allowed for
+-rc tags); you set 4 secrets with `! gh secret set` (keystore as base64,
+passwords, alias), then rc.1 is cut by the workflow like every later release.
+Adds roughly one PR + review before you get the APK".
+
 ## Reason
 
 Obtainium is the only way the owner installs the app; it tracks a public
@@ -40,8 +50,11 @@ repo's GitHub releases and installs the APK attached to them.
 - The same key signs the [test pre-release](test-prerelease.md) `v0.1.0-rc.1`,
   so releases install over it.
 - Every release is the owner's call, asked each time.
-- The release workflow must say what it does on a pre-release, since
-  `v0.1.0-rc.1` is not of the `v<major>.<minor>.<patch>` form.
+- The release workflow also publishes pre-releases for `-rc` tags, such as
+  `v0.1.0-rc.1`, the same way (owner dialog 2026-12-20, "Release workflow
+  first (Recommended)"; see [test pre-release](test-prerelease.md)).
+- The workflow's four secrets (the keystore as base64, its passwords and the
+  key alias) are set by the owner with `gh secret set`.
 - How releases run is in the root [AGENTS.md](../../AGENTS.md#releasing).
 
 ## Replaced

@@ -1,14 +1,15 @@
 ---
 type: decision
-title: A test pre-release v0.1.0-rc.1, signed with the permanent EC P-256 release key
+title: A test pre-release v0.1.0-rc.1, cut by the release workflow with the permanent EC P-256 key
 updated: 2026-12-20
 sources:
   - owner 2026-12-20 "Can you get me a first APK to test?"
   - owner dialog 2026-12-20 "Pre-release after review fixes (Recommended)"
   - owner dialog 2026-12-20 "Real EC P-256 release key now (Recommended)"
+  - owner dialog 2026-12-20 "Release workflow first (Recommended)"
 ---
 
-# A test pre-release v0.1.0-rc.1, signed with the permanent EC P-256 release key
+# A test pre-release v0.1.0-rc.1, cut by the release workflow with the permanent EC P-256 key
 
 ## Orders
 
@@ -31,30 +32,42 @@ local keystore outside the repo, never in the repo) and sign rc.1 with it; no
 uninstall later, and the release workflow reuses the same key via secrets you
 set".
 
+Dialog 2026-12-20, "rc.1 conflict: your repo's AGENTS.md says releases are
+built and signed only by the release workflow (key from repo secrets, refuses
+unless main's build is green), but my plan was to build rc.1 locally and
+upload it by hand. Which way?": "Release workflow first (Recommended)". The
+option read: "One small PR adds the release workflow (pre-releases allowed for
+-rc tags); you set 4 secrets with `! gh secret set` (keystore as base64,
+passwords, alias), then rc.1 is cut by the workflow like every later release.
+Adds roughly one PR + review before you get the APK".
+
 ## Reason
 
-The owner wants an APK to test on the phone now, before the release workflow
-exists. Signing it with the permanent key keeps the "never RSA" rule and lets
-later releases install over it.
+The owner wants an APK to test on the phone soon. Signing it with the
+permanent key keeps the "never RSA" rule and lets later releases install over
+it. Cutting it with the release workflow keeps the root AGENTS.md's releasing
+rules: no hand-built release, and none unless `main`'s build is green.
 
 ## What it means
 
-- After [#3](https://github.com/marvinformatics/bumper-app/pull/3) merged and
-  the [emulator check](emulator-check.md) passes, a GitHub pre-release
-  `v0.1.0-rc.1` carries the APK.
-- The APK is signed with the app's permanent EC P-256 release key, generated
-  locally and kept in a local keystore outside the repo. No uninstall is
-  needed when the signed releases come.
+- First, one small PR adds the release workflow, which also publishes
+  pre-releases for `-rc` tags ([signed releases](obtainium-releases.md)).
+- The owner generates the app's permanent EC P-256 release key locally, keeps
+  it in a local keystore outside the repo, and sets the workflow's four
+  secrets with `gh secret set`.
+- After the [emulator check](emulator-check.md) passes, the release workflow
+  builds `v0.1.0-rc.1`, signs it from the repo secrets and attaches the APK to
+  a GitHub pre-release. Nothing is built or uploaded by hand.
+- No uninstall is needed when the later releases come.
 - The owner adds the repo in Obtainium with "Include prereleases" on.
-- The release workflow will reuse the same key through repo secrets the owner
-  sets ([signed releases](obtainium-releases.md)).
 - This answer is the owner's word for this one pre-release; later releases
   still ask each time.
 
 ## Replaced
 
-The first answer's "debug-signed", and with it the later uninstall and
-reinstall; see [conflicts.md](../conflicts.md).
+The first answer's "debug-signed", with its later uninstall and reinstall, and
+the plan to build rc.1 locally and upload it by hand; see
+[conflicts.md](../conflicts.md).
 
 ## Applied
 

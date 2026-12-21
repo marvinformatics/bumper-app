@@ -14,6 +14,29 @@ None.
 
 ## Resolved
 
+### How the test pre-release is built and published
+
+- Root [AGENTS.md](../AGENTS.md#releasing), since the bootstrap of
+  2026-12-20: "Publishing a GitHub release `v<major>.<minor>.<patch>`
+  releases: it builds the APK, signs it with the release key from repo
+  secrets and attaches it to the release, where Obtainium picks it up. It
+  refuses unless `main`'s push build passed for the tagged commit". Asked
+  for: releases built and signed only by the release workflow.
+- 2026-12-20, the manager's plan after the owner's "Real EC P-256 release key
+  now (Recommended)": build rc.1 locally and upload it by hand. Asked for: a
+  hand-built pre-release.
+- Resolution, by the owner, 2026-12-20, dialog "rc.1 conflict: your repo's
+  AGENTS.md says releases are built and signed only by the release workflow
+  (key from repo secrets, refuses unless main's build is green), but my plan
+  was to build rc.1 locally and upload it by hand. Which way?", answer
+  "Release workflow first (Recommended)", option text: "One small PR adds the
+  release workflow (pre-releases allowed for -rc tags); you set 4 secrets with
+  `! gh secret set` (keystore as base64, passwords, alias), then rc.1 is cut
+  by the workflow like every later release. Adds roughly one PR + review
+  before you get the APK". Applied in
+  [the test pre-release](decisions/test-prerelease.md) and
+  [signed releases](decisions/obtainium-releases.md).
+
 ### How the test pre-release is signed
 
 - 2026-12-20, dialog "Which pieces should the project get?", answer "Signed

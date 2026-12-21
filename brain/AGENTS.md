@@ -49,9 +49,9 @@ sources:
 ```
 
 `type` and `title` are required. `updated` and `sources` are added where they
-help. Owner quotes are cited as `owner <date and time>`.
+help. Owner quotes are cited as `owner <date>`, with the date only.
 
-Dates in the brain, `log.md` headings included, are UTC−3 local dates.
+Dates in the brain, `log.md` headings included, are the owner's local dates.
 
 Links between docs are the relationships: a decision links the concepts it
 shapes and the master-plan area it serves; a concept links the decisions behind
@@ -65,6 +65,10 @@ Relative links must resolve.
   state changes; the history goes in `log.md`.
 - A decision page has: the order, quoted verbatim with its date; the reason;
   what it replaced; where it is applied (PRs, files).
+- Calls the manager made, rather than the owner, go on a page labelled
+  "Manager decisions, not owner orders". Each call there has three parts:
+  the call, its reason, and where it is applied (PRs, files). A rule the root
+  AGENTS.md already holds is linked, never restated.
 - A concept page explains how something works today and links the decisions
   behind it and the `docs/` page that covers it for users.
 - Write plain, short English. End every file with a newline, no trailing

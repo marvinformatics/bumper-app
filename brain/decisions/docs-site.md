@@ -4,6 +4,7 @@ title: A docs site, Jekyll with just-the-docs on GitHub Pages
 updated: 2026-12-20
 sources:
   - owner dialog 2026-12-20 "Docs site"
+  - https://github.com/marvinformatics/bumper-app/pull/3
 ---
 
 # A docs site, Jekyll with just-the-docs on GitHub Pages
@@ -30,4 +31,9 @@ Nothing.
 
 ## Applied
 
-Still to come ([master plan](../plan/master-plan.md)).
+- The first `docs/` pages, in
+  [#3](https://github.com/marvinformatics/bumper-app/pull/3):
+  [index](../../docs/index.md), [usage](../../docs/usage.md) and
+  [building](../../docs/building.md).
+- The Jekyll site and the GitHub Pages deploy are still to come
+  ([master plan](../plan/master-plan.md)).

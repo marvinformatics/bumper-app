@@ -5,6 +5,7 @@ updated: 2026-12-20
 sources:
   - https://github.com/marvinformatics/bumper-app/pull/3
   - owner dialog 2026-12-20 "Pre-release after review fixes (Recommended)"
+  - owner dialog 2026-12-20 "Release workflow first (Recommended)"
   - owner 2026-12-20 (first message)
   - owner dialog 2026-12-20 "Ecovacs via Bumper, any robot (Recommended)"
   - owner dialog 2026-12-20 "Signed APK releases for Obtainium (Recommended),Dependabot + bot app (Recommended),Docs site"
@@ -35,10 +36,11 @@ phone through Obtainium
 | Settings: suction, water level, and the robot's other options | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Consumables: brushes, filter, mop, and their resets | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Schedules, read-only for now | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| Release workflow: builds, signs from repo secrets and attaches the APK; also publishes pre-releases for `-rc` tags ([decision](../decisions/obtainium-releases.md)) | planned, comes before rc.1 | |
+| The owner's EC P-256 release key and the workflow's four secrets ([decision](../decisions/test-prerelease.md)) | planned, the owner's step | |
 | Read-only emulator check before any APK goes to the owner ([decision](../decisions/emulator-check.md)) | planned | |
-| Test pre-release `v0.1.0-rc.1`, signed with the release key ([decision](../decisions/test-prerelease.md)) | planned | |
+| Test pre-release `v0.1.0-rc.1`, cut by the release workflow ([decision](../decisions/test-prerelease.md)) | planned, after the three rows above | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned | |
-| Signed APK releases for Obtainium ([decision](../decisions/obtainium-releases.md)) | planned | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |
 
@@ -46,8 +48,9 @@ phone through Obtainium
 
 1. The project skeleton: brain, Gradle build with CI, docs site, Dependabot,
    signed releases.
-2. A test pre-release the owner can install through Obtainium, after a
-   read-only emulator check.
+2. A test pre-release the owner can install through Obtainium: the release
+   workflow first, then a read-only emulator check, then `v0.1.0-rc.1` cut by
+   the workflow.
 3. A first release the owner can install through Obtainium, with robot
    discovery, status and controls.
 4. Full control: map and rooms, zones, no-go zones, settings, consumables and
