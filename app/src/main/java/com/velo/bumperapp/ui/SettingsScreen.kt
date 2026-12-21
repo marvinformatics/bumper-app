@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.ClockTime
@@ -154,6 +156,8 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
     }
     overview.schedules.forEach { schedule ->
       val context = LocalContext.current
+      val days = days(schedule)
+      val switchLabel = stringResource(R.string.schedule_switch, schedule.time.toString(), days)
       ListItem(
           headlineContent = {
             Text(
@@ -164,14 +168,19 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
                     .joinToString(" · ")
             )
           },
-          supportingContent = { Text(days(schedule)) },
+          supportingContent = { Text(days) },
           trailingContent = {
             Switch(
                 checked = schedule.enabled,
-                onCheckedChange = { session.saveSchedule(schedule.copy(enabled = it)) },
+                onCheckedChange = { session.switchSchedule(schedule, it) },
+                enabled = schedule.sid !in state.schedulesSaving,
+                modifier = Modifier.semantics { contentDescription = switchLabel },
             )
           },
-          modifier = Modifier.clickable { editingSchedule = schedule },
+          modifier =
+              Modifier.clickable(onClickLabel = stringResource(R.string.schedule_edit)) {
+                editingSchedule = schedule
+              },
       )
     }
     TextButton(

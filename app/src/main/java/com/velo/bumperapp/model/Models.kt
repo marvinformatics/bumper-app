@@ -115,8 +115,9 @@ data class Totals(val areaM2: Int, val seconds: Int, val count: Int)
 
 /**
  * A cleaning schedule; `repeat` holds one flag per weekday, Sunday first. `type` is the robot's
- * clean type: `auto` for the whole house, `spotArea` for the rooms in `rooms`. A new schedule has
- * an empty `sid` until the robot stores it.
+ * clean type: `auto` for the whole house, `spotArea` for the rooms in `rooms`, which belong to the
+ * map `mid`. A new schedule has an empty `sid` until the robot stores it, and an empty `mid` until
+ * rooms are picked from a map.
  */
 data class Schedule(
     val sid: String,
@@ -125,20 +126,22 @@ data class Schedule(
     val time: ClockTime,
     val type: String,
     val rooms: List<String> = emptyList(),
+    val mid: String = "",
 ) {
   val wholeHouse: Boolean
     get() = type == WHOLE_HOUSE
 
-  /** Runs on at least one day and, when it cleans rooms, names at least one. */
-  val ready: Boolean
-    get() = '1' in repeat && (type != ROOMS || rooms.isNotEmpty())
+  /** Runs on at least one day and, when it cleans rooms, names at least one of `visible`. */
+  fun ready(visible: Collection<String>? = null): Boolean =
+      '1' in repeat && (type != ROOMS || rooms.any { visible == null || it in visible })
 
   fun withDay(index: Int, on: Boolean) =
       copy(repeat = repeat.padEnd(DAYS, '0').replaceRange(index, index + 1, if (on) "1" else "0"))
 
   fun cleaningWholeHouse() = copy(type = WHOLE_HOUSE, rooms = emptyList())
 
-  fun cleaningRooms(mssids: List<String>) = copy(type = ROOMS, rooms = mssids)
+  fun cleaningRooms(mssids: List<String>, map: String = mid) =
+      copy(type = ROOMS, rooms = mssids, mid = map)
 
   companion object {
     const val WHOLE_HOUSE = "auto"

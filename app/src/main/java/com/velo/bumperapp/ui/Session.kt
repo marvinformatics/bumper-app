@@ -69,6 +69,7 @@ data class UiState(
     val mapEmpty: Boolean = false,
     val mapError: BumperException.Reason? = null,
     val roomNames: Map<String, String> = emptyMap(),
+    val schedulesSaving: Set<String> = emptySet(),
     val message: Message? = null,
 )
 
@@ -272,16 +273,54 @@ class Session(
     loadOverview()
   }
 
-  /** Adds `schedule` to the robot when it has no `sid` yet, otherwise changes it. */
-  fun saveSchedule(schedule: Schedule) = launchForRobot {
-    val robot = robot ?: return@launchForRobot
-    if (schedule.sid.isEmpty()) robot.addSchedule(schedule) else robot.editSchedule(schedule)
-    loadOverview()
+  /**
+   * Adds `edited` to the robot when it has no `sid` yet, otherwise changes the robot's copy from
+   * `original`; `onSaved` runs only when the robot took it.
+   */
+  fun saveSchedule(original: Schedule, edited: Schedule, onSaved: () -> Unit = {}) =
+      scheduleWrite(original.sid, onSaved) {
+        if (original.sid.isEmpty()) addSchedule(edited) else editSchedule(original, edited)
+      }
+
+  /** Turns a schedule on or off, showing the change before the robot confirms it. */
+  fun switchSchedule(schedule: Schedule, on: Boolean) {
+    if (schedule.sid in _state.value.schedulesSaving) return
+    _state.update { s ->
+      s.copy(
+          overview =
+              s.overview?.let { o ->
+                o.copy(
+                    schedules =
+                        o.schedules.map {
+                          if (it.sid == schedule.sid) it.copy(enabled = on) else it
+                        }
+                )
+              }
+      )
+    }
+    saveSchedule(schedule, schedule.copy(enabled = on))
   }
 
-  fun deleteSchedule(sid: String) = launchForRobot {
-    robot?.deleteSchedule(sid) ?: return@launchForRobot
-    loadOverview()
+  fun deleteSchedule(sid: String, onDeleted: () -> Unit = {}) =
+      scheduleWrite(sid, onDeleted) { deleteSchedule(sid) }
+
+  private fun scheduleWrite(sid: String, onDone: () -> Unit, write: suspend Robot.() -> Unit) {
+    val robot = robot ?: return
+    if (sid in _state.value.schedulesSaving) return
+    _state.update { it.copy(schedulesSaving = it.schedulesSaving + sid) }
+    launchForRobot {
+      try {
+        robot.write()
+        onDone()
+      } finally {
+        _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
+        if (currentCoroutineContext().isActive) {
+          try {
+            loadOverview()
+          } catch (_: BumperException) {}
+        }
+      }
+    }
   }
 
   fun messageShown() = _state.update { it.copy(message = null) }

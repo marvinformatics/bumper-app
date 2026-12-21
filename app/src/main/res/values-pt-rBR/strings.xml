@@ -110,6 +110,8 @@
     <string name="schedule_delete">Excluir</string>
     <string name="schedule_delete_title">Excluir este agendamento?</string>
     <string name="schedule_delete_detail">O robô deixa de executá-lo.</string>
+    <string name="schedule_other_map">Estes cômodos são de outro mapa; aqui só dá para mudar para a casa toda.</string>
+    <string name="schedule_switch">Agendamento às %1$s, %2$s</string>
     <string name="settings_network">Rede</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
 
@@ -124,6 +126,8 @@
     <string name="error_http">O servidor respondeu HTTP %1$d.</string>
     <string name="error_bad_response">Resposta inesperada do servidor: %1$s</string>
     <string name="error_robot">O robô não aceitou %1$s: %2$s</string>
+    <string name="error_no_map">O robô ainda não tem mapa, então não pode guardar um agendamento.</string>
+    <string name="error_schedule_gone">Este agendamento não está mais no robô.</string>
 
     <string name="done_started">Limpeza iniciada.</string>
     <string name="done_locate">O robô está tocando um som.</string>

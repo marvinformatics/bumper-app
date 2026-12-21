@@ -1,6 +1,5 @@
 package com.velo.bumperapp.bumper
 
-import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.velo.bumperapp.bumper.BumperException.Reason
@@ -137,10 +136,12 @@ class Robot(
           ?.firstOrNull { it.int("using") == 1 }
           ?.text("mid")
 
-  /** Stores a new schedule on the robot, for the map in use. */
+  /** Stores a new schedule on the robot, for its rooms' map or else the map in use. */
   suspend fun addSchedule(schedule: Schedule) {
     val mid =
-        parsed { mapInUse() } ?: throw BumperException(Reason.Robot(SET_SCHEDULE, "no map yet"))
+        schedule.mid.ifEmpty { null }
+            ?: parsed { mapInUse() }
+            ?: throw BumperException(Reason.NoMap)
     val data =
         JsonObject().apply {
           addProperty("act", "add")
@@ -154,16 +155,16 @@ class Robot(
   }
 
   /**
-   * Changes a schedule the robot has. The robot's own copy is read first, and every field the app
-   * does not edit is sent back as it was.
+   * Changes a schedule the robot has from `original`, as the app showed it, to `edited`. Only the
+   * fields that differ between the two are written over the robot's current copy, so a change made
+   * elsewhere since the app read the schedule stays.
    */
-  suspend fun editSchedule(schedule: Schedule) {
+  suspend fun editSchedule(original: Schedule, edited: Schedule) {
     val current =
-        parsed { schedulesAsStored().firstOrNull { it.text("sid") == schedule.sid } }
-            ?: throw BumperException(Reason.Robot(SET_SCHEDULE, "schedule ${schedule.sid} is gone"))
-    val before = Responses.schedules(JsonArray().apply { add(current) }).single()
+        parsed { schedulesAsStored().firstOrNull { it.text("sid") == original.sid } }
+            ?: throw BumperException(Reason.ScheduleGone)
     val data = current.deepCopy().apply { addProperty("act", "mod") }
-    call(SET_SCHEDULE, edited(data, before, schedule))
+    call(SET_SCHEDULE, edited(data, original, edited))
   }
 
   suspend fun deleteSchedule(sid: String) = call(SET_SCHEDULE, mapOf("act" to "del", "sid" to sid))

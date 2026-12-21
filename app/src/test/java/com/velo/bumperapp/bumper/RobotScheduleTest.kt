@@ -58,6 +58,11 @@ class RobotScheduleTest {
   private fun parsed(stored: JsonObject) =
       Responses.schedules(JsonArray().apply { add(stored) }).single()
 
+  private suspend fun edit(fake: FakeBumper, stored: JsonObject, change: Schedule.() -> Schedule) {
+    val original = parsed(stored)
+    robot(fake).editSchedule(original, original.change())
+  }
+
   @Test
   fun givenANewSchedule_whenAdded_thenSendsAddWithANewSidForTheMapInUse() =
       runBlocking<Unit> {
@@ -77,7 +82,7 @@ class RobotScheduleTest {
       }
 
   @Test
-  fun givenANewScheduleForRooms_whenAdded_thenThePlanNamesTheRooms() =
+  fun givenANewScheduleForRooms_whenAdded_thenThePlanHasTheShapeTheRobotStores() =
       runBlocking<Unit> {
         val fake = robotWith()
 
@@ -86,9 +91,23 @@ class RobotScheduleTest {
         assertThat(planOf(sent(fake)))
             .isEqualTo(
                 JsonParser.parseString(
-                    """{"router":"plan","content":{"type":"spotArea","value":"6,1"}}"""
+                    """{"router":"plan",
+                      "content":{"type":"spotArea","value":"6,1","subtype":"0","areaName":""}}"""
                 )
             )
+      }
+
+  @Test
+  fun givenRoomsPickedOnAMap_whenAdded_thenTheScheduleIsForThatMap() =
+      runBlocking<Unit> {
+        val fake = robotWith()
+
+        robot(fake)
+            .addSchedule(
+                Schedule.new(ClockTime(9, 30)).cleaningRooms(listOf("6"), map = "mid-shown")
+            )
+
+        assertThat(sent(fake).get("mid").asString).isEqualTo("mid-shown")
       }
 
   @Test
@@ -96,7 +115,7 @@ class RobotScheduleTest {
       runBlocking<Unit> {
         val fake = robotWith(stored())
 
-        robot(fake).editSchedule(parsed(stored()).copy(time = ClockTime(22, 5)))
+        edit(fake, stored()) { copy(time = ClockTime(22, 5)) }
 
         val expected =
             stored().apply {
@@ -112,7 +131,7 @@ class RobotScheduleTest {
       runBlocking<Unit> {
         val fake = robotWith(stored())
 
-        robot(fake).editSchedule(parsed(stored()).copy(enabled = false))
+        edit(fake, stored()) { copy(enabled = false) }
 
         val expected =
             stored().apply {
@@ -123,47 +142,95 @@ class RobotScheduleTest {
       }
 
   @Test
+  fun givenTheRobotChangedSinceTheAppReadIt_whenOnlyTheTimeIsSaved_thenThoseChangesStay() =
+      runBlocking<Unit> {
+        val changedElsewhere =
+            stored().apply {
+              addProperty("enable", 0)
+              addProperty("repeat", "0000011")
+            }
+        val fake = robotWith(changedElsewhere)
+        val original = parsed(stored())
+
+        robot(fake).editSchedule(original, original.copy(time = ClockTime(22, 5)))
+
+        val expected =
+            changedElsewhere.deepCopy().apply {
+              addProperty("act", "mod")
+              addProperty("hour", 22)
+              addProperty("minute", 5)
+            }
+        assertThat(sent(fake)).isEqualTo(expected)
+      }
+
+  @Test
   fun givenTheRoomsEdited_whenSaved_thenThePlanKeepsTheKeysTheAppDoesNotKnow() =
       runBlocking<Unit> {
         val plan =
-            """{"router":"plan","content":{"type":"spotArea","value":"5","subtype":"0","areaName":""}}"""
+            """{"router":"plan","bdTaskID":"7",
+              "content":{"type":"spotArea","value":"5","subtype":"1","areaName":"Den"}}"""
         val fake = robotWith(stored(plan))
 
-        robot(fake).editSchedule(parsed(stored(plan)).cleaningRooms(listOf("5", "7")))
+        edit(fake, stored(plan)) { cleaningRooms(listOf("5", "7")) }
 
         assertThat(planOf(sent(fake)))
             .isEqualTo(
                 JsonParser.parseString(
-                    """{"router":"plan","content":{"type":"spotArea","value":"5,7","subtype":"0","areaName":""}}"""
+                    """{"router":"plan","bdTaskID":"7",
+                      "content":{"type":"spotArea","value":"5,7","subtype":"1","areaName":"Den"}}"""
                 )
             )
       }
 
   @Test
-  fun givenRoomsSwitchedToTheWholeHouse_whenSaved_thenTheRoomListIsDropped() =
+  fun givenTheWholeHouseSwitchedToRooms_whenSaved_thenThePlanGetsTheRoomShape() =
       runBlocking<Unit> {
-        val rooms = stored("""{"router":"plan","content":{"type":"spotArea","value":"5"}}""")
+        val fake = robotWith(stored())
+
+        edit(fake, stored()) { cleaningRooms(listOf("3")) }
+
+        assertThat(planOf(sent(fake)))
+            .isEqualTo(
+                JsonParser.parseString(
+                    """{"router":"plan",
+                      "content":{"type":"spotArea","value":"3","subtype":"0","areaName":""}}"""
+                )
+            )
+      }
+
+  @Test
+  fun givenRoomsSwitchedToTheWholeHouse_whenSaved_thenTheRoomKeysAreDropped() =
+      runBlocking<Unit> {
+        val rooms =
+            stored(
+                """{"router":"plan",
+                  "content":{"type":"spotArea","value":"5","subtype":"0","areaName":""}}"""
+            )
         val fake = robotWith(rooms)
 
-        robot(fake).editSchedule(parsed(rooms).cleaningWholeHouse())
+        edit(fake, rooms) { cleaningWholeHouse() }
 
         assertThat(planOf(sent(fake)))
             .isEqualTo(JsonParser.parseString("""{"router":"plan","content":{"type":"auto"}}"""))
       }
 
   @Test
-  fun givenAScheduleTheRobotNoLongerHas_whenEdited_thenFailsWithoutSending() =
+  fun givenAScheduleTheRobotNoLongerHas_whenEdited_thenFailsAsGoneWithoutSending() =
       runBlocking<Unit> {
         val fake = robotWith(stored())
         val schedule = parsed(stored()).copy(sid = "17000000000099")
 
-        assertThatThrownBy { runBlocking { robot(fake).editSchedule(schedule) } }
-            .isInstanceOf(BumperException::class.java)
+        assertThatThrownBy {
+              runBlocking { robot(fake).editSchedule(schedule, schedule.copy(enabled = false)) }
+            }
+            .isInstanceOfSatisfying(BumperException::class.java) {
+              assertThat(it.reason).isEqualTo(BumperException.Reason.ScheduleGone)
+            }
         assertThat(fake.commands.map { it.get("cmdName").asString }).doesNotContain("setSched_V2")
       }
 
   @Test
-  fun givenNoMapYet_whenAdded_thenFailsWithoutSending() =
+  fun givenNoMapYet_whenAdded_thenFailsAsNoMapWithoutSending() =
       runBlocking<Unit> {
         val fake = FakeBumper { name, _ ->
           if (name == "getCachedMapInfo") FakeBumper.ok("""{"info":[]}""") else FakeBumper.ok("{}")
@@ -172,7 +239,9 @@ class RobotScheduleTest {
         assertThatThrownBy {
               runBlocking { robot(fake).addSchedule(Schedule.new(ClockTime(9, 0))) }
             }
-            .isInstanceOf(BumperException::class.java)
+            .isInstanceOfSatisfying(BumperException::class.java) {
+              assertThat(it.reason).isEqualTo(BumperException.Reason.NoMap)
+            }
         assertThat(fake.commands.map { it.get("cmdName").asString }).doesNotContain("setSched_V2")
       }
 

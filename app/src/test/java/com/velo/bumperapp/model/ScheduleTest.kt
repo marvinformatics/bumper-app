@@ -11,7 +11,7 @@ class ScheduleTest {
   fun givenANewSchedule_whenCreated_thenItCleansTheWholeHouseEveryDay() {
     assertThat(underTest.repeat).isEqualTo("1111111")
     assertThat(underTest.wholeHouse).isTrue()
-    assertThat(underTest.ready).isTrue()
+    assertThat(underTest.ready()).isTrue()
   }
 
   @Test
@@ -24,17 +24,30 @@ class ScheduleTest {
   fun givenNoDays_whenChecked_thenNotReady() {
     val none = (0 until Schedule.DAYS).fold(underTest) { s, day -> s.withDay(day, false) }
 
-    assertThat(none.ready).isFalse()
+    assertThat(none.ready()).isFalse()
   }
 
   @Test
   fun givenRoomsWithNoneChosen_whenChecked_thenNotReady() {
-    assertThat(underTest.cleaningRooms(emptyList()).ready).isFalse()
-    assertThat(underTest.cleaningRooms(listOf("5")).ready).isTrue()
+    assertThat(underTest.cleaningRooms(emptyList()).ready()).isFalse()
+    assertThat(underTest.cleaningRooms(listOf("5")).ready()).isTrue()
+  }
+
+  @Test
+  fun givenOnlyRoomsTheMapDoesNotShow_whenChecked_thenNotReady() {
+    val rooms = underTest.cleaningRooms(listOf("5", "9"))
+
+    assertThat(rooms.ready(visible = listOf("1", "2"))).isFalse()
+    assertThat(rooms.ready(visible = listOf("1", "9"))).isTrue()
+  }
+
+  @Test
+  fun givenRoomsFromAMap_whenPicked_thenTheScheduleTakesThatMap() {
+    assertThat(underTest.cleaningRooms(listOf("5"), map = "mid-2").mid).isEqualTo("mid-2")
   }
 
   @Test
   fun givenAnotherCleanType_whenChecked_thenReadyWithoutRooms() {
-    assertThat(underTest.copy(type = "customArea").ready).isTrue()
+    assertThat(underTest.copy(type = "customArea").ready()).isTrue()
   }
 }

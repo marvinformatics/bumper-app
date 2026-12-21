@@ -112,6 +112,8 @@
     <string name="schedule_delete">Delete</string>
     <string name="schedule_delete_title">Delete this schedule?</string>
     <string name="schedule_delete_detail">The robot stops running it.</string>
+    <string name="schedule_other_map">These rooms are on another map, so here you can only switch to the whole home.</string>
+    <string name="schedule_switch">Schedule at %1$s, %2$s</string>
     <string name="settings_network">Network</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
 
@@ -126,6 +128,8 @@
     <string name="error_http">The server answered HTTP %1$d.</string>
     <string name="error_bad_response">Unexpected answer from the server: %1$s</string>
     <string name="error_robot">The robot did not accept %1$s: %2$s</string>
+    <string name="error_no_map">The robot has no map yet, so it can\'t store a schedule.</string>
+    <string name="error_schedule_gone">This schedule is no longer on the robot.</string>
 
     <string name="done_started">Cleaning started.</string>
     <string name="done_locate">The robot is playing a sound.</string>

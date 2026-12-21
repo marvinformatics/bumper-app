@@ -130,6 +130,7 @@ object Responses {
                       it.isNotBlank()
                     }
                 else emptyList(),
+            mid = o.text("mid"),
         )
       }
 
