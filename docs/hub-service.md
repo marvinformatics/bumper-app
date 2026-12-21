@@ -70,7 +70,7 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;
   - `bumper-ca.pem`: Bumper's CA certificate, its `ca.crt`, which holds that single certificate. Never `ca.pem`, which is a bundle, and never a `*.key` file. The broker's certificate is checked against it, but not its name;
   - `pair-user` and `pair-hash`: the pairing username and its bcrypt hash.
-- Secret `hub-tls`, of type `kubernetes.io/tls`, with a certificate for `<lan-name>`: an ECDSA P-256 cert-manager certificate. `lan` mounts it without `subPath`, so the kubelet's update on renewal reaches the container, and `lan` loads the new files at the next connection.
+- A TLS Secret, `tls.crt` and `tls.key`, whose certificate covers `<lan-name>`. The manifest names it `hub-tls`. The owner points it at the existing wildcard certificate's Secret, by patching the `tls` volume's `secretName` in their deploy overlay, so no second certificate is issued. `lan` is the only container that mounts it, without `subPath`, so the kubelet's update on renewal reaches the container, and `lan` loads the new files at the next connection.
 - The node label `bumper-app/hub=true`, on the node that receives the LAN traffic.
 
 `api` mounts only `fcm-key.json` and `bumper-ca.pem`; `lan` gets only the pairing username and hash, and the certificate. Both run as a non-root user with a read-only root filesystem, no capabilities and the runtime's default seccomp profile, with no service account token and no service environment variables.
