@@ -8,8 +8,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import ecovacs
+import errors
 import lan
+import miot
 import public
+import roidmi
 import watcher
 from names import RoomNames
 from phones import Phones
@@ -18,6 +21,7 @@ API_PORT = 8080
 LAN_PORT = 8443
 LAN_HEALTH_PORT = 8082
 LISTENER_LIMIT = 60
+ROIDMI_LIMIT = 120
 
 log = logging.getLogger("hub")
 
@@ -26,12 +30,51 @@ def phones():
     return Phones(os.environ.get("STATE_DIR", "."))
 
 
+def roidmi_token():
+    try:
+        with open(os.environ.get("ROIDMI_TOKEN_FILE", "/roidmi/token")) as f:
+            token = f.read().strip()
+    except FileNotFoundError:
+        return None
+    if len(token) != 32 or not all(c in "0123456789abcdefABCDEF" for c in token):
+        log.error("the ROIDMI token isn't 32 hex digits, so the ROIDMI is left out")
+        return None
+    return token
+
+
+def start_roidmi(health, send, state):
+    host = os.environ.get("ROIDMI_HOST")
+    token = roidmi_token() if host else None
+    if not token:
+        log.info("no ROIDMI configured")
+        return []
+    robot_id = os.environ.get("ROIDMI_ID", "roidmi")
+    pushes = os.environ.get("ROIDMI_PUSHES", "false") == "true"
+    gate = miot.Gate()
+    client = miot.Miio(host, token, miot.MessageIds(os.path.join(state, "roidmi-ids.json")))
+    watch = roidmi.Watch(robot_id, os.path.join(state, "roidmi.json"), send, pushes)
+    driver = roidmi.Roidmi(robot_id, os.environ.get("ROIDMI_NAME", "ROIDMI EVE"), client, gate, watch)
+    log.info("ROIDMI %s, pushes %s", robot_id, "on" if pushes else "off")
+
+    def run():
+        try:
+            driver.read_firmware()
+        except errors.ApiError as e:
+            log.warning("firmware not read: %s", e.detail)
+        roidmi.poll_forever(watch, driver, gate, lambda: health.beat("roidmi", ROIDMI_LIMIT), threading.Event())
+
+    threading.Thread(target=run, daemon=True).start()
+    return [driver]
+
+
 def run_api():
-    def start(health, bumper):
+    def start(health, bumper, send):
+        state = os.environ.get("STATE_DIR", ".")
         link = ecovacs.Link(os.environ["BUMPER_API"])
-        names = RoomNames(os.environ.get("STATE_DIR", "."))
+        names = RoomNames(state)
         pool = ThreadPoolExecutor(ecovacs.PARALLEL_CALLS * 2)
-        robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names, pool))
+        others = start_roidmi(health, send, state)
+        robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names, pool), others)
         api = public.Api(phones(), robots, names, os.environ["PUBLIC_URL"])
         public.serve(api, API_PORT, beat=lambda: health.beat("public", LISTENER_LIMIT))
 

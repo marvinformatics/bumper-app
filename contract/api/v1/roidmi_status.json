@@ -1,0 +1,8 @@
+{
+  "activity": "cleaning",
+  "battery": 64,
+  "charging": false,
+  "errors": [20],
+  "clean": {"mode": "auto", "area_m2": 12, "seconds": 600},
+  "read_at": 1766316000
+}

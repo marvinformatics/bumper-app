@@ -5,7 +5,7 @@ nav_order: 8
 
 # Hub service
 
-The hub is the Python service in `hub/`, run next to Bumper in Kubernetes. It replaces the watcher's own deploy; the watcher is now its Ecovacs part. This page covers what runs today, after step 2 of the [design](hub.md#steps): the two containers, pairing, tokens, and the public API with the Ecovacs driver.
+The hub is the Python service in `hub/`, run next to Bumper in Kubernetes. It replaces the watcher's own deploy; the watcher is now its Ecovacs part. This page covers what runs today, after step 3 of the [design](hub.md#steps): the two containers, pairing, tokens, and the public API with the Ecovacs driver and the basic ROIDMI driver.
 
 ## Containers
 
@@ -16,7 +16,7 @@ One StatefulSet, `hub`, runs two containers from the same code, `hub/hub.py`:
 | `api` | the [watcher](watcher.md) and the public API, `/api/v1/` | 8080, plain HTTP | `hub`, ClusterIP | `GET :8081/healthz` |
 | `lan` | pairing and phone management, `/lan/v1/` | 8443, TLS | `hub-lan`, NodePort `30843`, `externalTrafficPolicy: Local` | `GET :8082/healthz` |
 
-No Service exposes a health port. Each `/healthz` answers 503 only when one of that container's own threads stops beating: in `api` the MQTT loop, the watcher's worker and tick, and the listener; in `lan` its listener. Each container's liveness probe restarts only that container. A broker or a Bumper that is down never fails it, so a Bumper restart doesn't take the public API down: `api`'s answer reports the broker in its body instead, as `connected`, `connecting`, or `down` once it has been unreachable for a minute.
+No Service exposes a health port. Each `/healthz` answers 503 only when one of that container's own threads stops beating: in `api` the MQTT loop, the watcher's worker and tick, the ROIDMI poller and the listener; in `lan` its listener. Each container's liveness probe restarts only that container. A broker or a Bumper that is down never fails it, so a Bumper restart doesn't take the public API down: `api`'s answer reports the broker in its body instead, as `connected`, `connecting`, or `down` once it has been unreachable for a minute.
 
 `lan` holds at most 16 connections, and at most 4 from one address, so one device can't lock the others out. Each is cut 20 s after it opened, whatever it is doing; a client over either limit is closed at once. A `Content-Length` that isn't a plain number gets `400` on both listeners, and the public listener drops a connection idle for 10 s.
 
@@ -27,7 +27,7 @@ Both mount the state volume: `lan` writes `phones.json`, and `api` only reads it
 Every call needs `Authorization: Bearer <token>`. A missing, unknown or revoked token gets `401` before anything else, whatever the path. `contract/api/v1/` holds the answers the hub's tests build exactly and the app's tests will read.
 
 - `GET /api/v1/hub`: `{"public_url": ...}`.
-- `GET /api/v1/robots`: Bumper's robots, each with `id`, `kind` (`ecovacs`), `name`, `model`, `online` and `capabilities`: `map`, `rooms`, `area`, `zones`, `schedules`, `dnd`, `consumables`. When Bumper doesn't answer, `502` with `unreachable`.
+- `GET /api/v1/robots`: Bumper's robots, then the ROIDMI when one is configured, each with `id`, `kind` (`ecovacs`, `roidmi`), `name`, `model`, `online` and `capabilities`: `map`, `rooms`, `area`, `zones`, `schedules`, `dnd`, `consumables`. The ROIDMI has none of them yet. When Bumper doesn't answer, `502` with `unreachable`.
 - Any other path: `404` with `unsupported`. A body over 64 KB gets `413`.
 
 ### Robots
@@ -64,6 +64,24 @@ Each call below is under `/api/v1/robots/{id}/`, and the hub makes the same Bump
 - **Room names.** Names are kept in `rooms.json` on the state volume, by robot, map and room: at most 8 maps a robot, the oldest dropped first, and 128 named rooms a map, with ids and names of at most 64 characters. When `rooms.json` can't be read, the hub answers `500` and leaves the file as it is.
 
 The watcher's pushes carry `robot`, the robot's id.
+
+### ROIDMI
+
+The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-client) describes. Calls that step 3 doesn't cover get `404` with `unsupported`. That includes the room-name routes, which need the `rooms` capability.
+
+| Call | Body | Answer |
+|:-----|:-----|:-------|
+| `GET status` | | `roidmi_status.json`; `clean.mode` is `auto`, `rooms` or `other` |
+| `POST clean` | `clean_auto_request.json`; `rooms`, `area` and `spot` get `404` | the status |
+| `POST pause`, `resume`, `stop`, `dock` | | the status |
+| `GET settings`, `PATCH settings` | `roidmi_settings_request.json`, only the keys that change | `roidmi_settings.json` |
+
+- **Values.** `fan` is `off` (mop only), `quiet`, `standard`, `max` or `max_plus`; `mode` is `sweep`, `mop` or `sweep_and_mop`; `water` is `off`, `low`, `medium`, `high` or `ultra`. `mop_attached` and `firmware` are read-only.
+- **Errors.** `refused` and `unreachable` as above. An action or a write whose outcome the robot never confirmed gets `502` `unreachable` with the detail `outcome_unknown`; after an action it carries the status read back, when there is one. An action the robot accepted, whose status can't be read after it, answers `200` with `activity` `unknown` and no readings, so the app doesn't send it again. A call that waits more than 5 s behind another gets `503` with `busy`.
+- **Faults.** Only the public spec's fault codes, 1 to 25, count as errors, in `errors` and in pushes. Other codes the robot reports there are logged and ignored.
+- **Listing.** When Bumper doesn't answer, `GET /api/v1/robots` still lists the ROIDMI, and leaves the Ecovacs robots out.
+- **Online.** The robot is online while its last poll answered within a minute.
+- **Pushes.** `finished`, `error` and `low_battery` carry `robot` and go out only while `ROIDMI_PUSHES` is `true`; otherwise each is only logged.
 
 ## Pairing and phones
 
@@ -102,15 +120,19 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `PUBLIC_URL`: the public API's address, given to each phone when it pairs;
   - `LAN_CLIENTS`: the home subnets, comma-separated CIDRs;
   - `LAN_DENY`: the nodes' addresses and the cluster's pod and service ranges, comma-separated CIDRs;
+  - `ROIDMI_HOST`, optional: the ROIDMI's LAN address. Without it, or without its token, the hub runs without the ROIDMI;
+  - `ROIDMI_ID` and `ROIDMI_NAME`, optional: its id in the API, `roidmi` by default, and its name;
+  - `ROIDMI_PUSHES`: `true` to send its pushes; anything else, or unset, only logs them;
   - `TZ`, required: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` every command carries; `api` gets it through `envFrom`. Without it the pod runs on UTC, and the robot reads its schedules and do not disturb an offset off.
 - Secret `hub-secret`:
   - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;
   - `bumper-ca.pem`: Bumper's CA certificate, its `ca.crt`, which holds that single certificate. Never `ca.pem`, which is a bundle, and never a `*.key` file. The broker's certificate is checked against it, but not its name;
-  - `pair-user` and `pair-hash`: the pairing username and its bcrypt hash.
+  - `pair-user` and `pair-hash`: the pairing username and its bcrypt hash;
+  - `roidmi-token`, optional: the ROIDMI's 32-hex-digit miio token. The hub never logs it.
 - A TLS Secret, `tls.crt` and `tls.key`, whose certificate covers `<lan-name>`. The manifest names it `hub-tls`. The owner points it at the existing wildcard certificate's Secret, by patching the `tls` volume's `secretName` in their deploy overlay as the [example](#overlay) does, so no second certificate is issued. `lan` is the only container that mounts it, without `subPath`, so the kubelet's update on renewal reaches the container, and `lan` loads the new files at the next connection.
 - The node label `bumper-app/hub=true`, on the node that receives the LAN traffic.
 
-`api` mounts only `fcm-key.json` and `bumper-ca.pem`; `lan` gets only the pairing username and hash, and the certificate. Both run as a non-root user with a read-only root filesystem, no capabilities and the runtime's default seccomp profile, with no service account token and no service environment variables.
+`api` mounts only `fcm-key.json`, `bumper-ca.pem` and `roidmi-token`; `lan` gets only the pairing username and hash, and the certificate. Both run as a non-root user with a read-only root filesystem, no capabilities and the runtime's default seccomp profile, with no service account token and no service environment variables.
 
 ### Overlay
 

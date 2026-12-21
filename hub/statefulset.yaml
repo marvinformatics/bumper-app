@@ -71,6 +71,8 @@ spec:
               value: /secret/bumper-ca.pem
             - name: STATE_DIR
               value: /state
+            - name: ROIDMI_TOKEN_FILE
+              value: /roidmi/token
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -91,6 +93,9 @@ spec:
               mountPath: /deps
             - name: api-secret
               mountPath: /secret
+              readOnly: true
+            - name: roidmi-token
+              mountPath: /roidmi
               readOnly: true
             - name: state
               mountPath: /state
@@ -157,6 +162,12 @@ spec:
             items:
               - {key: fcm-key.json, path: fcm-key.json}
               - {key: bumper-ca.pem, path: bumper-ca.pem}
+        - name: roidmi-token
+          secret:
+            secretName: hub-secret
+            optional: true
+            items:
+              - {key: roidmi-token, path: token}
         - name: tls
           secret:
             secretName: hub-tls

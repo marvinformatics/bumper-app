@@ -18,4 +18,6 @@ configMapGenerator:
       - ecovacs.py
       - ecovacs_map.py
       - names.py
+      - miot.py
+      - roidmi.py
       - requirements.txt

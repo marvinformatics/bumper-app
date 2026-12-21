@@ -5,7 +5,7 @@ nav_order: 7
 
 # ROIDMI driver: design
 
-A design. Nothing on this page is built yet.
+Mostly a design. Step 3 is built: the [miio client](#miio-client), [jobs and pushes](#jobs-and-pushes) without auto-resume, and status, the controls, fan, mode and water, as the [hub service](hub-service.md#roidmi) lists them. None of it has written to the robot yet; see [First writes](#first-writes).
 
 The [hub](hub.md) drives a ROIDMI EVE, miio model `roidmi.vacuum.v60`, through this driver. Bumper can't host the robot, because it isn't an Ecovacs robot. Once local control is proven in the app, the robot's internet traffic is blocked.
 
@@ -101,7 +101,7 @@ The hub has its own small client (`miot.py`). It needs only `cryptography`, whic
 
 - **Handshake and encryption.** The hello handshake, then AES-128-CBC keyed from the token.
 - **Calls.** `get_properties`, `set_properties` and `action`.
-- **Message ids.** They start at a random value, persisted across restarts so a restarted hub never reuses a recent one. A reply whose id doesn't match the request in flight is dropped. A timeout triggers a fresh handshake before the next request.
+- **Message ids.** They start at a random value, persisted across restarts so a restarted hub never reuses a recent one. They stay below 9999 and then wrap to 1, as python-miio's do. Each request ends with a null byte, as python-miio sends it. A reply whose id doesn't match the request in flight is dropped. A timeout triggers a fresh handshake before the next request.
 - **One request at a time.** A lock serialises the requests. A REST request waits for the lock ahead of the poller, which skips its tick when a request is waiting. A REST request that can't get the lock within 5 s gets `busy`.
 - **Timeouts and retries.** Each request has a 2 s timeout.
   - **Reads** are retried twice, so a read takes at most about 6 s.
@@ -110,11 +110,11 @@ The hub has its own small client (`miot.py`). It needs only `cryptography`, whic
 
 ## Jobs and pushes
 
-The robot's events go only to the cloud, so the driver polls every 15 seconds. Each poll reads the state (2.1), the error (2.2), the current task (14.1), the battery, the area and the time in one request. A failed poll changes nothing.
+The robot's events go only to the cloud, so the driver polls every 15 seconds. Each poll reads the state (2.1), the error (2.2), the current task (14.1), the battery, the area and the time in one request. A failed poll changes nothing, and neither does a poll that leaves the state, the error or the task unread: only a task read as 0 counts as idle.
 
 - **Job.** A job starts when the current task leaves idle. It ends when the current task is idle and the state is idle, charging or full. A mid-job recharge keeps a non-idle task, so it doesn't end the job; that matches the T9 call. A missed going-home read doesn't matter, because the end is decided from the task and the state, not from seeing every step.
 - **finished.** Sent when a job ends with no error, with the clean's area and time. No push for a clean stopped from the app. The robot's own dock button can't be told apart from a finished clean.
-- **error.** A non-zero error, once per code per job. The public MIoT spec's fault list names two low-battery faults: "low battery, find charger" and "low battery and power off". Those are sent as `low_battery`, carrying the battery level. The plugin lists more codes than the spec, and what they mean is unknown.
+- **error.** A fault code from the public spec (1 to 25), once per code per job; one still showing after the job ends isn't sent again. Other codes are logged and ignored, so they never block `finished`. The public MIoT spec's fault list names two low-battery faults: "low battery, find charger" and "low battery and power off". Those are sent as `low_battery`, carrying the battery level. The plugin lists more codes than the spec, and what they mean is unknown.
 - **Delivery.** Pushes carry `robot` and go to the `bumper-cleaning` topic, but only while `ROIDMI_PUSHES` is on. It is off until the app that reads `robot` is installed (see [Hub, Pushes](hub.md#pushes)).
 
 ### Auto-resume

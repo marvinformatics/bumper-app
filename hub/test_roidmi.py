@@ -1,0 +1,653 @@
+import json
+import logging
+import os
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import ecovacs
+import errors
+import hub
+import miot
+import public
+import roidmi
+from bumper_fake import FakeBumper
+from miio_fake import TOKEN, FakeRoidmi, drop, error
+from names import RoomNames
+from phones import Phones
+
+CONTRACT = Path(__file__).resolve().parent.parent / "contract" / "api" / "v1"
+NOW = 1766316000
+
+
+def contract(name):
+    return json.loads((CONTRACT / f"{name}.json").read_text())
+
+
+def docked():
+    return {
+        (1, 4): "0.0.0_1",
+        (2, 1): roidmi.CHARGING,
+        (2, 2): 0,
+        (2, 4): 2,
+        (2, 8): 0,
+        (3, 1): 100,
+        (3, 2): 1,
+        (8, 1): False,
+        (8, 7): 0,
+        (8, 8): "never-read",
+        (8, 11): 0,
+        (8, 19): 0,
+        (14, 1): 0,
+    }
+
+
+def effects():
+    def start(p):
+        p.update({(14, 1): 1, (2, 1): roidmi.CLEANING, (3, 2): 2})
+
+    def stop(p):
+        p.update({(14, 1): 0, (2, 1): roidmi.IDLE})
+
+    return {
+        (14, 1): start,
+        (8, 8): lambda p: p.update({(2, 1): roidmi.PAUSED}),
+        (8, 5): lambda p: p.update({(2, 1): roidmi.CLEANING}),
+        (2, 2): stop,
+        (3, 1): lambda p: p.update({(2, 1): roidmi.RETURNING}),
+    }
+
+
+class Harness:
+    def __init__(self, test, props=None):
+        self.robot = FakeRoidmi(docked() if props is None else props)
+        self.robot.effects = effects()
+        test.addCleanup(self.robot.close)
+        directory = tempfile.TemporaryDirectory()
+        test.addCleanup(directory.cleanup)
+        self.state = Path(directory.name) / "roidmi.json"
+        self.pushes = []
+        self.gate = miot.Gate(wait=1.0)
+        self.client = miot.Miio("127.0.0.1", TOKEN, miot.MessageIds(Path(directory.name) / "ids.json"), port=self.robot.port, clock=self.robot.clock)
+        test.addCleanup(self.client.close)
+        self.watch = roidmi.Watch("roidmi-1", self.state, self.pushes.append, True, clock=lambda: NOW)
+        self.driver = roidmi.Roidmi("roidmi-1", "ROIDMI 1", self.client, self.gate, self.watch, clock=lambda: NOW)
+
+    def actions(self):
+        return [(r["params"]["siid"], r["params"]["aiid"], r["params"]["in"]) for r in self.robot.sent("action")]
+
+
+class StatusTest(unittest.TestCase):
+    def test_given_a_cleaning_robot_when_read_then_matches_the_contract(self):
+        props = {**docked(), (2, 1): roidmi.CLEANING, (2, 2): 20, (3, 1): 64, (3, 2): 2, (8, 7): 12, (8, 19): 600, (14, 1): 1}
+
+        self.assertEqual(Harness(self, props).driver.status(), contract("roidmi_status"))
+
+    def test_given_each_state_when_read_then_the_neutral_activity(self):
+        harness = Harness(self)
+        for state, activity in (
+            (1, "idle"),
+            (2, "idle"),
+            (3, "paused"),
+            (4, "cleaning"),
+            (5, "returning"),
+            (6, "charging"),
+            (7, "idle"),
+            (8, "unknown"),
+            (9, "docked"),
+            (10, "unknown"),
+            (11, "paused"),
+        ):
+            with self.subTest(state=state):
+                harness.robot.props[(2, 1)] = state
+                self.assertEqual(harness.driver.status()["activity"], activity)
+
+    def test_given_each_task_when_read_then_the_clean_mode(self):
+        harness = Harness(self)
+        for task, mode in ((0, None), (1, "auto"), (2, "rooms"), (4, "other"), (10, "other")):
+            with self.subTest(task=task):
+                harness.robot.props[(14, 1)] = task
+                self.assertEqual(harness.driver.status()["clean"]["mode"], mode)
+
+    def test_given_a_docked_robot_when_read_then_charging_with_no_job_figures(self):
+        status = Harness(self).driver.status()
+
+        self.assertEqual((status["charging"], status["errors"], status["clean"]), (True, [], {"mode": None, "area_m2": None, "seconds": None}))
+
+
+class ReadTest(unittest.TestCase):
+    def test_given_two_failed_tries_when_read_then_the_third_answers(self):
+        harness = Harness(self)
+        harness.robot.script = [drop, error(-9999)]
+
+        self.assertEqual(harness.driver.status()["activity"], "charging")
+        self.assertEqual(len(harness.robot.sent("get_properties")), 3)
+        self.assertEqual(harness.robot.hellos, 2)
+
+    def test_given_three_failed_tries_when_read_then_unreachable(self):
+        harness = Harness(self)
+        harness.robot.script = [drop, error(-9999), drop]
+
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.status()
+
+        self.assertEqual((raised.exception.status, raised.exception.code), (502, "unreachable"))
+
+    def test_given_a_refused_read_when_read_then_refused_without_a_retry(self):
+        harness = Harness(self)
+        harness.robot.script = [error(-5001, "invalid")]
+
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.status()
+
+        self.assertEqual((raised.exception.code, len(harness.robot.sent("get_properties"))), ("refused", 1))
+
+    def test_given_any_call_when_made_then_the_account_property_is_never_read(self):
+        harness = Harness(self)
+
+        harness.driver.read_firmware()
+        harness.driver.status()
+        harness.driver.settings()
+        harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertNotIn((8, 8), harness.robot.asked())
+        with self.assertRaises(KeyError):
+            harness.driver.read(["uid"])
+        sent = len(harness.robot.requests)
+        with mock.patch.dict(roidmi.PROPERTIES, {"uid": (8, 8)}), self.assertRaises(ValueError):
+            harness.driver.read(["battery", "uid"])
+        self.assertEqual(len(harness.robot.requests), sent)
+
+    def test_given_the_firmware_when_read_at_start_then_kept_and_shown_in_settings(self):
+        harness = Harness(self)
+        del harness.robot.props[(1, 4)]
+        harness.robot.script = [lambda r: [{"result": [{"did": "1.4", "siid": 1, "piid": 4, "value": "0.0.0_2"}]}]]
+
+        with self.assertLogs("hub.roidmi", "INFO"):
+            harness.driver.read_firmware()
+
+        self.assertEqual(harness.driver.settings()["firmware"], "0.0.0_2")
+
+
+class ControlTest(unittest.TestCase):
+    def test_given_each_control_when_sent_then_its_action_once_and_the_state_after(self):
+        for action, call, activity in (
+            ("pause", (8, 8, []), "paused"),
+            ("resume", (8, 5, []), "cleaning"),
+            ("stop", (2, 2, []), "idle"),
+            ("dock", (3, 1, []), "returning"),
+        ):
+            with self.subTest(action=action):
+                harness = Harness(self)
+                self.assertEqual(harness.driver.control(action)["activity"], activity)
+                self.assertEqual(harness.actions(), [call])
+
+    def test_given_a_whole_home_clean_when_started_then_the_start_action(self):
+        harness = Harness(self)
+
+        self.assertEqual(harness.driver.clean({"mode": "auto"})["activity"], "cleaning")
+        self.assertEqual(harness.actions(), [(14, 1, [1, ""])])
+
+    def test_given_other_cleans_or_locate_when_asked_then_unsupported_and_nothing_sent(self):
+        harness = Harness(self)
+        for call in (lambda: harness.driver.clean({"mode": m}) for m in ("rooms", "area", "spot")):
+            with self.assertRaises(errors.ApiError) as raised:
+                call()
+            self.assertEqual(raised.exception.status, 404)
+        for action in ("locate", "start"):
+            with self.assertRaises(errors.ApiError):
+                harness.driver.control(action)
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.clean({"mode": "edge"})
+        self.assertEqual(raised.exception.status, 400)
+        self.assertEqual(harness.robot.requests, [])
+
+    def test_given_an_action_with_no_answer_that_took_when_sent_then_the_state_and_no_second_try(self):
+        for failure in (drop, error(-9999)):
+            with self.subTest(failure=failure):
+                harness = Harness(self)
+                harness.robot.script = [lambda r, f=failure: (effects()[(8, 8)](harness.robot.props), f(r))[1]]
+
+                self.assertEqual(harness.driver.control("pause")["activity"], "paused")
+                self.assertEqual(len(harness.actions()), 1)
+
+    def test_given_an_action_with_no_answer_that_did_not_take_when_sent_then_outcome_unknown_with_the_state(self):
+        harness = Harness(self)
+        harness.robot.script = [error(-9999)]
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            with self.assertRaises(errors.ApiError) as raised:
+                harness.driver.control("pause")
+
+        self.assertEqual((raised.exception.status, raised.exception.detail), (502, "outcome_unknown"))
+        self.assertEqual(raised.exception.body()["activity"], "charging")
+        self.assertEqual(len(harness.actions()), 1)
+
+    def test_given_an_action_and_its_check_unanswered_when_sent_then_outcome_unknown(self):
+        harness = Harness(self)
+        harness.robot.script = [drop, drop, drop, drop]
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            with self.assertRaises(errors.ApiError) as raised:
+                harness.driver.control("dock")
+
+        self.assertEqual((raised.exception.detail, "activity" in raised.exception.body()), ("outcome_unknown", False))
+
+    def test_given_an_action_that_took_and_an_unread_status_after_when_sent_then_success_with_an_unknown_status(self):
+        harness = Harness(self)
+        harness.robot.script = [lambda r: [None], drop, drop, drop]
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            status = harness.driver.control("dock")
+
+        self.assertEqual((status["activity"], status["battery"], status["read_at"]), ("unknown", None, NOW))
+        self.assertEqual(len(harness.actions()), 1)
+
+    def test_given_a_refused_action_when_sent_then_refused(self):
+        for reply in (error(-5001, "bad"), lambda r: [{"result": {"code": -4004}}]):
+            with self.subTest(reply=reply):
+                harness = Harness(self)
+                harness.robot.script = [reply]
+                with self.assertRaises(errors.ApiError) as raised:
+                    harness.driver.control("stop")
+                self.assertEqual((raised.exception.status, raised.exception.code), (409, "refused"))
+
+    def test_given_the_gate_held_when_a_control_waits_too_long_then_busy_and_nothing_sent(self):
+        harness = Harness(self)
+        harness.gate = harness.driver._gate = miot.Gate(wait=0.05)
+
+        with harness.gate.poll():
+            with self.assertRaises(errors.ApiError) as raised:
+                harness.driver.control("stop")
+
+        self.assertEqual((raised.exception.status, harness.robot.requests), (503, []))
+
+
+class SettingsTest(unittest.TestCase):
+    def setUp(self):
+        self.harness = Harness(self)
+        self.harness.driver.firmware = "0.0.0_1"
+
+    def writes(self):
+        return [(p["siid"], p["piid"], p["value"]) for r in self.harness.robot.sent("set_properties") for p in r["params"]]
+
+    def test_given_the_robots_settings_when_read_then_matches_the_contract(self):
+        self.assertEqual(self.harness.driver.settings(), contract("roidmi_settings"))
+
+    def test_given_a_patch_when_sent_then_one_write_each_and_the_settings_read_back(self):
+        answer = self.harness.driver.patch_settings(contract("roidmi_settings_request"))
+
+        self.assertEqual(self.writes(), [(2, 4, 4), (2, 8, 2), (8, 11, 3)])
+        self.assertEqual((answer["fan"], answer["mode"], answer["water"]), ("max_plus", "sweep_and_mop", "high"))
+
+    def test_given_bad_values_when_patched_then_400_and_nothing_sent(self):
+        for change in ({"fan": "turbo"}, {"water": 2}, {"volume": 5}, {"fan": "max", "mode": "wash"}):
+            with self.subTest(change=change):
+                with self.assertRaises(errors.ApiError) as raised:
+                    self.harness.driver.patch_settings(change)
+                self.assertEqual(raised.exception.status, 400)
+        self.assertEqual(self.harness.robot.requests, [])
+
+    def test_given_a_write_with_no_answer_that_took_when_patched_then_read_back_and_not_sent_again(self):
+        self.harness.robot.script = [lambda r: (self.harness.robot.props.update({(2, 4): 1}), drop(r))[1]]
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            self.assertEqual(self.harness.driver.patch_settings({"fan": "quiet"})["fan"], "quiet")
+
+        self.assertEqual(self.writes(), [(2, 4, 1)])
+
+    def test_given_a_write_with_no_answer_that_did_not_take_when_patched_then_sent_once_more(self):
+        self.harness.robot.script = [error(-9999)]
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            self.assertEqual(self.harness.driver.patch_settings({"water": "low"})["water"], "low")
+
+        self.assertEqual(self.writes(), [(8, 11, 1), (8, 11, 1)])
+
+    def test_given_both_writes_unconfirmed_when_patched_then_outcome_unknown(self):
+        self.harness.robot.script = [error(-9999), drop, error(-9999), drop, drop, drop]
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            with self.assertRaises(errors.ApiError) as raised:
+                self.harness.driver.patch_settings({"mode": "mop"})
+
+        self.assertEqual((raised.exception.status, raised.exception.detail), (502, "outcome_unknown"))
+        self.assertEqual(len(self.writes()), 2)
+
+    def test_given_a_refused_write_when_patched_then_refused(self):
+        self.harness.robot.script = [lambda r: [{"result": [{"did": "2.4", "siid": 2, "piid": 4, "code": -4004}]}]]
+
+        with self.assertRaises(errors.ApiError) as raised:
+            self.harness.driver.patch_settings({"fan": "off"})
+
+        self.assertEqual(raised.exception.code, "refused")
+
+    def test_given_what_step_3_leaves_out_when_asked_then_unsupported(self):
+        driver = self.harness.driver
+        for call in (driver.consumables, driver.map, driver.positions, driver.zones, driver.schedules):
+            with self.assertRaises(errors.ApiError) as raised:
+                call()
+            self.assertEqual(raised.exception.status, 404)
+        for call in (driver.reset_consumable, driver.put_zones, driver.put_schedules):
+            with self.assertRaises(errors.ApiError):
+                call({})
+
+
+def reading(state, task, error=0, battery=80, area=None, seconds=None):
+    return {"state": state, "task": task, "error": error, "battery": battery, "charging": 2, "area": area, "seconds": seconds}
+
+
+class WatchTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / "roidmi.json"
+        self.now = NOW
+        self.sent = []
+        self.underTest = self.watch()
+
+    def watch(self, pushes=True):
+        return roidmi.Watch("roidmi-1", self.path, self.sent.append, pushes, clock=lambda: self.now)
+
+    def feed(self, *readings, watch=None):
+        messages = []
+        for r in readings:
+            self.now += roidmi.POLL_SECONDS
+            messages += (watch or self.underTest).observe(r)
+        return [m["message"]["data"] for m in messages]
+
+    def test_given_a_clean_with_a_mid_job_recharge_when_it_ends_then_one_finished_with_the_last_figures(self):
+        data = self.feed(
+            reading(roidmi.CLEANING, 1, area=5, seconds=300),
+            reading(roidmi.RETURNING, 1),
+            reading(roidmi.CHARGING, 1),
+            reading(roidmi.CLEANING, 1, area=9, seconds=900),
+            reading(roidmi.RETURNING, 0, area=12, seconds=1200),
+            reading(roidmi.CHARGING, 0),
+        )
+
+        self.assertEqual(data, [{"type": "finished", "job": str(NOW + 15), "area_m2": "12", "seconds": "1200", "at": str(NOW + 90), "robot": "roidmi-1"}])
+
+    def test_given_errors_in_a_job_when_seen_then_each_code_once_and_low_battery_with_the_level(self):
+        data = self.feed(
+            reading(roidmi.CLEANING, 1),
+            reading(roidmi.FAULT, 1, error=20),
+            reading(roidmi.FAULT, 1, error=20),
+            reading(roidmi.CLEANING, 1),
+            reading(roidmi.FAULT, 1, error=1, battery=9),
+        )
+
+        self.assertEqual([(d["type"], d["code"]) for d in data], [("error", "20"), ("low_battery", "1")])
+        self.assertEqual((data[1]["battery"], data[0]["job"]), ("9", str(NOW + 15)))
+
+    def test_given_a_job_ending_on_an_error_when_it_ends_then_no_finished(self):
+        data = self.feed(reading(roidmi.CLEANING, 1), reading(roidmi.IDLE, 0, error=24))
+
+        self.assertEqual([d["type"] for d in data], ["error"])
+
+    def test_given_a_clean_stopped_from_the_app_when_it_ends_then_no_finished(self):
+        self.feed(reading(roidmi.CLEANING, 1))
+        self.underTest.stopped_by_app()
+
+        self.assertEqual(self.feed(reading(roidmi.IDLE, 0)), [])
+
+    def test_given_an_error_with_no_job_when_it_repeats_then_one_push_until_it_clears(self):
+        data = self.feed(reading(roidmi.FAULT, 0, error=3), reading(roidmi.FAULT, 0, error=3), reading(roidmi.IDLE, 0), reading(roidmi.FAULT, 0, error=3))
+
+        self.assertEqual([(d["job"], d["code"]) for d in data], [("robot", "3"), ("robot", "3")])
+
+    def test_given_an_unread_task_state_or_error_mid_job_when_seen_then_the_poll_is_left_out(self):
+        for missing in ("task", "state", "error"):
+            with self.subTest(missing=missing):
+                self.path.unlink(missing_ok=True)
+                underTest = self.watch()
+                unread = {**reading(roidmi.CHARGING, 0), missing: None}
+                with self.assertLogs("hub.roidmi", "INFO"):
+                    data = self.feed(reading(roidmi.CLEANING, 1, area=5, seconds=60), unread, reading(roidmi.CLEANING, 1), reading(roidmi.CHARGING, 0), watch=underTest)
+                self.assertEqual([(d["type"], d["job"]) for d in data], [("finished", str(self.now - 45))])
+
+    def test_given_a_job_ending_with_its_error_still_set_when_polled_again_then_no_second_push(self):
+        data = self.feed(
+            reading(roidmi.CLEANING, 1),
+            reading(roidmi.FAULT, 1, error=20),
+            reading(roidmi.IDLE, 0, error=20),
+            reading(roidmi.IDLE, 0, error=20),
+        )
+
+        self.assertEqual([(d["type"], d["code"]) for d in data], [("error", "20")])
+
+    def test_given_a_code_outside_the_spec_faults_when_seen_then_logged_once_and_the_job_finishes(self):
+        with self.assertLogs("hub.roidmi", "INFO") as logs:
+            data = self.feed(reading(roidmi.CLEANING, 1, error=201), reading(roidmi.CLEANING, 1, error=201), reading(roidmi.CHARGING, 0, error=201))
+
+        self.assertEqual([d["type"] for d in data], ["finished"])
+        self.assertEqual(len([line for line in logs.output if "201" in line]), 1)
+        self.assertEqual(roidmi.status_of(reading(roidmi.CHARGING, 0, error=201), NOW)["errors"], [])
+        self.assertEqual(roidmi.status_of(reading(roidmi.FAULT, 0, error=25), NOW)["errors"], [25])
+
+    def test_given_an_error_after_a_job_when_seen_then_it_carries_the_last_jobs_key(self):
+        self.feed(reading(roidmi.CLEANING, 1), reading(roidmi.CHARGING, 0))
+
+        data = self.feed(reading(roidmi.FAULT, 0, error=3), watch=self.watch())
+
+        self.assertEqual(data[0]["job"], str(NOW + 15))
+
+    def test_given_an_unreadable_or_wrong_state_file_when_loaded_then_it_starts_empty(self):
+        for text in ("{", "[]", '{"job": 5}'):
+            with self.subTest(text=text):
+                self.path.write_text(text)
+                with self.assertLogs("hub", "ERROR"):
+                    underTest = self.watch()
+                self.assertEqual(self.feed(reading(roidmi.CHARGING, 0), watch=underTest), [])
+
+    def test_given_a_stop_or_dock_from_the_app_when_the_job_ends_then_no_finished(self):
+        for action in ("stop", "dock"):
+            with self.subTest(action=action):
+                harness = Harness(self, {**docked(), (2, 1): roidmi.CLEANING, (14, 1): 1})
+                harness.watch.tick(harness.driver, harness.gate)
+                harness.driver.control(action)
+                harness.robot.props.update({(14, 1): 0, (2, 1): roidmi.CHARGING})
+                harness.watch.tick(harness.driver, harness.gate)
+                self.assertEqual(harness.pushes, [])
+
+    def test_given_a_refused_stop_when_the_job_ends_then_finished_still_goes(self):
+        harness = Harness(self, {**docked(), (2, 1): roidmi.CLEANING, (14, 1): 1})
+        harness.watch.tick(harness.driver, harness.gate)
+        harness.robot.script = [error(-5001, "bad")]
+        with self.assertRaises(errors.ApiError):
+            harness.driver.control("stop")
+        harness.robot.props.update({(14, 1): 0, (2, 1): roidmi.CHARGING})
+
+        harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertEqual([m["message"]["data"]["type"] for m in harness.pushes], ["finished"])
+
+    def test_given_a_restart_mid_job_when_it_ends_then_the_job_is_kept(self):
+        self.feed(reading(roidmi.CLEANING, 1, area=4, seconds=60))
+
+        data = self.feed(reading(roidmi.CHARGING, 0), watch=self.watch())
+
+        self.assertEqual((data[0]["job"], data[0]["area_m2"]), (str(NOW + 15), "4"))
+
+    def test_given_a_poll_when_ticked_then_pushes_sent_and_the_robot_online(self):
+        harness = Harness(self, {**docked(), (2, 1): roidmi.FAULT, (2, 2): 20})
+        self.assertFalse(harness.watch.online())
+
+        harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertEqual([m["message"]["data"]["type"] for m in harness.pushes], ["error"])
+        self.assertTrue(harness.watch.online())
+        self.assertEqual(len(harness.robot.sent("get_properties")), 1)
+
+    def test_given_pushes_off_when_an_event_comes_then_logged_and_not_sent(self):
+        harness = Harness(self, {**docked(), (2, 2): 20})
+        harness.watch._pushes = False
+
+        with self.assertLogs("hub.roidmi", "INFO") as logs:
+            harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertEqual(harness.pushes, [])
+        self.assertTrue(any("ROIDMI_PUSHES is off" in line for line in logs.output))
+
+    def test_given_a_failed_poll_when_ticked_then_nothing_changes_and_one_try_only(self):
+        harness = Harness(self)
+        harness.robot.script = [drop]
+
+        with self.assertLogs("hub.roidmi", "INFO"):
+            harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertEqual((harness.pushes, harness.watch.online(), len(harness.robot.sent())), ([], False, 1))
+
+    def test_given_a_rest_call_waiting_when_ticked_then_the_poll_is_skipped(self):
+        harness = Harness(self)
+        inside, release = threading.Event(), threading.Event()
+
+        def hold():
+            with harness.gate.rest():
+                inside.set()
+                release.wait(5)
+
+        holder = threading.Thread(target=hold)
+        holder.start()
+        inside.wait(5)
+        harness.watch.tick(harness.driver, harness.gate)
+        release.set()
+        holder.join(5)
+
+        self.assertEqual(harness.robot.requests, [])
+
+    def test_given_a_failing_send_when_a_push_goes_then_logged(self):
+        def fail(message):
+            raise OSError("down")
+
+        watch = roidmi.Watch("roidmi-1", self.path, fail, True, clock=lambda: self.now)
+
+        with self.assertLogs("hub.roidmi", "ERROR"):
+            watch._deliver(watch.observe(reading(roidmi.FAULT, 0, error=3))[0])
+
+    def test_given_the_poller_when_run_then_it_ticks_beats_and_stops(self):
+        harness = Harness(self)
+        stopping, beats = threading.Event(), []
+
+        def beat():
+            beats.append(1)
+            if len(beats) == 2:
+                stopping.set()
+
+        roidmi.poll_forever(harness.watch, harness.driver, harness.gate, beat, stopping, seconds=0.01)
+
+        self.assertEqual((len(beats), len(harness.robot.sent("get_properties"))), (2, 2))
+
+
+class ApiTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        phones = Phones(directory.name)
+        _, self.token = phones.pair("Phone 1")
+        self.harness = Harness(self)
+        self.bumper = FakeBumper()
+        names = self.names = RoomNames(directory.name)
+        link = self.bumper.link()
+        robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names), [self.harness.driver])
+        self.underTest = public.Api(phones, robots, names, "https://hub.example.test")
+
+    def call(self, method, path, body=None):
+        return self.underTest.handle(method, path, f"Bearer {self.token}", json.dumps(body).encode() if body else b"")
+
+    def test_given_both_robots_when_listed_then_the_roidmi_follows_bumpers(self):
+        status, body = self.call("GET", "/api/v1/robots")
+
+        self.assertEqual(status, 200)
+        self.assertEqual([(r["id"], r["kind"]) for r in body["robots"]], [("did-1", "ecovacs"), ("roidmi-1", "roidmi")])
+        self.assertEqual(body["robots"][1], {"id": "roidmi-1", "kind": "roidmi", "name": "ROIDMI 1", "model": "roidmi.vacuum.v60", "online": False, "capabilities": []})
+
+    def test_given_the_roidmi_when_routed_then_its_driver_answers_without_bumper(self):
+        self.assertEqual(self.call("GET", "/api/v1/robots/roidmi-1/status")[1]["activity"], "charging")
+        self.assertEqual(self.call("POST", "/api/v1/robots/roidmi-1/dock")[1]["activity"], "returning")
+        self.assertEqual(self.call("GET", "/api/v1/robots/roidmi-1/map")[0], 404)
+        self.assertEqual(self.bumper.requests, [])
+
+    def test_given_bumper_down_when_robots_are_listed_then_the_roidmi_still_is(self):
+        self.bumper.post = mock.Mock(side_effect=ConnectionRefusedError("down"))
+
+        with self.assertLogs("hub.public", "WARNING"):
+            status, body = self.call("GET", "/api/v1/robots")
+
+        self.assertEqual((status, [r["id"] for r in body["robots"]]), (200, ["roidmi-1"]))
+        self.assertEqual(self.call("GET", "/api/v1/robots/roidmi-1/status")[0], 200)
+
+    def test_given_the_roidmi_without_rooms_when_rooms_are_named_then_unsupported_and_nothing_stored(self):
+        for path, body in (("rooms/1", {"map": "mid-1", "name": "Room 1"}), ("room-names", {"map": "mid-1", "names": {"1": "Room 1"}})):
+            with self.subTest(path=path):
+                method = "PUT" if path.startswith("rooms/") else "POST"
+                status, answer = self.call(method, f"/api/v1/robots/roidmi-1/{path}", body)
+                self.assertEqual((status, answer["error"]), (404, "unsupported"))
+        self.assertEqual(self.names.get("roidmi-1", "mid-1"), {})
+
+
+class StartTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.token_file = Path(self.directory.name) / "token"
+        self.threads = mock.patch("hub.threading.Thread")
+        self.started = self.threads.start()
+        self.addCleanup(self.threads.stop)
+
+    def start(self, **env):
+        with mock.patch.dict(os.environ, {"ROIDMI_TOKEN_FILE": str(self.token_file), **env}, clear=False):
+            for key in ("ROIDMI_HOST", "ROIDMI_ID", "ROIDMI_PUSHES"):
+                if key not in env:
+                    os.environ.pop(key, None)
+            return hub.start_roidmi(mock.Mock(), lambda m: None, self.directory.name)
+
+    def test_given_an_address_and_a_token_when_started_then_one_roidmi_polled_on_its_thread(self):
+        self.token_file.write_text(TOKEN + "\n")
+
+        with self.assertLogs("hub", "INFO") as logs:
+            robots = self.start(ROIDMI_HOST="127.0.0.1", ROIDMI_ID="roidmi-7")
+
+        self.assertEqual([r.id for r in robots], ["roidmi-7"])
+        self.started.return_value.start.assert_called_once_with()
+        self.assertIn("pushes off", logs.output[-1])
+        self.assertFalse([line for line in logs.output if TOKEN in line])
+
+    def test_given_pushes_on_when_started_then_the_watch_sends(self):
+        self.token_file.write_text(TOKEN)
+
+        with self.assertLogs("hub", "INFO") as logs:
+            self.start(ROIDMI_HOST="127.0.0.1", ROIDMI_PUSHES="true")
+
+        self.assertIn("pushes on", logs.output[-1])
+
+    def test_given_no_address_or_no_token_or_a_bad_token_when_started_then_no_roidmi(self):
+        for env, token in (({}, TOKEN), ({"ROIDMI_HOST": "127.0.0.1"}, None), ({"ROIDMI_HOST": "127.0.0.1"}, "not-a-token"), ({"ROIDMI_HOST": "127.0.0.1"}, TOKEN[:30])):
+            with self.subTest(env=env, token=token):
+                if token is None:
+                    self.token_file.unlink(missing_ok=True)
+                else:
+                    self.token_file.write_text(token)
+                with self.assertLogs("hub", "INFO"):
+                    self.assertEqual(self.start(**env), [])
+        self.started.assert_not_called()
+
+
+class SecretTest(unittest.TestCase):
+    def test_given_failures_and_retries_when_logged_then_the_token_never_appears(self):
+        harness = Harness(self)
+        harness.robot.script = [drop, error(-9999)]
+        root = logging.getLogger()
+        with self.assertLogs(root, "DEBUG") as logs:
+            harness.driver.status()
+            harness.robot.script = [error(-9999)]
+            with self.assertRaises(errors.ApiError):
+                harness.driver.control("pause")
+
+        self.assertFalse([line for line in logs.output if TOKEN in line or "never-read" in line])
+
+
+if __name__ == "__main__":
+    unittest.main()

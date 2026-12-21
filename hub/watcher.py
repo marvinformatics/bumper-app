@@ -346,7 +346,7 @@ def listen(client, host, port, beat, stopping):
         delay = min(delay * 2, RECONNECT_LIMIT)
 
 
-def main(start=lambda health, bumper: None):
+def main(start=lambda health, bumper, send: None):
     import paho.mqtt.client as mqtt
 
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
@@ -365,7 +365,7 @@ def main(start=lambda health, bumper: None):
         beat=lambda: health.beat("worker", WORKER_LIMIT),
     )
     serve_health(health)
-    start(health, bumper)
+    start(health, bumper, sender.send)
     threading.Thread(target=runner.work_forever, daemon=True).start()
     threading.Thread(target=tick_forever, args=(runner, lambda: health.beat("tick", TICK_LIMIT)), daemon=True).start()
     check_in_background(bumper)

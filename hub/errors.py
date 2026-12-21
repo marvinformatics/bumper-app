@@ -35,3 +35,7 @@ def changed(detail, **extra):
 
 def unreachable(detail, **extra):
     return ApiError(502, "unreachable", detail, **extra)
+
+
+def busy(detail):
+    return ApiError(503, "busy", detail)

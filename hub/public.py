@@ -38,25 +38,32 @@ def _names_request(request):
 class Robots:
     """Every robot the drivers know, by id; Bumper's list is read again when an id is missing."""
 
-    def __init__(self, link, make):
+    def __init__(self, link, make, others=()):
         self._link = link
         self._make = make
+        self._others = {r.id: r for r in others}
         self._lock = threading.Lock()
         self._known = {}
 
     def list(self):
-        devices = [d for d in self._link.devices() if isinstance(d.get("did"), str) and d["did"]]
+        try:
+            devices = [d for d in self._link.devices() if isinstance(d.get("did"), str) and d["did"]]
+        except errors.ApiError as e:
+            if not self._others:
+                raise
+            log.warning("Bumper's robots left out: %s", e.detail)
+            return list(self._others.values())
         with self._lock:
             known = {}
             for device in devices:
                 robot = known[device["did"]] = self._known.get(device["did"]) or self._make(device)
                 robot.device = device
             self._known = known
-            return list(known.values())
+            return list(known.values()) + list(self._others.values())
 
     def get(self, robot_id):
         with self._lock:
-            found = self._known.get(robot_id)
+            found = self._others.get(robot_id) or self._known.get(robot_id)
         if found is None:
             found = next((r for r in self.list() if r.id == robot_id), None)
         if found is None:
@@ -137,6 +144,8 @@ class Api:
 
     def _name_rooms(self, robot_id, request, only_missing=False):
         robot = self._robots.get(robot_id)
+        if "rooms" not in robot.summary()["capabilities"]:
+            raise errors.unsupported("this robot has no rooms yet")
         mid, names = _names_request(request)
         try:
             return {"map": mid, "names": self._names.set(robot.id, mid, names, only_missing)}
