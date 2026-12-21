@@ -98,3 +98,5 @@ Append-only. Dates are the owner's local dates.
 - The app is registered in the owner's existing Firebase project; its config file is saved privately, outside the repo ([push notifications](decisions/push-notifications.md)).
 - The watcher is deployed and healthy, and the release secret is set. Following the owner's "Publish after both", `v0.1.0-rc.2` is published as a pre-release: versionCode 10002, same signing cert, Firebase config included ([push rollout](decisions/push-rollout.md)).
 - PR #13 (idle-aware UI test waits) merged as `b8f7e72`. PR #14 is open as a small watcher follow-up: the CA file named in the docs, a startup log and a REST check ([master plan](plan/master-plan.md)).
+- `main` went red after #13: its new `IdlingDispatcherTest` raced on correct code. PR #15 fixes the test with a latch.
+- Ingested "Allow for #15 only (Recommended)": one admin-bypass merge of #15 after its test job is green, as a one-off; the brain-only bypass rule is unchanged, and #14 merges normally once `main` is green ([admin merge for #15](decisions/admin-merge-15.md)).

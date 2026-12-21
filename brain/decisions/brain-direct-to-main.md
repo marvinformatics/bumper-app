@@ -34,7 +34,9 @@ build each time.
 - A commit that changes only `brain/` is pushed straight to `main` after
   `kotlin scripts/check-brain.main.kts brain` passes locally. No PR, no
   review.
-- Everything else still goes through a reviewed PR with green CI.
+- Everything else still goes through a reviewed PR with green CI. The one
+  exception so far is a single admin-bypass merge of #15, which leaves this
+  rule unchanged ([admin merge for #15](admin-merge-15.md)).
 - The "Protect main" ruleset's one bypass actor, the repository admin role,
   is in `always` mode. GitHub can't limit it to `brain/`, so agents keep to
   that rule.

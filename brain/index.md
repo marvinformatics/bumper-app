@@ -50,6 +50,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [How sessions work with the owner](decisions/working-with-the-owner.md)
 - [bumper-app keeps an OKF brain, updated by a dedicated agent](decisions/okf-brain.md)
 - [Brain-only commits go straight to main, with no PR and no build](decisions/brain-direct-to-main.md)
+- [One admin-bypass merge for #15, which turns main green again](decisions/admin-merge-15.md)
 
 ## Concepts
 
