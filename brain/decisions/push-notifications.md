@@ -11,6 +11,7 @@ sources:
   - owner dialog 2026-12-21 "This should be safe enough"
   - owner 2026-12-21 "For robot stuck.... Can server resume cleaning in 5 minutes?"
   - owner dialog 2026-12-21 "Any error. 2 tries. 5 minutes interval between tries"
+  - owner 2026-12-21 "Do a quick area clean now.. Faster this way"
 ---
 
 # Cleaning-finished notifications through Google push, from a watcher in this repo
@@ -90,11 +91,15 @@ it in time. The owner already has a Firebase project with FCM set up.
   "finished with warnings", shown with the area and time; and the robot stuck
   or in error, from the robot's error events, so the owner can rescue it. A
   cleaning the owner stopped sends nothing.
-- Before the detection code is written, a temporary listener watches one real
-  scheduled clean on Bumper overnight, read-only, sending nothing to the
-  robot, and is removed afterwards. It logs payload values (state, stop
-  reason, area, time, error codes) with location and identifiers removed; the
-  owner approved that after first approving event names only
+- Before the detection code is written, a temporary listener watches real
+  cleans on Bumper, read-only, sending nothing to the robot, and is removed
+  afterwards. On the owner's "Do a quick area clean now.. Faster this way"
+  (2026-12-21), the manager started a small custom-area clean of about
+  2 × 1.5 m of open floor for it to capture, so the capture no longer waits
+  for the night clean; the listener stays up for that one too. It logs
+  payload values (state, stop reason, area, time, error codes) with location
+  and identifiers removed; the owner approved that after first approving
+  event names only
   ([conflicts](../conflicts.md)).
 - When the robot hits any error during a job, the watcher sends the resume
   command itself, at most twice per job, five minutes apart. If the robot is
