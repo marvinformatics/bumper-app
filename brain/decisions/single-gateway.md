@@ -127,6 +127,11 @@ Pushes, auto-resume and the app API sit in one place.
 - A shareable kustomize overlay example, with placeholders and no domain,
   lives in this repo under `hub/deploy/example`. The owner's real overlay
   references this repo remotely instead of copying the hub code.
+- Manager decision, not an owner order: the app keeps its Bumper login until
+  it pairs with the hub, instead of dropping it at first start, so the current
+  app is never cut off. It overrides a sentence in the hub design doc.
+- The app accepts the hub's public URL only as https under the parent domain
+  of the paired LAN host, and only the hub's own 401 unpairs a phone.
 - The hub is built with both drivers at once.
 - The app no longer talks to Bumper directly
   ([scope](scope-ecovacs-via-bumper.md)).
@@ -164,5 +169,13 @@ Ecovacs driver at parity, merged as `ebbe477`
 ([#19](https://github.com/marvinformatics/bumper-app/pull/19)) after three
 review rounds, and was deployed the same day; the owner's overlay now
 references this repo by commit, with no code copied. Read-only checks against
-the real robot all passed. Step 3, the ROIDMI driver's basic set, has started
-([master plan](../plan/master-plan.md)).
+the real robot all passed. Step 3, the ROIDMI driver's basic set, merged as
+`aa8cb57` ([#21](https://github.com/marvinformatics/bumper-app/pull/21)) and
+runs for reads only.
+
+Step 4, the app switching to the hub, merged as `5dd2ee2`
+([#22](https://github.com/marvinformatics/bumper-app/pull/22)) after two
+reviews; release jobs also got a 20-minute timeout after an infra stall. No
+release was cut: rc.3 is the owner's call ([rc.3](rc3-with-roidmi.md)). Next
+is a small follow-up PR: cleaning up an orphan phone after a refused pairing,
+and the ROIDMI firmware override ([master plan](../plan/master-plan.md)).
