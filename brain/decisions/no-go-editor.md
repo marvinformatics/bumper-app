@@ -49,4 +49,6 @@ sat with map editing on the robot, third after warnings and the cleaning log.
 
 ## Applied
 
-Not yet; next for the coding agent ([master plan](../plan/master-plan.md)).
+In [#16](https://github.com/marvinformatics/bumper-app/pull/16), approved on
+its second review, with a small final round before merge
+([master plan](../plan/master-plan.md)).

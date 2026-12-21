@@ -14,6 +14,8 @@ sources:
   - owner dialog 2026-12-21 "Also cut it off the internet"
   - owner 2026-12-21 "Can you capture map work to learn about it?"
   - owner dialog 2026-12-21 "Also try intercepting uploads"
+  - owner 2026-12-21 "phone is connected, xiaomi app open of vacuum, use this opportunity to experiment"
+  - owner 2026-12-21 "get an agent to experiment with the app as well, see what we can capture from it"
 ---
 
 # The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
@@ -126,6 +128,23 @@ must be a season with this information)"
   HTTPS connection to Xiaomi's file storage, at roughly 7–8 KB per
   connection, most of it handshake. It gets the signed upload URLs over its
   pinned control channel.
+
+## Map and app experiment
+
+2026-12-21: "phone is connected, xiaomi app open of vacuum, use this
+opportunity to experiment"; then "done" for the sign-in; then "get an agent
+to experiment with the app as well, see what we can capture from it".
+
+- The map was downloaded once from Xiaomi's cloud and is stored privately,
+  outside the repo: gzip, about 96 KB raw.
+- A Xiaomi cloud session is saved privately for the experiment and is deleted
+  afterwards.
+- The map-upload redirect is on. No upload has come yet, since the robot has
+  not cleaned since; viewing the map in Mi Home does not trigger uploads.
+- A read-only research agent is running: a 45-minute local property watcher
+  while the owner uses the app, a miot spec dump, decoding the map format, the
+  cloud reads the app makes, the proxy result, and any LAN traffic between the
+  app and the robot.
 
 ## Feasibility result
 
