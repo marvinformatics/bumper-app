@@ -141,3 +141,6 @@ Append-only. Dates are the owner's local dates.
 - PR #19 (hub step 2, the Ecovacs driver at parity) is open and in review ([master plan](plan/master-plan.md)).
 - PR #20 (the shareable overlay example) merged as `898478c`. PR #19 merged as `ebbe477` after three review rounds: zone edits are accepted on robot zones off the 50 mm grid, and the minimum size applies only to new zones and to sides shrinking below it.
 - Hub step 2 deployed; the owner's overlay references this repo by commit, with no code copied. Read-only checks against the real robot all passed, and reads create no room names. Step 3, the ROIDMI driver's basic set, started ([hub](decisions/single-gateway.md)).
+- PR #21 (hub step 3, the ROIDMI driver's basic set) merged as `aa8cb57` after two reviews; a stall-induced test flake was fixed with an injected clock. Deployed for reads only, ROIDMI pushes off, polling every 15 s with no errors. The firmware property is empty on this unit, so a config override is planned for the no-go gate.
+- PR #22 (hub step 4, the app switch) is open and in review.
+- Ingested "Tomorrow, from [a morning hour] local time, confirm before you start": the first live ROIDMI writes through the hub are allowed on 2026-12-22 from that hour, and only after a fresh confirmation. The hour and the status values left out ([ROIDMI EVE](decisions/roidmi-feasibility.md)).

@@ -20,6 +20,7 @@ sources:
   - owner dialog 2026-12-21 "Widened (Recommended)"
   - owner dialog 2026-12-21 "Behind existing basic auth (Recommended)"
   - owner dialog 2026-12-21 "Same rule as the T9 now"
+  - owner dialog 2026-12-21 "Tomorrow, from [a morning hour] local time, confirm before you start"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -80,6 +81,15 @@ outside home too."
 Dialog 2026-12-21, "When the ROIDMI gets stuck, should the bridge auto-resume
 it like the T9 (2 tries, 5 min apart)?": "Same rule as the T9 now". The option
 read: "2 tries, 5 min apart, skip low battery, from day one."
+
+Dialog 2026-12-21, "The hub now reads your ROIDMI fine ([its status]).
+Before the app can control it through the hub, each command needs one live
+try with your OK. May I run that test? It would: start a whole-house clean,
+pause after ~20 s, resume, stop, send it to dock; then set fan
+quiet→standard (back to how it is) and mode/water unchanged round-trip. About
+2 minutes of the robot moving; done via the hub, read back after each step.":
+the owner typed "Tomorrow, from [a morning hour] local time, confirm before
+you start". The status values and the hour are left out.
 
 ## Reason
 
@@ -231,6 +241,17 @@ Feasibility check done 2026-12-21. The design is in review as a doc PR,
 [#17](https://github.com/marvinformatics/bumper-app/pull/17). Its review at
 `b61f3d2` asked for changes on ROIDMI robustness: unknown outcomes, the no-go
 seed, firmware gating, NTP paths and job boundaries. They are folded into
-the rework for the [hub](single-gateway.md). Then the hub
-with both drivers and the app support, verified, then the internet block
-([master plan](../plan/master-plan.md)).
+the rework for the [hub](single-gateway.md); the design merged as `3700ae5`.
+
+The hub's ROIDMI driver, basic set, merged as `aa8cb57`
+([#21](https://github.com/marvinformatics/bumper-app/pull/21)) after two
+reviews, and is deployed for reads only, with ROIDMI pushes off. It polls
+every 15 s with no errors. The firmware property is empty on this unit, so a
+config override is planned for the no-go gate.
+
+The first live writes, one try per command read back after each step (a
+whole-house clean started, paused after about 20 s, resumed, stopped and sent
+to dock, then fan and mode round-trips back to their current values), are
+allowed on 2026-12-22 from a morning hour, and only after a fresh
+confirmation from the owner right before they start. Then the app support,
+verified, then the internet block ([master plan](../plan/master-plan.md)).
