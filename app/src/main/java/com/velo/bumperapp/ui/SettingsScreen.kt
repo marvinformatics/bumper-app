@@ -178,7 +178,10 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
             )
           },
           modifier =
-              Modifier.clickable(onClickLabel = stringResource(R.string.schedule_edit)) {
+              Modifier.clickable(
+                  enabled = schedule.sid !in state.schedulesSaving,
+                  onClickLabel = stringResource(R.string.schedule_edit),
+              ) {
                 editingSchedule = schedule
               },
       )
@@ -228,7 +231,7 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
         schedule = schedule,
         state = state,
         session = session,
-        onDismiss = { editingSchedule = null },
+        onDismiss = { if (editingSchedule === schedule) editingSchedule = null },
     )
   }
 

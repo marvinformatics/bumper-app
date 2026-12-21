@@ -12,25 +12,29 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
 /**
  * The schedule list and editor on the Settings tab, against a robot with a whole-home schedule on
- * the shown map and a room schedule on another map.
+ * the shown map and a room schedule on another map. The fake answers on IO threads, so what a test
+ * changes in it is volatile; a gate holds writes until the test opens it.
  */
 class ScheduleEditingTest : AppTest() {
-  private var schedules = listOf(STORED, ELSEWHERE)
-  private var writesFail = false
-  private var hasMap = true
+  @Volatile private var schedules = listOf(STORED, ELSEWHERE)
+  @Volatile private var writesFail = false
+  @Volatile private var hasMap = true
+  @Volatile private var writeGate: CountDownLatch? = null
 
   override val robot = FakeBumper { name, data ->
     when {
       name == "getCleanInfo_V2" -> FakeBumper.ok("""{"state":"idle"}""")
-      name == "getSched_V2" -> FakeBumper.ok(schedules.joinToString(",", "[", "]"))
-      name == "setSched_V2" && writesFail -> 200 to """{"ret":"fail","debug":"refused"}"""
-      name == "setSched_V2" -> FakeBumper.ok("{}")
+      name == "getSched_V2" -> read()
+      name == "setSched_V2" -> write()
       name == "getCachedMapInfo" && !hasMap -> FakeBumper.ok("""{"info":[]}""")
       else ->
           FakeBumper.map(name, data)?.let { FakeBumper.ok(it) }
@@ -38,13 +42,32 @@ class ScheduleEditingTest : AppTest() {
     }
   }
 
+  private fun read() = FakeBumper.ok(schedules.joinToString(",", "[", "]"))
+
+  private fun write(): Pair<Int, String> {
+    writeGate?.await(GATE_SECONDS, TimeUnit.SECONDS)
+    return if (writesFail) FAILED else FakeBumper.ok("{}")
+  }
+
   @Before
   fun openSettings() {
     text(R.string.tab_settings).performClick()
-    waitFor("03:15 · ${activity.getString(R.string.clean_type_auto)}")
+    waitFor(row("03:15"))
   }
 
+  @After
+  fun openTheGate() {
+    writeGate?.countDown()
+  }
+
+  private fun row(time: String) = "$time · ${activity.getString(R.string.clean_type_auto)}"
+
   private fun open(time: String) = compose.onNodeWithText(time, substring = true).performClick()
+
+  private fun writes() = robot.commands.count { it.get("cmdName").asString == "setSched_V2" }
+
+  private fun shown(part: String) =
+      compose.onAllNodesWithText(part, substring = true).fetchSemanticsNodes().isNotEmpty()
 
   @Test
   fun givenTheSchedulesSwitch_whenTurnedOff_thenTheRobotGetsTheScheduleWithEnableOff() {
@@ -122,6 +145,7 @@ class ScheduleEditingTest : AppTest() {
     schedules = listOf(ROOMS_HERE)
     text(R.string.tab_home).performClick()
     text(R.string.tab_settings).performClick()
+    waitUntil { shown("06:10") }
     open("06:10")
 
     waitFor(R.string.map_empty)
@@ -146,6 +170,32 @@ class ScheduleEditingTest : AppTest() {
   }
 
   @Test
+  fun givenASaveInFlight_whenCancelIsTapped_thenTheEditorStaysOpen() {
+    writeGate = CountDownLatch(1)
+    open("03:15")
+    compose.onNodeWithText("Sun").performClick()
+    text(R.string.schedule_save).performClick()
+    waitUntil { session.state.value.schedulesSaving.isNotEmpty() }
+
+    text(R.string.cancel).performClick()
+
+    text(R.string.schedule_edit).assertExists()
+    writeGate!!.countDown()
+  }
+
+  @Test
+  fun givenASwitchBeingWritten_whenItsRowIsTapped_thenNoEditorOpens() {
+    writeGate = CountDownLatch(1)
+    compose.onAllNodes(isToggleable()).onFirst().performClick()
+    waitUntil { session.state.value.schedulesSaving.isNotEmpty() }
+
+    open("03:15")
+
+    text(R.string.schedule_edit).assertDoesNotExist()
+    writeGate!!.countDown()
+  }
+
+  @Test
   fun givenTheScheduleWasDeletedElsewhere_whenSaved_thenItLeavesTheList() {
     open("03:15")
     schedules = listOf(ELSEWHERE)
@@ -153,11 +203,8 @@ class ScheduleEditingTest : AppTest() {
     text(R.string.schedule_save).performClick()
 
     waitUntil { !shown("03:15 · ") }
-    assertThat(robot.commands.map { it.get("cmdName").asString }).doesNotContain("setSched_V2")
+    assertThat(writes()).isZero()
   }
-
-  private fun shown(part: String) =
-      compose.onAllNodesWithText(part, substring = true).fetchSemanticsNodes().isNotEmpty()
 
   @Test
   fun givenTheSchedule_whenDeletedAndConfirmed_thenTheRobotGetsDel() {
@@ -169,7 +216,7 @@ class ScheduleEditingTest : AppTest() {
   }
 
   private fun sent(): JsonObject {
-    waitUntil { robot.commands.any { it.get("cmdName").asString == "setSched_V2" } }
+    waitUntil { writes() > 0 }
     return robot.commands
         .single { it.get("cmdName").asString == "setSched_V2" }
         .getAsJsonObject("payload")
@@ -178,19 +225,21 @@ class ScheduleEditingTest : AppTest() {
   }
 
   private companion object {
+    const val GATE_SECONDS = 10L
+    val FAILED = 200 to """{"ret":"fail","debug":"refused"}"""
     const val SID = "17000000000010"
     const val STORED =
         """{"enable":1,"trigger":"app","sid":"$SID","state":0,"repeat":"1111111","hour":3,
-          "minute":15,"mid":"mid-1","mapNickName":"Map1","index":1,"content":{"name":"clean",
+          "minute":15,"mid":"mid-1","mapNickName":"Map A","index":1,"content":{"name":"clean",
           "jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}}"""
     const val ELSEWHERE =
         """{"enable":1,"trigger":"app","sid":"17000000000011","state":0,"repeat":"0000011",
-          "hour":5,"minute":40,"mid":"mid-other","mapNickName":"Map2","index":2,
+          "hour":5,"minute":40,"mid":"mid-other","mapNickName":"Map B","index":2,
           "content":{"name":"clean","jsonStr":
           "{\"router\":\"plan\",\"content\":{\"type\":\"spotArea\",\"value\":\"1\",\"subtype\":\"0\",\"areaName\":\"\"}}"}}"""
     const val ROOMS_HERE =
         """{"enable":1,"trigger":"app","sid":"17000000000012","state":0,"repeat":"1111111",
-          "hour":6,"minute":10,"mid":"mid-1","mapNickName":"Map1","index":1,
+          "hour":6,"minute":10,"mid":"mid-1","mapNickName":"Map A","index":1,
           "content":{"name":"clean","jsonStr":
           "{\"router\":\"plan\",\"content\":{\"type\":\"spotArea\",\"value\":\"1\",\"subtype\":\"0\",\"areaName\":\"\"}}"}}"""
   }

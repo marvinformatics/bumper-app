@@ -186,7 +186,12 @@ class Robot(
       data.addProperty("minute", after.time.minute)
     }
     if (before == null || before.type != after.type || before.rooms != after.rooms) {
-      val content = data.getAsJsonObject("content")
+      val content =
+          data.obj("content")
+              ?: JsonObject().also {
+                it.addProperty("name", "clean")
+                data.add("content", it)
+              }
       content.addProperty("jsonStr", ScheduleJson.plan(Responses.plan(data), after).toString())
     }
     return data

@@ -18,6 +18,7 @@ import com.velo.bumperapp.model.Settings
 import com.velo.bumperapp.model.Status
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Water
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -102,6 +103,8 @@ class Session(
   private var robotJob: Job? = null
   private var poller: Job? = null
   private var foreground = false
+  private val overviewGeneration = AtomicInteger()
+  @Volatile private var switching = emptyMap<String, Boolean>()
 
   /** Reconnects to the saved server and robot, if any. */
   fun start() {
@@ -172,9 +175,22 @@ class Session(
         }
   }
 
+  /**
+   * Reads the overview; an answer that a later read overtook is dropped, and a switch still being
+   * written keeps showing its new value.
+   */
   private suspend fun loadOverview() {
+    val generation = overviewGeneration.incrementAndGet()
     val overview = robot?.overview() ?: return
-    _state.update { it.copy(overview = overview) }
+    if (generation != overviewGeneration.get()) return
+    _state.update { it.copy(overview = overview.withSwitches(switching)) }
+  }
+
+  private fun Overview.withSwitches(on: Map<String, Boolean>) =
+      copy(schedules = schedules.map { s -> on[s.sid]?.let { s.copy(enabled = it) } ?: s })
+
+  private fun showSwitch(sid: String, on: Boolean) = _state.update { s ->
+    s.copy(overview = s.overview?.withSwitches(mapOf(sid to on)))
   }
 
   fun refreshOverview() = launchForRobot { loadOverview() }
@@ -278,41 +294,48 @@ class Session(
    * `original`; `onSaved` runs only when the robot took it.
    */
   fun saveSchedule(original: Schedule, edited: Schedule, onSaved: () -> Unit = {}) =
-      scheduleWrite(original.sid, onSaved) {
+      scheduleWrite(original.sid, onEnd = { if (it) onSaved() }) {
         if (original.sid.isEmpty()) addSchedule(edited) else editSchedule(original, edited)
       }
 
   /** Turns a schedule on or off, showing the change before the robot confirms it. */
   fun switchSchedule(schedule: Schedule, on: Boolean) {
-    if (schedule.sid in _state.value.schedulesSaving) return
-    _state.update { s ->
-      s.copy(
-          overview =
-              s.overview?.let { o ->
-                o.copy(
-                    schedules =
-                        o.schedules.map {
-                          if (it.sid == schedule.sid) it.copy(enabled = on) else it
-                        }
-                )
-              }
-      )
+    val sid = schedule.sid
+    scheduleWrite(
+        sid,
+        onStart = {
+          switching = switching + (sid to on)
+          showSwitch(sid, on)
+        },
+        onEnd = { written ->
+          switching = switching - sid
+          if (!written) showSwitch(sid, schedule.enabled)
+        },
+    ) {
+      editSchedule(schedule, schedule.copy(enabled = on))
     }
-    saveSchedule(schedule, schedule.copy(enabled = on))
   }
 
   fun deleteSchedule(sid: String, onDeleted: () -> Unit = {}) =
-      scheduleWrite(sid, onDeleted) { deleteSchedule(sid) }
+      scheduleWrite(sid, onEnd = { if (it) onDeleted() }) { deleteSchedule(sid) }
 
-  private fun scheduleWrite(sid: String, onDone: () -> Unit, write: suspend Robot.() -> Unit) {
+  private fun scheduleWrite(
+      sid: String,
+      onStart: () -> Unit = {},
+      onEnd: (written: Boolean) -> Unit,
+      write: suspend Robot.() -> Unit,
+  ) {
     val robot = robot ?: return
     if (sid in _state.value.schedulesSaving) return
     _state.update { it.copy(schedulesSaving = it.schedulesSaving + sid) }
+    onStart()
     launchForRobot {
+      var written = false
       try {
         robot.write()
-        onDone()
+        written = true
       } finally {
+        onEnd(written)
         _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
         if (currentCoroutineContext().isActive) {
           try {

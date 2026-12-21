@@ -51,7 +51,7 @@ fun ScheduleDialog(schedule: Schedule, state: UiState, session: Session, onDismi
   LaunchedEffect(Unit) { session.loadMap() }
 
   AlertDialog(
-      onDismissRequest = onDismiss,
+      onDismissRequest = { if (!saving) onDismiss() },
       title = {
         Text(
             stringResource(
@@ -159,7 +159,9 @@ fun ScheduleDialog(schedule: Schedule, state: UiState, session: Session, onDismi
           Text(stringResource(R.string.schedule_save))
         }
       },
-      dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+      dismissButton = {
+        TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.cancel)) }
+      },
   )
 
   if (pickingTime) {

@@ -142,6 +142,52 @@ class RobotScheduleTest {
       }
 
   @Test
+  fun givenOnlyTheDaysEdited_whenSaved_thenOnlyRepeatChanges() =
+      runBlocking<Unit> {
+        val rooms = stored("""{"router":"plan","content":{"type":"spotArea","value":"4"}}""")
+        val fake = robotWith(rooms)
+
+        edit(fake, rooms) { withDay(0, false) }
+
+        val expected =
+            rooms.deepCopy().apply {
+              addProperty("act", "mod")
+              addProperty("repeat", "0111111")
+            }
+        assertThat(sent(fake)).isEqualTo(expected)
+      }
+
+  @Test
+  fun givenAStoredScheduleWithoutContent_whenRoomsAreSaved_thenTheContentIsCreated() =
+      runBlocking<Unit> {
+        val bare = stored().apply { remove("content") }
+        val fake = robotWith(bare)
+
+        edit(fake, bare) { cleaningRooms(listOf("3")) }
+
+        val content = sent(fake).getAsJsonObject("content")
+        assertThat(content.get("name").asString).isEqualTo("clean")
+        assertThat(JsonParser.parseString(content.get("jsonStr").asString))
+            .isEqualTo(
+                JsonParser.parseString(
+                    """{"router":"plan",
+                      "content":{"type":"spotArea","value":"3","subtype":"0","areaName":""}}"""
+                )
+            )
+      }
+
+  @Test
+  fun givenAStoredContentThatIsNotAnObject_whenRoomsAreSaved_thenItIsReplaced() =
+      runBlocking<Unit> {
+        val odd = stored().apply { addProperty("content", "clean") }
+        val fake = robotWith(odd)
+
+        edit(fake, odd) { cleaningRooms(listOf("3")) }
+
+        assertThat(sent(fake).getAsJsonObject("content").get("name").asString).isEqualTo("clean")
+      }
+
+  @Test
   fun givenTheRobotChangedSinceTheAppReadIt_whenOnlyTheTimeIsSaved_thenThoseChangesStay() =
       runBlocking<Unit> {
         val changedElsewhere =
