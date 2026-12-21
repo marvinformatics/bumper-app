@@ -35,7 +35,7 @@ The version is the Gradle `version` in `gradle.properties`, `<major>.<minor>.<pa
 major * 1000000 + minor * 10000 + patch * 100 + (n for -rc.<n>, 99 for the release)
 ```
 
-`0.1.0-rc.1` is `10001`, `0.1.0` is `10099`, `0.1.1-rc.1` is `10101`. Minor and patch go up to 99 and candidates to `rc.98`; the build refuses anything else.
+`0.1.0-rc.1` is `10001`, `0.1.0` is `10099`, `0.1.1-rc.1` is `10101`. Major goes up to 2099, which keeps the code under Android's limit of 2100000000; minor and patch go up to 99 and candidates to `rc.98`. The build refuses anything else.
 
 `assembleRelease` signs with the key named by four environment variables, and refuses to package when any is missing:
 

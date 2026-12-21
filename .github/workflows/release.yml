@@ -31,9 +31,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Test the release commit check
+      - name: Test the release tag and commit checks
         if: github.event_name != 'release'
-        run: .github/scripts/release-commit-test.sh
+        run: |
+          .github/scripts/release-tag-test.sh
+          .github/scripts/release-commit-test.sh
 
       - name: Check the tag, the pre-release flag and main's newest push build
         id: check
@@ -58,11 +60,10 @@ jobs:
             SHA=$(git rev-parse origin/main)
             echo "::notice::Dry run as ${TAG} of main's tip ${SHA}."
           fi
-          if ! [[ "${TAG}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-rc\.([1-9]|[1-8][0-9]|9[0-8]))?$ ]]; then
-            refuse "Tag ${TAG} is not v<major>.<minor>.<patch>[-rc.<n>] with minor and patch up to 99 and n from 1 to 98."
+          if ! candidate=$(.github/scripts/release-tag.sh "${TAG}"); then
+            refuse "Tag ${TAG} is outside the versionCode range; see docs/releasing.md."
           fi
-          candidate=$([ -n "${BASH_REMATCH[4]}" ] && echo true || echo false)
-          if [ "${candidate}" != "${PRERELEASE}" ]; then
+          if [ "${candidate:-}" != "${PRERELEASE}" ]; then
             refuse "${TAG}: an -rc tag must be a pre-release, and any other tag must not be."
           fi
           newest=$(gh api "repos/${REPOSITORY}/actions/workflows/build.yml/runs?branch=main&event=push&per_page=1" \
@@ -97,6 +98,14 @@ jobs:
           keystore-password: dry-run
           key-alias: dry-run
           key-password: dry-run
+
+      - name: Check the build takes the highest version a tag allows and refuses the next major
+        run: |
+          ./gradlew -q help -Pversion=2099.99.99
+          if ./gradlew -q help -Pversion=2100.0.0; then
+            echo "::error::The build accepted 2100.0.0, whose versionCode passes Android's 2100000000 limit."
+            exit 1
+          fi
 
   build:
     needs: check
