@@ -24,8 +24,29 @@ Unit tests are JUnit 5 classes named `*Test` under `app/src/test`. They never to
 After changing a dependency, refresh the checksums from an empty Gradle home, so parent POMs and BOMs that a warm cache would skip are recorded too, then review the diff:
 
 ```sh
-GRADLE_USER_HOME="$(mktemp -d)" JAVA_HOME=<jdk21> ./gradlew --write-verification-metadata sha256 resolveDependencies spotlessApply assembleDebug test
+GRADLE_USER_HOME="$(mktemp -d)" JAVA_HOME=<jdk21> ./gradlew --write-verification-metadata sha256 resolveDependencies spotlessApply assembleDebug lintVitalAnalyzeRelease test
 ```
+
+## Versions and release signing
+
+The version is the Gradle `version` in `gradle.properties`, `<major>.<minor>.<patch>` or `<major>.<minor>.<patch>-rc.<n>`; the release workflow overrides it with `-Pversion=` from the tag. The `versionCode` follows from it, so every candidate sorts below its release and above the previous one:
+
+```
+major * 1000000 + minor * 10000 + patch * 100 + (n for -rc.<n>, 99 for the release)
+```
+
+`0.1.0-rc.1` is `10001`, `0.1.0` is `10099`, `0.1.1-rc.1` is `10101`. Minor and patch go up to 99 and candidates to `rc.98`; the build refuses anything else.
+
+`assembleRelease` signs with the key named by four environment variables, and refuses to package when any is missing:
+
+| Variable | Value |
+|---|---|
+| `KEYSTORE_FILE` | path to the PKCS12 keystore |
+| `KEYSTORE_PASSWORD` | the keystore's password |
+| `KEY_ALIAS` | the key's alias |
+| `KEY_PASSWORD` | the key's password (the same as the keystore's in PKCS12) |
+
+The APK is signed with schemes v2 and v3. Releases are built only by the release workflow ([Releasing](releasing.md)); a local release build is for checking the signing, never for handing out.
 
 ## CI
 
