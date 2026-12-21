@@ -29,5 +29,9 @@ def low_battery(job, code, battery, at):
     return _message({"type": "low_battery", "job": job, "code": code, "battery": battery, "at": at})
 
 
+def not_resumed(job, code, at):
+    return _message({"type": "not_resumed", "job": job, "code": code, "at": at})
+
+
 def gave_up(job, code, tries, at):
     return _message({"type": "gave_up", "job": job, "code": code, "tries": tries, "at": at})

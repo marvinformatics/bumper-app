@@ -127,8 +127,10 @@
     <string name="push_error_title">Robot needs help</string>
     <string name="push_resumed_title">Cleaning resumed</string>
     <string name="push_resumed_text">After: %1$s. Try %2$d of %3$d.</string>
-    <string name="push_low_battery_title">Not resumed: battery low</string>
-    <string name="push_low_battery_text">%1$s. Battery at %2$d%%, so it should head to the dock to recharge.</string>
+    <string name="push_low_battery_title">Stuck with low battery, needs you</string>
+    <string name="push_low_battery_text">%1$s. Battery at %2$d%%, so it wasn\'t resumed.</string>
+    <string name="push_not_resumed_title">Not resumed, needs you</string>
+    <string name="push_not_resumed_text">%1$s. It had stopped cleaning, so it wasn\'t resumed.</string>
     <string name="push_gave_up_title">Still stuck, needs you</string>
     <string name="push_gave_up_text">%1$s, still there. Resume tries used: %2$d.</string>
 

@@ -24,6 +24,25 @@ class MemoryStore:
         self.state = json.loads(json.dumps(state))
 
 
+def rest_clean_info(state="clean", job="job-2", motion="pause"):
+    """getCleanInfo_V2's data as the T9 answered it over REST, ids and area made up.
+
+    Cleaning, it names the job cleanState.id (onCleanInfo_V2 reports call it cid); idle, it has
+    no cleanState at all."""
+    if state != "clean":
+        return {"trigger": "workComplete", "state": state}
+    return {
+        "trigger": "app",
+        "state": "clean",
+        "cleanState": {
+            "id": job,
+            "router": "plan",
+            "motionState": motion,
+            "content": {"type": "customArea", "value": "-1000,-1000,1000,1000", "count": 1},
+        },
+    }
+
+
 class FakeRobot:
     """What Bumper's REST API answers: a paused job-2 at 80 % unless a test changes it."""
 
@@ -32,20 +51,27 @@ class FakeRobot:
         self.cid = "job-2"
         self.motion = "pause"
         self.level = 80
-        self.reads_fail = False
+        self.failing_reads = 0
         self.resume_fails = False
         self.resumed = []
         self.reads = 0
 
+    @property
+    def reads_fail(self):
+        return self.failing_reads > 0
+
+    @reads_fail.setter
+    def reads_fail(self, value):
+        self.failing_reads = 10**9 if value else 0
+
     def clean_info(self, robot):
         self.reads += 1
-        if self.reads_fail:
+        if self.failing_reads:
+            self.failing_reads -= 1
             raise OSError("unreachable")
-        return {"state": self.state, "cleanState": {"cid": self.cid, "motionState": self.motion}}
+        return rest_clean_info(self.state, self.cid, self.motion)
 
     def battery(self, robot):
-        if self.reads_fail:
-            raise OSError("unreachable")
         return self.level
 
     def resume(self, robot):
@@ -211,10 +237,29 @@ class ErrorTest(unittest.TestCase):
 
         self.assertEqual([p["message"]["data"]["code"] for p in self.harness.pushes], ["105", "102"])
 
-    def test_given_no_job_when_an_error_comes_then_no_push(self):
-        self.harness.feed(ended(), error(105))
+    def test_given_the_robot_stuck_on_its_way_to_the_dock_when_the_error_comes_then_pushed_for_that_job(self):
+        self.harness.feed(ended(), error(102))
 
-        self.assertEqual(self.harness.types(), ["finished"])
+        self.assertEqual(self.harness.types(), ["finished", "error"])
+        self.assertEqual((self.harness.data()["job"], self.harness.data()["code"]), ("job-2", "102"))
+
+    def test_given_no_job_when_an_error_repeats_then_one_push_until_it_clears(self):
+        self.harness.feed(ended(trigger="app"), ended("idle"), error(105), error(105))
+        self.assertEqual(self.harness.types(), ["error"])
+
+        self.harness.feed(error(), error(105))
+
+        self.assertEqual(self.harness.types(), ["error", "error"])
+
+    def test_given_no_job_ever_when_an_error_comes_then_pushed_without_a_resume(self):
+        harness = Harness()
+
+        harness.feed(error(110))
+        harness.wait(RESUME_DELAY)
+
+        self.assertEqual(harness.types(), ["error"])
+        self.assertEqual(harness.data()["job"], "robot")
+        self.assertEqual(harness.robot.reads, 0)
 
     def test_given_no_error_when_code_zero_or_100_comes_then_no_push(self):
         for code in (0, 100):
@@ -352,33 +397,58 @@ class ResumeSafetyTest(unittest.TestCase):
     def setUp(self):
         self.harness = Harness()
 
-    def test_given_a_missed_end_when_the_job_falls_silent_and_a_dock_error_comes_then_nothing(self):
+    def test_given_a_missed_end_when_the_job_falls_silent_and_a_dock_error_comes_then_only_the_error_push(self):
         self.harness.feed(cleaning(), stats())
         self.harness.wait(JOB_SILENCE)
 
         self.harness.feed(error(110))
         self.harness.wait(RESUME_DELAY)
 
-        self.assertEqual(self.harness.pushes, [])
+        self.assertEqual(self.harness.types(), ["error"])
+        self.assertEqual(self.harness.robot.reads, 0)
         self.assertEqual(self.harness.resumed, [])
 
-    def test_given_a_missed_end_when_a_dock_error_comes_then_the_robot_is_read_and_not_resumed(self):
+    def test_given_a_job_silent_while_its_resume_waits_when_it_ends_after_all_then_the_finish_is_still_pushed(self):
+        self.harness.feed(cleaning(), stats(), error(105))
+        self.harness.robot.reads_fail = True
+        for _ in range(JOB_SILENCE // 5 + 1):
+            self.harness.wait(5)
+
+        self.harness.feed(ended())
+
+        self.assertEqual(self.harness.types(), ["error", "finished"])
+        self.assertEqual(self.harness.data()["area_m2"], "5")
+
+    def test_given_a_missed_end_when_a_dock_error_comes_then_not_resumed_and_the_owner_is_told(self):
         self.harness.feed(cleaning(), stats())
         self.harness.robot.state = "idle"
         self.harness.feed(error(110))
 
-        for _ in range(MAX_TRIES + 2):
-            self.harness.wait(RESUME_DELAY)
+        with self.assertLogs("watcher.detector", "INFO") as logs:
+            for _ in range(MAX_TRIES + 2):
+                self.harness.wait(RESUME_DELAY)
         self.harness.feed(error(110))
 
-        self.assertEqual(self.harness.types(), ["error"])
+        self.assertEqual(self.harness.types(), ["error", "not_resumed"])
+        self.assertEqual(self.harness.data()["code"], "110")
         self.assertEqual(self.harness.resumed, [])
+        self.assertTrue(any("state=idle trigger=workComplete motion=None id=None" in line for line in logs.output))
 
-    def test_given_a_late_clean_report_after_a_finished_job_when_an_error_comes_then_no_push_and_no_resume(self):
+    def test_given_a_not_cleaning_robot_when_it_ends_later_then_the_finish_is_still_pushed(self):
+        self.harness.feed(cleaning(), error(110))
+        self.harness.robot.state = "goCharging"
+        self.harness.wait(RESUME_DELAY)
+
+        self.harness.feed(ended())
+
+        self.assertEqual(self.harness.types(), ["error", "not_resumed", "finished"])
+
+    def test_given_a_late_clean_report_after_a_finished_job_when_an_error_comes_then_pushed_and_not_resumed(self):
         self.harness.feed(cleaning(), ended(), ended("idle"), cleaning(), error(110))
         self.harness.wait(RESUME_DELAY)
 
-        self.assertEqual(self.harness.types(), ["finished"])
+        self.assertEqual(self.harness.types(), ["finished", "error"])
+        self.assertEqual(self.harness.robot.reads, 0)
         self.assertEqual(self.harness.resumed, [])
 
     def test_given_a_late_clean_report_after_a_stop_when_an_error_comes_then_no_resume(self):
@@ -389,11 +459,12 @@ class ResumeSafetyTest(unittest.TestCase):
 
         self.assertEqual(self.harness.resumed, [])
 
-    def test_given_stats_after_a_stop_when_an_error_comes_then_no_push_and_no_resume(self):
+    def test_given_stats_after_a_stop_when_an_error_comes_then_pushed_and_not_resumed(self):
         self.harness.feed(cleaning(), stats(), ended(trigger="app"), ended("idle"), stats(), error(110))
         self.harness.wait(RESUME_DELAY)
 
-        self.assertEqual(self.harness.pushes, [])
+        self.assertEqual(self.harness.types(), ["error"])
+        self.assertEqual(self.harness.robot.reads, 0)
         self.assertEqual(self.harness.resumed, [])
 
     def test_given_the_robot_runs_another_job_when_the_wait_ends_then_no_resume(self):
@@ -414,14 +485,79 @@ class ResumeSafetyTest(unittest.TestCase):
         self.assertEqual(self.harness.resumed, [])
         self.assertEqual(self.harness.types(), ["error"])
 
-    def test_given_the_robot_cannot_be_read_when_the_wait_ends_then_no_resume(self):
+    def test_given_the_robot_unread_once_when_the_next_tick_comes_then_it_is_read_and_resumed_on_try_one(self):
+        self.harness.feed(cleaning(), error(105))
+        self.harness.robot.failing_reads = 1
+
+        self.harness.wait(RESUME_DELAY)
+        self.assertEqual(self.harness.resumed, [])
+        self.harness.wait(5)
+
+        self.assertEqual(self.harness.resumed, [list(ROBOT)])
+        self.assertEqual(self.harness.data()["try"], "1")
+
+    def test_given_the_robot_never_read_when_the_job_falls_silent_then_the_reads_stop(self):
         self.harness.feed(cleaning(), error(105))
         self.harness.robot.reads_fail = True
+        for _ in range(JOB_SILENCE // 5):
+            self.harness.wait(5)
+        reads = self.harness.robot.reads
 
-        for _ in range(MAX_TRIES + 2):
-            self.harness.wait(RESUME_DELAY)
+        self.harness.wait(5)
+        self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.robot.reads, reads)
+        self.assertEqual(self.harness.resumed, [])
+
+    def test_given_a_job_first_seen_in_its_stats_when_stuck_then_the_robots_job_id_is_taken_and_it_is_resumed(self):
+        self.harness.feed(stats(), error(105))
+
+        self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.resumed, [list(ROBOT)])
+
+    def test_given_a_job_first_seen_in_its_stats_when_the_robot_names_a_finished_job_then_no_resume(self):
+        self.harness.feed(cleaning("job-2"), ended(), ended("idle"))
+        self.harness.underTest._detector._last_state = None
+        self.harness.feed(stats(start="1700000900"), error(105))
+
+        self.harness.wait(RESUME_DELAY)
 
         self.assertEqual(self.harness.resumed, [])
+
+    def test_given_a_check_in_flight_when_a_new_code_comes_then_the_next_try_still_waits_five_minutes_after_the_resume(self):
+        self.harness.feed(cleaning(), error(105))
+        self.harness.now += RESUME_DELAY
+        self.harness.underTest.tick()
+
+        self.harness.underTest.report("onError", ROBOT, {"code": [105, 102]})
+        self.harness.now += 200
+        self.harness.underTest.drain()
+        for _ in range(RESUME_DELAY // 5 - 1):
+            self.harness.wait(5)
+
+        self.assertEqual(self.harness.resumed, [list(ROBOT)])
+        self.assertEqual(self.harness.types(), ["error", "error", "resumed"])
+        self.harness.wait(5)
+        self.assertEqual(len(self.harness.resumed), 2)
+
+    def test_given_a_reading_that_raises_when_checked_then_the_check_is_reported_and_tried_again(self):
+        self.harness.feed(cleaning(), error(105))
+        runner = self.harness.underTest
+        real = runner._read
+        calls = []
+
+        def raising_once(read, robot):
+            calls.append(read)
+            if len(calls) == 1:
+                raise RuntimeError("unexpected")
+            return real(read, robot)
+
+        runner._read = raising_once
+        self.harness.wait(RESUME_DELAY)
+        self.harness.wait(5)
+
+        self.assertEqual(self.harness.resumed, [list(ROBOT)])
 
 
 class LowBatteryTest(unittest.TestCase):
@@ -462,6 +598,18 @@ class LowBatteryTest(unittest.TestCase):
         self.assertEqual(self.harness.resumed, [])
         self.assertEqual(self.harness.types(), ["error", "low_battery"])
         self.assertEqual((self.harness.data()["code"], self.harness.data()["battery"]), ("105", str(MIN_BATTERY - 1)))
+
+    def test_given_a_battery_push_when_a_second_code_comes_then_it_is_pushed_too(self):
+        self.harness.robot.level = MIN_BATTERY - 1
+        self.harness.feed(error(105))
+        self.harness.wait(RESUME_DELAY)
+
+        self.harness.feed(error(105, 102))
+        self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.types(), ["error", "low_battery", "error"])
+        self.assertEqual(self.harness.data()["code"], "102")
+        self.assertEqual(self.harness.resumed, [])
 
     def test_given_another_error_at_20_percent_when_the_wait_ends_then_resumed(self):
         self.harness.robot.level = MIN_BATTERY

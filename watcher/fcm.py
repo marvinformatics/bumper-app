@@ -38,7 +38,7 @@ class Fcm:
         self._expires = 0
 
     def send(self, message):
-        """Sends once more after a 401 with a new token, or after a pause on a 5xx or no connection."""
+        """Sends once more after a 401 with a new token, or after a pause on a 5xx or a network error."""
         try:
             return self._send_once(message)
         except urllib.error.HTTPError as e:
@@ -48,7 +48,7 @@ class Fcm:
                 self._sleep(RETRY_PAUSE)
             else:
                 raise
-        except urllib.error.URLError:
+        except OSError:
             self._sleep(RETRY_PAUSE)
         return self._send_once(message)
 

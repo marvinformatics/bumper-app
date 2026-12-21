@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import queue
+import signal
 import threading
 import time
 import urllib.request
@@ -24,6 +25,9 @@ CLIENT_ID = "bumper-watcher@bumper/watcher"
 REPORTS = "iot/atr/+/+/+/+/j"
 STALE_SECONDS = 60
 TICK_SECONDS = 5
+TICK_LIMIT = 60
+WORKER_LIMIT = 180
+DRAIN_SECONDS = 20
 
 log = logging.getLogger("watcher")
 
@@ -46,12 +50,14 @@ class Reports:
 
 
 class Health:
-    """Healthy while the broker connection is up, or was lost less than a minute ago."""
+    """Healthy while the broker connection is up, or was lost less than a minute ago, and every
+    thread that beats has beaten within its limit."""
 
     def __init__(self, clock=time.monotonic):
         self._clock = clock
         self._down_since = clock()
         self._connected = False
+        self._beats = {}
 
     def connected(self):
         self._connected = True
@@ -60,8 +66,13 @@ class Health:
         self._connected = False
         self._down_since = self._clock()
 
+    def beat(self, name, limit):
+        self._beats[name] = (self._clock(), limit)
+
     def ok(self):
-        return self._connected or self._clock() - self._down_since < STALE_SECONDS
+        now = self._clock()
+        broker = self._connected or now - self._down_since < STALE_SECONDS
+        return broker and all(now - at < limit for at, limit in self._beats.values())
 
 
 class Bumper:
@@ -114,11 +125,12 @@ class Bumper:
 class Runner:
     """Runs the detector's actions one by one, outside the lock that guards the detector."""
 
-    def __init__(self, detector, lock, send, bumper):
+    def __init__(self, detector, lock, send, bumper, beat=lambda: None):
         self._detector = detector
         self._lock = lock
         self._send = send
         self._bumper = bumper
+        self._beat = beat
         self._queue = queue.Queue()
 
     def report(self, event, robot, data):
@@ -135,27 +147,54 @@ class Runner:
 
     def drain(self):
         while not self._queue.empty():
-            self._run(self._queue.get())
+            self._take(self._queue.get())
 
     def work_forever(self):
         while True:
-            self._run(self._queue.get())
+            self._beat()
+            try:
+                action = self._queue.get(timeout=TICK_SECONDS)
+            except queue.Empty:
+                continue
+            self._take(action)
 
-    def _run(self, action):
+    def wait_idle(self, timeout):
+        """Waits until every queued action ran, for at most `timeout` seconds; True if they did."""
+        end = time.monotonic() + timeout
+        with self._queue.all_tasks_done:
+            while self._queue.unfinished_tasks:
+                left = end - time.monotonic()
+                if left <= 0:
+                    return False
+                self._queue.all_tasks_done.wait(left)
+        return True
+
+    def _take(self, action):
         try:
-            if isinstance(action, Push):
-                self._push(action.message)
-            elif isinstance(action, Check):
-                info = self._read(self._bumper.clean_info, action.robot)
-                battery = self._read(self._bumper.battery, action.robot)
-                with self._lock:
-                    self.submit(self._detector.checked(action.key, info, battery))
-            elif isinstance(action, Resume):
-                ok = self._resume(action)
-                with self._lock:
-                    self.submit(self._detector.resume_done(action.key, ok))
+            self._run(action)
         except Exception:
             log.exception("action %s failed", type(action).__name__)
+        finally:
+            self._queue.task_done()
+
+    def _run(self, action):
+        if isinstance(action, Push):
+            self._push(action.message)
+        elif isinstance(action, Check):
+            info = battery = None
+            try:
+                info = self._read(self._bumper.clean_info, action.robot)
+                battery = self._read(self._bumper.battery, action.robot)
+            finally:
+                with self._lock:
+                    self.submit(self._detector.checked(action.key, info, battery))
+        elif isinstance(action, Resume):
+            ok = False
+            try:
+                ok = self._resume(action)
+            finally:
+                with self._lock:
+                    self.submit(self._detector.resume_done(action.key, ok))
 
     def _push(self, message):
         kind = message["message"]["data"]["type"]
@@ -196,8 +235,9 @@ def serve_health(health, port=8080):
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
-def tick_forever(runner):
+def tick_forever(runner, beat):
     while True:
+        beat()
         time.sleep(TICK_SECONDS)
         try:
             runner.tick()
@@ -212,11 +252,17 @@ def main():
     with open(os.environ["FCM_KEY_FILE"]) as f:
         sender = fcm.Fcm(json.load(f))
     store = Store(os.path.join(os.environ.get("STATE_DIR", "."), "state.json"))
-    runner = Runner(Detector(store, time.time), threading.Lock(), sender.send, Bumper(os.environ["BUMPER_API"]))
     health = Health()
+    runner = Runner(
+        Detector(store, time.time),
+        threading.Lock(),
+        sender.send,
+        Bumper(os.environ["BUMPER_API"]),
+        beat=lambda: health.beat("worker", WORKER_LIMIT),
+    )
     serve_health(health)
     threading.Thread(target=runner.work_forever, daemon=True).start()
-    threading.Thread(target=tick_forever, args=(runner,), daemon=True).start()
+    threading.Thread(target=tick_forever, args=(runner, lambda: health.beat("tick", TICK_LIMIT)), daemon=True).start()
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=CLIENT_ID)
     client.tls_set(ca_certs=os.environ["MQTT_CA_FILE"])
@@ -246,9 +292,16 @@ def main():
     client.on_connect = on_connect
     client.on_disconnect = on_disconnect
     client.on_message = on_message
+    def stop(signum, frame):
+        log.info("stopping; queued pushes go out first")
+        client.disconnect()
+
+    signal.signal(signal.SIGTERM, stop)
     client.reconnect_delay_set(min_delay=1, max_delay=30)
     client.connect(os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "8883")))
     client.loop_forever(retry_first_connection=True)
+    if not runner.wait_idle(DRAIN_SECONDS):
+        log.warning("stopped with actions still queued")
 
 
 if __name__ == "__main__":

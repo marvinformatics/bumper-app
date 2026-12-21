@@ -125,8 +125,10 @@
     <string name="push_error_title">Robô precisa de ajuda</string>
     <string name="push_resumed_title">Limpeza retomada</string>
     <string name="push_resumed_text">Depois de: %1$s. Tentativa %2$d de %3$d.</string>
-    <string name="push_low_battery_title">Não retomado: bateria fraca</string>
-    <string name="push_low_battery_text">%1$s. Bateria em %2$d%%, então ele deve voltar à base para recarregar.</string>
+    <string name="push_low_battery_title">Preso com bateria fraca, precisa de você</string>
+    <string name="push_low_battery_text">%1$s. Bateria em %2$d%%, então não foi retomado.</string>
+    <string name="push_not_resumed_title">Não retomado, precisa de você</string>
+    <string name="push_not_resumed_text">%1$s. Ele tinha parado de limpar, então não foi retomado.</string>
     <string name="push_gave_up_title">Ainda preso, precisa de você</string>
     <string name="push_gave_up_text">%1$s, ainda assim. Tentativas de retomar usadas: %2$d.</string>
 

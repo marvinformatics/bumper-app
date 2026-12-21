@@ -55,13 +55,22 @@ class NotifierTest {
   }
 
   @Test
-  fun givenAnErrorOnLowBattery_whenShown_thenSaysWhyItWasNotResumed() {
+  fun givenAnErrorOnLowBattery_whenShown_thenSaysItIsStuckAndNeedsYou() {
     Notifier.show(app, PushMessage.LowBattery("job-1", 105, 14))
 
     val underTest = shown().single()
-    assertThat(underTest.title()).isEqualTo("Not resumed: battery low")
-    assertThat(underTest.text())
-        .isEqualTo("Stuck. Battery at 14%, so it should head to the dock to recharge.")
+    assertThat(underTest.title()).isEqualTo("Stuck with low battery, needs you")
+    assertThat(underTest.text()).isEqualTo("Stuck. Battery at 14%, so it wasn't resumed.")
+    assertThat(underTest.channelId).isEqualTo(Notifier.PROBLEMS)
+  }
+
+  @Test
+  fun givenARobotThatStoppedCleaning_whenShown_thenSaysItWasNotResumed() {
+    Notifier.show(app, PushMessage.NotResumed("job-1", 105))
+
+    val underTest = shown().single()
+    assertThat(underTest.title()).isEqualTo("Not resumed, needs you")
+    assertThat(underTest.text()).isEqualTo("Stuck. It had stopped cleaning, so it wasn't resumed.")
     assertThat(underTest.channelId).isEqualTo(Notifier.PROBLEMS)
   }
 

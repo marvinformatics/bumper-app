@@ -2,8 +2,8 @@ import json
 import threading
 import unittest
 
-from detector import RESUME_DELAY, Detector
-from test_detector import MemoryStore
+from detector import RESUME_DELAY, Detector, Push
+from test_detector import MemoryStore, rest_clean_info
 from watcher import STALE_SECONDS, Bumper, Health, Reports, Runner
 
 
@@ -40,7 +40,7 @@ class BumperTest(unittest.TestCase):
             self.underTest.resume(["did-1", "cls-1", "res-1"])
 
     def test_given_a_robot_when_its_clean_state_is_read_then_gives_the_answers_data(self):
-        state = {"trigger": "app", "state": "clean", "cleanState": {"cid": "7", "motionState": "pause"}}
+        state = rest_clean_info(job="7")
         self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": state}}}
 
         self.assertEqual(self.underTest.clean_info(["did-1", "cls-1", "res-1"]), state)
@@ -69,7 +69,7 @@ class LockCheckingRobot:
 
     def clean_info(self, robot):
         self._call("clean_info")
-        return {"state": "clean", "cleanState": {"cid": "job-1", "motionState": "pause"}}
+        return rest_clean_info(job="job-1")
 
     def battery(self, robot):
         self._call("battery")
@@ -100,6 +100,29 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual([name for name, _ in robot.calls], ["clean_info", "battery", "resume"])
         self.assertEqual({held for _, held in robot.calls}, {False})
         self.assertEqual(sent, [False, False])
+
+    def test_given_queued_actions_when_a_worker_runs_them_then_waiting_for_idle_returns_true(self):
+        underTest = Runner(Detector(MemoryStore(), lambda: 0.0), threading.Lock(), lambda m: None, None)
+        underTest.submit([Push({"message": {"data": {"type": "error"}}})] * 3)
+        threading.Thread(target=underTest.work_forever, daemon=True).start()
+
+        self.assertTrue(underTest.wait_idle(5))
+
+    def test_given_a_worker_with_nothing_to_do_when_started_then_it_beats(self):
+        beats = threading.Event()
+        underTest = Runner(
+            Detector(MemoryStore(), lambda: 0.0), threading.Lock(), lambda m: None, None, beat=beats.set
+        )
+
+        threading.Thread(target=underTest.work_forever, daemon=True).start()
+
+        self.assertTrue(beats.wait(5))
+
+    def test_given_queued_actions_and_no_worker_when_waiting_for_idle_then_gives_up_after_the_timeout(self):
+        underTest = Runner(Detector(MemoryStore(), lambda: 0.0), threading.Lock(), lambda m: None, None)
+        underTest.submit([Push({"message": {"data": {"type": "error"}}})])
+
+        self.assertFalse(underTest.wait_idle(0.05))
 
 
 class ReportsTest(unittest.TestCase):
@@ -142,6 +165,18 @@ class HealthTest(unittest.TestCase):
 
         self.underTest.connected()
         self.assertTrue(self.underTest.ok())
+
+    def test_given_a_thread_that_stopped_beating_when_its_limit_passes_then_unhealthy(self):
+        self.underTest.connected()
+        self.underTest.beat("worker", 180)
+        self.underTest.beat("tick", 60)
+        self.now = 59
+        self.underTest.beat("worker", 180)
+        self.assertTrue(self.underTest.ok())
+
+        self.now = 60
+
+        self.assertFalse(self.underTest.ok())
 
 
 if __name__ == "__main__":

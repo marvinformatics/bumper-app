@@ -15,8 +15,11 @@ sealed interface PushMessage {
   data class Resumed(override val job: String, val code: Int, val attempt: Int, val tries: Int) :
       PushMessage
 
-  /** The robot stopped with error [code] at [battery] %, too low to resume; it should dock. */
+  /** The robot is stuck with error [code] at [battery] %, too low to resume; it needs someone. */
   data class LowBattery(override val job: String, val code: Int, val battery: Int) : PushMessage
+
+  /** The robot had stopped cleaning when error [code] was due a resume; it needs someone. */
+  data class NotResumed(override val job: String, val code: Int) : PushMessage
 
   /** The robot still had error [code] after [tries] resumes; it needs someone. */
   data class GaveUp(override val job: String, val code: Int, val tries: Int) : PushMessage
@@ -39,6 +42,7 @@ sealed interface PushMessage {
             )
         "low_battery" ->
             LowBattery(job, number("code") ?: return null, number("battery") ?: return null)
+        "not_resumed" -> NotResumed(job, number("code") ?: return null)
         "gave_up" -> GaveUp(job, number("code") ?: return null, number("tries") ?: return null)
         else -> null
       }

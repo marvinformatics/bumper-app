@@ -5,7 +5,8 @@ What a T9 reports, from a capture of one clean:
   onStats         area (m²), time (s), start, about once a minute while cleaning
   onCleanInfo_V2  state goCharging, trigger workComplete: the job finished; idle follows once docked
   onError         code [0] when there is no error
-A job ending with any other trigger, such as a stop from the app, gets no push.
+A job ending with any other trigger, such as a stop from the app, gets no push. Asked over REST,
+getCleanInfo_V2 names the job cleanState.id instead of cid.
 
 The detector only decides. It returns actions (Push, Check, Resume) that the watcher runs outside
 its lock, then reports a Check's reading back through `checked` and a Resume's result through
@@ -30,6 +31,7 @@ KNOWN_TRIGGERS = {"app", "sched", "workComplete"}
 KNOWN_MOTIONS = {"working", "pause", "goCharging"}
 ENDED = {"goCharging", "idle"}
 KEPT_JOBS = 20
+NO_JOB = "robot"
 
 log = logging.getLogger("watcher.detector")
 
@@ -103,7 +105,10 @@ class Detector:
             self._job["check_at"] = clock() + RESUME_DELAY
         done = state.get("done")
         self._done = done if isinstance(done, list) else []
+        loose = state.get("loose_errors")
+        self._loose_errors = loose if isinstance(loose, list) else []
         self._last_state = state.get("last_state")
+        self._last_key = state.get("last_key") or NO_JOB
 
     def report(self, event, robot, data):
         handler = {
@@ -119,22 +124,22 @@ class Detector:
 
     def tick(self):
         job = self._job
-        if job is None:
+        if job is None or job["busy"]:
             return []
         now = self._now()
-        if now - job["seen"] >= JOB_SILENCE:
-            log.info("job %s silent for %d s, no longer followed", job["key"], now - job["seen"])
-            self._job = None
-            self._save()
+        if job["resume_at"] is None and job["check_at"] is None:
             return []
-        if job["busy"]:
-            return []
-        actions = []
-        if job["resume_at"] is not None and now >= job["resume_at"]:
+        if self._silent(job):
+            log.info("job %s silent for %d s, no resume", job["key"], now - job["seen"])
+            job["resume_at"] = None
+            job["check_at"] = None
+            actions = []
+        elif job["resume_at"] is not None and now >= job["resume_at"]:
             job["resume_at"] = None
             actions = self._check(job)
         elif job["check_at"] is not None and now >= job["check_at"]:
             job["check_at"] = None
+            actions = []
             if job["errors"]:
                 actions = self._check(job) if job["tries"] < MAX_TRIES else self._give_up(job)
         else:
@@ -143,7 +148,7 @@ class Detector:
         return actions
 
     def checked(self, key, info, battery):
-        """The robot's clean state (onCleanInfo_V2 data) and battery level, either None if unread."""
+        """The robot's clean state (getCleanInfo_V2 data) and battery level, either None if unread."""
         job = self._job
         if job is None or job["key"] != key:
             return []
@@ -161,38 +166,42 @@ class Detector:
         self._save()
         if not ok:
             return []
-        return [self._push(push.resumed(key, job["errors"][0], job["tries"], MAX_TRIES, self._at()))]
+        return [Push(push.resumed(key, job["errors"][0], job["tries"], MAX_TRIES, self._at()))]
 
     def _decide(self, job, info, battery):
         if not job["errors"] or LOW_BATTERY & set(job["errors"]):
             return []
         if info is None or battery is None:
-            log.info("job %s: robot state unread, resume skipped", job["key"])
-            return self._count_try(job)
-        clean = info.get("cleanState") or {}
-        if not job["id"] or clean.get("cid") != job["id"]:
-            log.info("job %s: robot runs job %s, no resume", job["key"], clean.get("cid"))
-            self._job = None
+            log.info("job %s: robot state unread, checked again on the next tick", job["key"])
+            job["resume_at"] = self._now()
             return []
+        clean = info.get("cleanState") or {}
+        running = clean.get("id") or clean.get("cid")
+        reading = (
+            f"state={info.get('state')} trigger={info.get('trigger')} "
+            f"motion={clean.get('motionState')} id={running} battery={battery}"
+        )
         if info.get("state") != "clean":
-            log.info("job %s: robot is %s, no resume", job["key"], info.get("state"))
-            self._job = None
+            log.info("job %s: robot is not cleaning, no resume (%s)", job["key"], reading)
+            job["no_resume"] = True
+            return [Push(push.not_resumed(job["key"], job["errors"][0], self._at()))]
+        if not job["id"] and running and running not in self._done:
+            job["id"] = running
+        if running != job["id"]:
+            log.info("job %s: robot runs another job, no resume (%s)", job["key"], reading)
+            job["no_resume"] = True
             return []
         if clean.get("motionState") == "working":
-            log.info("job %s: robot is working again", job["key"])
+            log.info("job %s: robot is working again (%s)", job["key"], reading)
             self._clear_errors(job)
             return []
         if battery < MIN_BATTERY:
+            log.info("job %s: battery too low to resume (%s)", job["key"], reading)
             job["no_resume"] = True
-            return [self._push(push.low_battery(job["key"], job["errors"][0], battery, self._at()))]
+            return [Push(push.low_battery(job["key"], job["errors"][0], battery, self._at()))]
         job["tries"] += 1
         job["busy"] = True
         return [Resume(job["key"], tuple(job["robot"]))]
-
-    def _count_try(self, job):
-        job["tries"] += 1
-        job["check_at"] = self._now() + RESUME_DELAY
-        return []
 
     def _check(self, job):
         if job["no_resume"]:
@@ -207,7 +216,7 @@ class Detector:
         if trigger is not None and trigger not in KNOWN_TRIGGERS:
             log.info("unknown trigger %s with state %s", trigger, state)
         if state == "clean":
-            actions = self._cleaning(robot, clean.get("cid"), clean.get("motionState"))
+            actions = self._cleaning(robot, clean.get("cid") or clean.get("id"), clean.get("motionState"))
         elif state in ENDED:
             actions = self._ended(trigger)
         else:
@@ -242,6 +251,7 @@ class Detector:
         if job is None:
             return []
         self._job = None
+        self._last_key = job["key"]
         if trigger != "workComplete":
             log.info("job %s ended by %s, no push", job["key"], trigger)
             return []
@@ -249,7 +259,7 @@ class Detector:
         if any(k in self._done for k in keys):
             return []
         self._done = (self._done + list(dict.fromkeys(keys)))[-KEPT_JOBS:]
-        return [self._push(push.finished(job["key"], job["area"], job["seconds"], self._at()))]
+        return [Push(push.finished(job["key"], job["area"], job["seconds"], self._at()))]
 
     def _stats(self, robot, data):
         start = data.get("start")
@@ -272,10 +282,7 @@ class Detector:
         codes = [c for c in (raw if isinstance(raw, list) else [raw]) if c not in NO_ERROR]
         job = self._job
         if job is None:
-            if codes:
-                log.info("error %s with no job running, no push", codes)
-            return []
-        job["seen"] = self._now()
+            return self._loose_error(codes)
         if not codes:
             self._clear_errors(job)
             return []
@@ -285,17 +292,30 @@ class Detector:
             return []
         if job["tries"] >= MAX_TRIES and not job["gave_up"]:
             return self._give_up(job)
-        actions = [self._push(push.error(job["key"], code, self._at())) for code in new]
-        resumable = not (LOW_BATTERY & set(job["errors"]))
+        actions = [Push(push.error(job["key"], code, self._at())) for code in new]
+        resumable = not (LOW_BATTERY & set(job["errors"])) and not self._silent(job)
         if resumable and job["tries"] < MAX_TRIES and job["check_at"] is None and not job["busy"]:
             job["resume_at"] = self._now() + RESUME_DELAY
         return actions
+
+    def _loose_error(self, codes):
+        if not codes:
+            self._loose_errors = []
+            return []
+        new = [c for c in codes if c not in self._loose_errors]
+        self._loose_errors = sorted(set(self._loose_errors) | set(codes))
+        if new:
+            log.info("error %s with no job running, pushed without a resume", new)
+        return [Push(push.error(self._last_key, code, self._at())) for code in new]
 
     def _give_up(self, job):
         if job["gave_up"]:
             return []
         job["gave_up"] = True
-        return [self._push(push.gave_up(job["key"], job["errors"][0], MAX_TRIES, self._at()))]
+        return [Push(push.gave_up(job["key"], job["errors"][0], MAX_TRIES, self._at()))]
+
+    def _silent(self, job):
+        return self._now() - job["seen"] >= JOB_SILENCE
 
     @staticmethod
     def _clear_errors(job):
@@ -306,6 +326,7 @@ class Detector:
         job["no_resume"] = False
 
     def _new_job(self, robot, cid, start):
+        self._loose_errors = []
         return {
             "key": cid or self._start_key(start) or f"seen:{int(self._now())}",
             "id": cid,
@@ -328,10 +349,6 @@ class Detector:
     def _start_key(start):
         return f"start:{start}" if start else None
 
-    @staticmethod
-    def _push(message):
-        return Push(message)
-
     def _now(self):
         return self._clock()
 
@@ -339,4 +356,12 @@ class Detector:
         return int(self._now())
 
     def _save(self):
-        self._store.save({"job": self._job, "done": self._done, "last_state": self._last_state})
+        self._store.save(
+            {
+                "job": self._job,
+                "done": self._done,
+                "loose_errors": self._loose_errors,
+                "last_state": self._last_state,
+                "last_key": self._last_key,
+            }
+        )

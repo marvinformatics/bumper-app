@@ -98,13 +98,16 @@ class FcmTest(unittest.TestCase):
         self.assertEqual(len(self.google.sends()), 2)
         self.assertEqual(self.slept, [RETRY_PAUSE])
 
-    def test_given_no_connection_when_sent_then_one_more_send_after_a_pause(self):
-        self.google.failures = [urllib.error.URLError("unreachable")]
+    def test_given_a_network_error_when_sent_then_one_more_send_after_a_pause(self):
+        for failure in (urllib.error.URLError("unreachable"), TimeoutError("timed out"), ConnectionResetError()):
+            with self.subTest(failure=type(failure).__name__):
+                self.setUp()
+                self.google.failures = [failure]
 
-        self.underTest.send({"message": {}})
+                self.underTest.send({"message": {}})
 
-        self.assertEqual(len(self.google.sends()), 2)
-        self.assertEqual(self.slept, [RETRY_PAUSE])
+                self.assertEqual(len(self.google.sends()), 2)
+                self.assertEqual(self.slept, [RETRY_PAUSE])
 
     def test_given_two_server_errors_when_sent_then_the_second_is_raised(self):
         self.google.failures = [http_error(503), http_error(502)]

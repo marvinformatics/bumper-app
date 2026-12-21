@@ -48,6 +48,11 @@ class PushContractTest {
   }
 
   @Test
+  fun givenTheNotResumedFixture_whenRead_thenGivesTheCode() {
+    assertThat(parsed("not_resumed")).isEqualTo(PushMessage.NotResumed("1700000000", 105))
+  }
+
+  @Test
   fun givenEveryFixture_whenListed_thenEachIsOneThisTestReads() {
     val names = Files.list(contract).use { files -> files.map { it.name }.toList() }
 
@@ -57,13 +62,14 @@ class PushContractTest {
             "error.json",
             "resumed.json",
             "low_battery.json",
+            "not_resumed.json",
             "gave_up.json",
         )
   }
 
   @Test
   fun givenEveryFixture_whenRead_thenGoesToTheTopicTheAppSubscribesTo() {
-    listOf("finished", "error", "resumed", "low_battery", "gave_up").forEach {
+    listOf("finished", "error", "resumed", "low_battery", "not_resumed", "gave_up").forEach {
       assertThat(fixture(it)["topic"].asString).`as`(it).isEqualTo(Push.TOPIC)
     }
   }
