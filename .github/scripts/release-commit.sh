@@ -19,7 +19,7 @@ if ! git merge-base --is-ancestor "${built}" "${tagged}"; then
   exit 1
 fi
 
-outside="$(git log --first-parent --format= --name-only "${built}..${tagged}" | grep -v -e '^$' -e '^brain/' || true)"
+outside="$(git log --first-parent --no-renames --format= --name-only "${built}..${tagged}" | grep -v -e '^$' -e '^brain/' || true)"
 if [[ -n "${outside}" ]]; then
   echo "Commits after ${built} change files outside brain/, so they have no green push build:" >&2
   sort -u <<<"${outside}" >&2

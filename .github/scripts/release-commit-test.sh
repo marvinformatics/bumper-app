@@ -28,6 +28,14 @@ git checkout -q main
 merged_code="$(git merge -q --no-ff -m merge side && git rev-parse HEAD)"
 git reset -q --hard "${brain}"
 code="$(commit app/a.kt code)"
+git reset -q --hard "${brain}"
+echo both >> app/a.kt
+both="$(commit brain/b.md both)"
+git reset -q --hard "${brain}"
+git mv app/a.kt brain/a.kt
+renamed="$(git commit -q -m renamed && git rev-parse HEAD)"
+git reset -q --hard "${brain}"
+lookalike="$(commit brainstorm/x.md lookalike)"
 
 failures=0
 expect() {
@@ -41,7 +49,10 @@ expect() {
 
 expect pass "${built}" "${built}" main "the tagged commit is the build's head"
 expect pass "${brain}" "${built}" main "only brain/ changed since the build"
-expect fail "${code}" "${built}" main "app code changed since the build"
+expect fail "${code}" "${built}" "${code}" "app code changed since the build"
+expect fail "${both}" "${built}" "${both}" "one commit changed brain/ and app code"
+expect fail "${renamed}" "${built}" "${renamed}" "app code was moved into brain/"
+expect fail "${lookalike}" "${built}" "${lookalike}" "brainstorm/ is not brain/"
 expect fail "${built}" "${brain}" main "the tagged commit is older than the build"
 expect fail "${side}" "${built}" main "the tagged commit is not on main"
 expect fail "${merged_code}" "${built}" "${merged_code}" "a merge brought app code in"

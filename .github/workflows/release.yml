@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: release-${{ github.event.release.tag_name || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -54,8 +58,8 @@ jobs:
             SHA=$(git rev-parse origin/main)
             echo "::notice::Dry run as ${TAG} of main's tip ${SHA}."
           fi
-          if ! [[ "${TAG}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]]; then
-            refuse "Tag ${TAG} is not v<major>.<minor>.<patch> or v<major>.<minor>.<patch>-rc.<n>."
+          if ! [[ "${TAG}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-rc\.([1-9]|[1-8][0-9]|9[0-8]))?$ ]]; then
+            refuse "Tag ${TAG} is not v<major>.<minor>.<patch>[-rc.<n>] with minor and patch up to 99 and n from 1 to 98."
           fi
           candidate=$([ -n "${BASH_REMATCH[4]}" ] && echo true || echo false)
           if [ "${candidate}" != "${PRERELEASE}" ]; then
@@ -71,73 +75,63 @@ jobs:
           fi
           echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
 
-  build:
+  dry-run:
     needs: check
+    if: github.event_name != 'release'
     runs-on: ubuntu-24.04
-    env:
-      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version-file: .java-version
+      - name: Write a throwaway keystore
+        run: |
+          echo "KEYSTORE_FILE=${RUNNER_TEMP}/release.p12" >> "${GITHUB_ENV}"
+          keytool -genkeypair -keystore "${RUNNER_TEMP}/release.p12" -storetype PKCS12 -alias dry-run \
+            -keyalg EC -groupname secp256r1 -sigalg SHA256withECDSA -validity 1 -dname CN=dry-run \
+            -storepass dry-run -keypass dry-run
 
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: ./.github/actions/release-apk
         with:
-          cache-disabled: true
+          version: ${{ needs.check.outputs.version }}
+          keystore-password: dry-run
+          key-alias: dry-run
+          key-password: dry-run
+
+  build:
+    needs: check
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Write the keystore
         env:
-          EVENT: ${{ github.event_name }}
           KEYSTORE_B64: ${{ secrets.BUMPER_KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.BUMPER_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.BUMPER_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.BUMPER_KEY_PASSWORD }}
         run: |
-          KEYSTORE_FILE="${RUNNER_TEMP}/release.jks"
-          echo "KEYSTORE_FILE=${KEYSTORE_FILE}" >> "${GITHUB_ENV}"
-          if [ "${EVENT}" != release ]; then
-            keytool -genkeypair -keystore "${KEYSTORE_FILE}" -alias dry-run -keyalg EC -groupname secp256r1 \
-              -sigalg SHA256withECDSA -validity 1 -dname CN=dry-run -storepass dry-run -keypass dry-run
-            exit 0
-          fi
           if [ -z "${KEYSTORE_B64}" ] || [ -z "${KEYSTORE_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ] || [ -z "${KEY_PASSWORD}" ]; then
-            echo "::error::Set BUMPER_KEYSTORE_B64, BUMPER_KEYSTORE_PASSWORD, BUMPER_KEY_ALIAS and BUMPER_KEY_PASSWORD; see docs/releasing.md."
+            echo "::error::Set BUMPER_KEYSTORE_B64, BUMPER_KEYSTORE_PASSWORD, BUMPER_KEY_ALIAS and BUMPER_KEY_PASSWORD in the release environment; see docs/releasing.md."
             exit 1
           fi
-          (umask 077 && printf '%s' "${KEYSTORE_B64}" | base64 -d > "${KEYSTORE_FILE}")
+          echo "KEYSTORE_FILE=${RUNNER_TEMP}/release.p12" >> "${GITHUB_ENV}"
+          (umask 077 && printf '%s' "${KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.p12")
 
-      - name: Build the release APK
-        env:
-          KEYSTORE_PASSWORD: ${{ github.event_name == 'release' && secrets.BUMPER_KEYSTORE_PASSWORD || 'dry-run' }}
-          KEY_ALIAS: ${{ github.event_name == 'release' && secrets.BUMPER_KEY_ALIAS || 'dry-run' }}
-          KEY_PASSWORD: ${{ github.event_name == 'release' && secrets.BUMPER_KEY_PASSWORD || 'dry-run' }}
-        run: ./gradlew --info assembleRelease -Pversion="${VERSION}"
+      - uses: ./.github/actions/release-apk
+        with:
+          version: ${{ needs.check.outputs.version }}
+          keystore-password: ${{ secrets.BUMPER_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.BUMPER_KEY_ALIAS }}
+          key-password: ${{ secrets.BUMPER_KEY_PASSWORD }}
 
       - name: Delete the keystore
         if: always()
-        run: rm -f "${KEYSTORE_FILE}"
-
-      - name: Check the signature is ECDSA P-256 with schemes v2 and v3
-        run: |
-          apk=app/build/outputs/apk/release/app-release.apk
-          apksigner="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)/apksigner"
-          "${apksigner}" verify --print-certs -v "${apk}" | tee "${RUNNER_TEMP}/verify.txt"
-          grep -qx 'Verified using v2 scheme (APK Signature Scheme v2): true' "${RUNNER_TEMP}/verify.txt"
-          grep -qx 'Verified using v3 scheme (APK Signature Scheme v3): true' "${RUNNER_TEMP}/verify.txt"
-          "${apksigner}" verify --print-certs-pem "${apk}" | openssl x509 -noout -text | grep -q 'NIST CURVE: P-256'
-          mv "${apk}" "bumper-app-${VERSION}.apk"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-apk
-          path: bumper-app-${{ env.VERSION }}.apk
-          if-no-files-found: error
-          retention-days: 7
+        run: rm -f "${RUNNER_TEMP}/release.p12"
 
   publish:
     needs: [check, build]

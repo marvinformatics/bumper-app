@@ -48,7 +48,7 @@ Convention over configuration: defaults that just work everywhere (app, build, C
 
 ## Releasing
 
-- Publishing a GitHub release `v<major>.<minor>.<patch>`, or a pre-release `v<major>.<minor>.<patch>-rc.<n>`, releases (`.github/workflows/release.yml`, steps in `docs/releasing.md`): it builds the APK, signs it with the release key from repo secrets and attaches it to the release, where Obtainium picks it up. It refuses unless `main`'s push build passed for the tagged commit; check it first with `gh run list -b main -e push -L 1`. A published APK version can't be replaced; if nothing was attached, delete the release and tag and create them again.
+- Publishing a GitHub release `v<major>.<minor>.<patch>`, or a pre-release `v<major>.<minor>.<patch>-rc.<n>`, releases (`.github/workflows/release.yml`, steps in `docs/releasing.md`): it builds the APK, signs it with the release key from the `release` environment's secrets and attaches it to the release, where Obtainium picks it up. It refuses unless `main`'s newest push build passed and covers the tagged commit; check it first with `gh run list -w build.yml -b main -e push -L 1`. A published APK version can't be replaced; if nothing was attached, delete the release and tag and create them again.
 - The release key is EC P-256, never RSA.
 - Secrets are set with `gh secret set`, never pasted anywhere.
 
