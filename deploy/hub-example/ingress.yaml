@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hub
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - hub.example.com
+      secretName: example-tls
+  rules:
+    - host: hub.example.com
+      http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: hub
+                port:
+                  number: 8080

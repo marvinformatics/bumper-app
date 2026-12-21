@@ -72,10 +72,35 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;
   - `bumper-ca.pem`: Bumper's CA certificate, its `ca.crt`, which holds that single certificate. Never `ca.pem`, which is a bundle, and never a `*.key` file. The broker's certificate is checked against it, but not its name;
   - `pair-user` and `pair-hash`: the pairing username and its bcrypt hash.
-- A TLS Secret, `tls.crt` and `tls.key`, whose certificate covers `<lan-name>`. The manifest names it `hub-tls`. The owner points it at the existing wildcard certificate's Secret, by patching the `tls` volume's `secretName` in their deploy overlay, so no second certificate is issued. `lan` is the only container that mounts it, without `subPath`, so the kubelet's update on renewal reaches the container, and `lan` loads the new files at the next connection.
+- A TLS Secret, `tls.crt` and `tls.key`, whose certificate covers `<lan-name>`. The manifest names it `hub-tls`. The owner points it at the existing wildcard certificate's Secret, by patching the `tls` volume's `secretName` in their deploy overlay as the [example](#overlay) does, so no second certificate is issued. `lan` is the only container that mounts it, without `subPath`, so the kubelet's update on renewal reaches the container, and `lan` loads the new files at the next connection.
 - The node label `bumper-app/hub=true`, on the node that receives the LAN traffic.
 
 `api` mounts only `fcm-key.json` and `bumper-ca.pem`; `lan` gets only the pairing username and hash, and the certificate. Both run as a non-root user with a read-only root filesystem, no capabilities and the runtime's default seccomp profile, with no service account token and no service environment variables.
+
+### Overlay
+
+`deploy/hub-example/` is a kustomize overlay on `hub/`, which adds what the base leaves to each home:
+
+- `kustomization.yaml`: the namespace, `hub-example`;
+- `ingress.yaml`: an Ingress for the public listener only, `/api/` on the `hub` Service. The LAN listener never goes in an Ingress;
+- `tls-secret.yaml`: points the `tls` volume at an existing TLS Secret, such as a wildcard certificate's, in place of `hub-tls`.
+
+To use it, copy the folder into your own deploy repo and fill in the placeholders:
+
+- the namespace;
+- the hostname, `hub.example.com`, twice in `ingress.yaml`;
+- the TLS Secret, `example-tls`, in both files;
+- the Ingress class, if it isn't `traefik`.
+
+Then point its first resource at this repo, pinned to a commit, so no code is copied:
+
+```yaml
+resources:
+  - https://github.com/marvinformatics/bumper-app//hub?ref=<commit sha>
+  - ingress.yaml
+```
+
+Apply it with `kubectl apply -k <your folder>`. CI builds both `hub/` and the example with `kubectl kustomize`.
 
 The watcher and the hub never run together: delete the `bumper-watcher` StatefulSet first, and copy its `state.json` to the hub's volume.
 
