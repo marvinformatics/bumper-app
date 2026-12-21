@@ -52,7 +52,7 @@ phone through Obtainium
 | Cleaning log: past cleans with time, m² and minutes, and a detail view with the map and path; the watcher records each finished clean ([decision](../decisions/original-app-gaps.md)) | planned, after warnings | |
 | Map editing on the robot: room names, combining and dividing rooms, renaming the map, virtual wall lines, no-mop zones ([decision](../decisions/original-app-gaps.md)) | planned, after the cleaning log; unconfirmed commands checked against primary sources and tried once on the T9, with the owner's OK before any write | |
 | Cleaning extras: several zones in one custom clean with sizes, the live cleaning path, firmware version, carpet boost ([decision](../decisions/original-app-gaps.md)) | planned, after map editing; carpet boost checked like map editing | |
-| The owner's other robot, a ROIDMI EVE: Xiaomi-ecosystem, not Ecovacs, so Bumper can't host it ([scope](../decisions/scope-ecovacs-via-bumper.md)) | research: local control, token extraction, offline behaviour, Valetudo support and lockdown; the plan goes to the owner as a decision | |
+| The owner's other robot, a ROIDMI EVE: Xiaomi-ecosystem, not Ecovacs, so Bumper can't host it ([decision](../decisions/roidmi-feasibility.md)) | read-only feasibility check approved, waiting for the owner's token; the scope is not widened until the owner approves a full plan | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the four rows above | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |

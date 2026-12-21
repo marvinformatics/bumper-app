@@ -1,0 +1,60 @@
+---
+type: decision
+title: The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
+updated: 2026-12-21
+sources:
+  - owner 2026-12-21 "Can you add my other vacuum cleaner to bumper?"
+  - owner dialog 2026-12-21 "Feasibility check first (Recommended)"
+---
+
+# The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
+
+## Orders
+
+2026-12-21: "Can you add my other vacuum cleaner to bumper?" In the dialog the
+owner named it: "ROIDMI EVE".
+
+Dialog 2026-12-21, "Should we try the ROIDMI EVE? It would widen the app
+beyond the 'Ecovacs via Bumper' scope set on 2026-12-20. You'd get local
+control (start, dock, suction, water, consumables, schedules), but no map,
+and room cleaning and no-go zones are unproven. One report says this model
+may ignore local commands, so step 1 is a cheap feasibility check before
+anything is built.": "Feasibility check first (Recommended)". The option
+read, trimmed of a key path and a host: "You extract the token yourself and
+save it to [a local key file] (mode 600; I'll give you the command, and you
+don't paste it here). Then one read-only status check from [a machine on the
+owner's network]. If it answers, I come back with the bridge + app +
+lockdown plan to approve."
+
+## Reason
+
+The robot is not Ecovacs, so Bumper cannot host it, and one report says it
+may ignore local commands. A cheap read-only check shows whether local control
+works at all before anything is built.
+
+## What it means
+
+- The [scope](scope-ecovacs-via-bumper.md) stays "Ecovacs via Bumper". It is
+  not widened yet.
+- Approved now: the owner extracts the robot's token and keeps it in a local
+  key file outside the repo, never pasted in a chat. Then one read-only
+  status check talks to the robot locally.
+- If the robot answers, the owner gets a plan for a bridge, the app and the
+  lockdown to approve. Only that approval widens the scope.
+
+## Research so far
+
+No network details of the robot are recorded.
+
+- The model is likely `roidmi.vacuum.v60` (EVE Plus).
+- python-miio supports its local control.
+- Its map is cloud-only, and there is no Valetudo or root path.
+- Cutting it off from the cloud needs firewall REJECT rules, not DROP.
+
+## Replaced
+
+Nothing.
+
+## Applied
+
+Waiting for the owner's token ([master plan](../plan/master-plan.md)).

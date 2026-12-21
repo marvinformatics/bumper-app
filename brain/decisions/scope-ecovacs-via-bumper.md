@@ -36,6 +36,9 @@ no-go zones, the map, settings, consumables and schedules.
 - Robots are discovered from what the server lists; nothing is hard-coded to
   one model. Today that is a DEEBOT T9+.
 - The local scaffold's Xiaomi stub and its manual "floor" field are dropped.
+- The owner's other robot, a ROIDMI EVE, is not covered. Only a read-only
+  feasibility check is approved; widening the scope waits for the owner to
+  approve a full plan ([ROIDMI feasibility](roidmi-feasibility.md)).
 - The feature areas are in the [master plan](../plan/master-plan.md).
 
 ## Replaced
