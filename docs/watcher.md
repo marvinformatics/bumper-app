@@ -25,14 +25,15 @@ A job is followed from its first `clean` report, or from its first `onStats` whe
   - Asked this way, the T9 names its job `cleanState.id`; its `onCleanInfo_V2` reports call the same value `cleanState.cid`. The watcher reads either.
   - A job first seen in its `onStats` takes the id the robot gives, unless that id belongs to a job that already finished.
   - When the robot can't be read, it is read again on the next tick, and that doesn't count as a try. The battery is read only after the clean state was.
-  - The push goes out once the robot took the resume, and names the code that was retried, even when the robot reports no error before Bumper answers. Each job gets at most two resumes, five minutes apart.
+  - The push goes out once the robot took the resume, and names the code that was retried, even when the robot's errors change before Bumper answers. Each error code gets at most two resumes in a job, five minutes apart, so a second, different error in the same job gets its own two. When several codes are active at once, the lowest one not given up is the one retried and named.
+  - A robot on its charger (`onChargeState` with `isCharging: 1`, until it reports `0` or cleans again) is left to it: an error there gets only its error push, never a resume or a charge order, so the watcher can't pull it off the charger mid-recharge. When a check was already due and the robot has reached its charger by then, the error is over, with no push and no try used, as for a mid-job recharge. This is the manager's call.
 - **docking**: the same retry on the way back to the dock. Five minutes after an error there, the robot is read. When its state is `goCharging` and its motion is `pause`, it gets `charge` `{"act":"go"}` instead of a resume, under the same rules: two tries, five minutes apart, the battery at least 20%, and `gave_up` after that.
   - Any other reading gets `not_resumed`, except a `working` motion, which means it is moving home again.
   - No REST answer on the way home was captured. The watcher expects the same shape as the `goCharging` report: `cleanState` with the job's id and its motion.
   - This retry is the manager's reading of the owner's "Any error" answer, not an order from the owner.
 - **low_battery**: the robot is stuck on an error with its battery under 20%, so it isn't retried and needs someone. Errors 101 and 115 (low battery) are never retried either; they get only their error push. A new code after this still gets its error push.
 - **not_resumed**: when a retry was due, the robot wasn't in the state the retry needs (`clean` and paused, or `goCharging` and paused, on the same job), so it wasn't retried and needs someone. The whole reading (state, trigger, motion, id, battery) is logged, and the job gets no more readings until its error clears.
-- **gave_up**: after both tries, the robot is read once more. When it is still in the same state and paused, `gave_up` goes out. When it is `working`, the error is over; when it is in another state, `not_resumed` goes out instead. A robot that sticks again after both tries is read at once. Each job gets at most one `gave_up`; a new error code after it still gets its error push.
+- **gave_up**: after both tries, the robot is read once more. When it is still in the same state and paused, `gave_up` goes out. When it is `working`, the error is over; when it is in another state, `not_resumed` goes out instead. A robot that sticks again after both tries is read at once. Each code gets at most one `gave_up` in a job, naming the code and its tries; a new code after it gets its error push and its own two tries.
 
 The watcher follows one robot: one job at a time, whichever robot reports it. Following a job per robot is left for when a second Ecovacs robot joins Bumper.
 
@@ -51,7 +52,7 @@ The manifests hold no addresses or credentials. Create these first, out-of-band:
 - ConfigMap `bumper-watcher-config`:
   - `MQTT_HOST` and `MQTT_PORT`: Bumper's MQTT broker, usually its Service name and `8883`;
   - `BUMPER_API`: Bumper's REST API, for example `http://<bumper service>:8007`;
-  - `TZ`, optional: the robot's time zone, such as `America/Sao_Paulo`, for the `tzm` the commands carry. Without it the pod runs on UTC.
+  - `TZ`, optional: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` the commands carry. Without it the pod runs on UTC.
 - Secret `bumper-watcher-secret`:
   - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;
   - `bumper-ca.pem`: Bumper's CA certificate. The broker's certificate is checked against it, but not its name.

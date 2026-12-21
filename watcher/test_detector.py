@@ -329,15 +329,39 @@ class ResumeTest(unittest.TestCase):
         self.assertEqual(self.harness.types(), ["error", "resumed"])
         self.assertEqual((self.harness.data()["try"], self.harness.data()["tries"]), ("1", str(MAX_TRIES)))
 
-    def test_given_the_error_clearing_while_the_resume_is_sent_when_it_is_taken_then_the_resumed_push_names_the_error(self):
+    def test_given_the_errors_changing_while_the_resume_is_sent_when_it_is_taken_then_the_push_names_the_retried_code(self):
+        for codes, pushed in (((), ["error", "resumed"]), ((102,), ["error", "error", "resumed"])):
+            with self.subTest(codes=codes):
+                self.setUp()
+                event, now = error(*codes)
+                self.harness.robot.while_resuming = lambda: self.harness.underTest.report(event, ROBOT, now)
+
+                self.harness.wait(RESUME_DELAY)
+
+                self.assertEqual(self.harness.resumed, [list(ROBOT)])
+                self.assertEqual(self.harness.types(), pushed)
+                self.assertEqual(self.harness.data()["code"], "105")
+
+    def test_given_the_error_cleared_during_the_resume_when_it_comes_back_then_the_next_try_is_five_minutes_after_the_resume(self):
         event, cleared = error()
         self.harness.robot.while_resuming = lambda: self.harness.underTest.report(event, ROBOT, cleared)
-
         self.harness.wait(RESUME_DELAY)
+        self.harness.robot.while_resuming = lambda: None
 
-        self.assertEqual(self.harness.resumed, [list(ROBOT)])
-        self.assertEqual(self.harness.types(), ["error", "resumed"])
-        self.assertEqual(self.harness.data()["code"], "105")
+        self.harness.wait(60)
+        self.harness.feed(error(105))
+        self.harness.wait(RESUME_DELAY - 60)
+
+        self.assertEqual(len(self.harness.resumed), 2)
+
+    def test_given_two_codes_at_once_when_resumed_then_the_first_is_retried_and_named(self):
+        harness = Harness()
+        harness.feed(cleaning(), error(105, 110))
+
+        harness.wait(RESUME_DELAY)
+
+        self.assertEqual(harness.types(), ["error", "error", "resumed"])
+        self.assertEqual((harness.data()["code"], harness.data()["try"]), ("105", "1"))
 
     def test_given_a_pause_reported_after_the_error_when_five_minutes_pass_then_the_job_is_resumed(self):
         self.harness.wait(100)
@@ -371,6 +395,16 @@ class ResumeTest(unittest.TestCase):
         self.assertEqual(self.harness.robot.reads, 2)
         self.assertEqual(self.harness.resumed, [list(ROBOT)])
         self.assertEqual(self.harness.types(), ["error", "resumed"])
+        self.assertEqual(self.harness.data()["try"], "1")
+
+    def test_given_both_tries_used_when_the_robot_reads_as_recharging_then_no_give_up(self):
+        self.harness.wait(RESUME_DELAY)
+        self.harness.wait(RESUME_DELAY)
+        self.harness.robot.motion = "goCharging"
+
+        self.wait_out_every_try()
+
+        self.assertEqual(self.harness.types(), ["error", "resumed", "resumed"])
 
     def test_given_a_brief_working_report_when_the_wait_ends_then_the_reading_still_decides(self):
         self.harness.wait(100)
@@ -431,7 +465,7 @@ class ResumeTest(unittest.TestCase):
         self.harness.wait(RESUME_DELAY)
         self.assertEqual(len(self.harness.resumed), 2)
 
-    def test_given_both_tries_used_when_several_new_codes_come_then_one_push_each_and_one_give_up(self):
+    def test_given_both_tries_used_on_one_code_when_other_codes_come_then_one_push_each_and_a_first_try(self):
         self.harness.wait(RESUME_DELAY)
         self.harness.feed(error(), error(105))
         self.harness.wait(RESUME_DELAY)
@@ -439,20 +473,43 @@ class ResumeTest(unittest.TestCase):
 
         self.harness.feed(error(102, 103, 104))
         self.harness.wait(5)
+        self.assertEqual(self.harness.types()[3:], ["error", "error", "error"])
+        self.harness.wait(RESUME_DELAY)
 
-        self.assertEqual(len(self.harness.resumed), MAX_TRIES)
+        self.assertEqual(len(self.harness.resumed), MAX_TRIES + 1)
+        self.assertEqual(self.harness.types()[6:], ["resumed"])
+        self.assertEqual((self.harness.data()["code"], self.harness.data()["try"]), ("102", "1"))
+
+    def test_given_a_give_up_when_a_new_code_comes_in_the_same_job_then_it_gets_its_own_tries(self):
+        self.wait_out_every_try()
+
+        self.harness.feed(cleaning(motion="pause"), error(105, 110))
+        self.wait_out_every_try()
+
         self.assertEqual(
-            self.harness.types(), ["error", "resumed", "resumed", "error", "error", "error", "gave_up"]
+            self.harness.types(),
+            ["error", "resumed", "resumed", "gave_up", "error", "resumed", "resumed", "gave_up"],
         )
+        codes = [p["message"]["data"]["code"] for p in self.harness.pushes]
+        self.assertEqual(codes[3:], ["105", "110", "110", "110", "110"])
+        self.assertEqual(self.harness.data()["tries"], str(MAX_TRIES))
 
-    def test_given_a_give_up_when_a_new_code_comes_in_the_same_job_then_it_is_pushed_and_no_second_give_up(self):
-        self.wait_out_every_try()
+    def test_given_three_sticks_freed_by_their_resumes_when_the_third_is_another_code_then_it_gets_a_first_try(self):
+        harness = Harness()
+        harness.feed(cleaning())
+        for code in (102, 102, 104):
+            harness.feed(error(code), cleaning(motion="pause"))
+            harness.wait(RESUME_DELAY)
+            harness.feed(cleaning(), error())
+            for minute in range(20):
+                harness.feed(stats(start="1700000100", seconds=60 * minute))
+                harness.wait(60)
 
-        self.harness.feed(error(105, 102))
-        self.wait_out_every_try()
-
-        self.assertEqual(self.harness.types(), ["error", "resumed", "resumed", "gave_up", "error"])
-        self.assertEqual(self.harness.data()["code"], "102")
+        self.assertEqual(harness.types(), ["error", "resumed", "resumed", "error", "resumed"])
+        self.assertEqual(
+            [(p["message"]["data"]["code"], p["message"]["data"].get("try")) for p in harness.pushes],
+            [("102", None), ("102", "1"), ("102", "2"), ("104", None), ("104", "1")],
+        )
 
     def test_given_both_tries_used_when_the_robot_reads_as_working_then_no_give_up(self):
         self.harness.wait(RESUME_DELAY)
@@ -603,6 +660,12 @@ class ResumeSafetyTest(unittest.TestCase):
 
         self.assertEqual(self.harness.resumed, [])
         self.assertEqual(self.harness.types(), ["error", "not_resumed"])
+        self.assertEqual(self.harness.robot.reads, 1)
+
+        self.harness.feed(error(105, 102))
+        self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.types(), ["error", "not_resumed", "error"])
         self.assertEqual(self.harness.robot.reads, 1)
 
     def test_given_the_robot_is_working_when_the_wait_ends_then_no_resume_and_the_error_is_over(self):
@@ -850,6 +913,59 @@ class DockingTest(unittest.TestCase):
         self.assertEqual(harness.robot.sent_home, [list(ROBOT)])
         self.assertEqual(harness.types(), ["finished", "error", "docking"])
         self.assertEqual([p["message"]["data"]["job"] for p in harness.pushes], ["job-2", "job-9", "job-9"])
+
+
+def charging(on=True):
+    return "onChargeState", {"isCharging": int(on), "mode": "slot"}
+
+
+class ChargingTest(unittest.TestCase):
+    """A robot on its charger is left to it: its errors are pushed, never resumed or sent home."""
+
+    def setUp(self):
+        self.harness = Harness()
+        self.harness.feed(cleaning(), stats())
+
+    def test_given_a_mid_job_recharge_when_an_error_comes_on_the_charger_then_only_the_error_push(self):
+        self.harness.feed(cleaning(motion="goCharging"), charging(), cleaning(motion="pause"), error(104))
+
+        for _ in range(MAX_TRIES + 2):
+            self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.types(), ["error"])
+        self.assertEqual(self.harness.robot.reads, 0)
+
+    def test_given_a_check_due_when_the_robot_reached_its_charger_then_the_error_is_over_without_a_push(self):
+        self.harness.feed(error(105), charging())
+
+        self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.robot.reads, 1)
+        self.assertEqual(self.harness.resumed, [])
+        self.assertEqual(self.harness.types(), ["error"])
+
+        self.harness.feed(cleaning(), error(), error(105))
+        self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.resumed, [list(ROBOT)])
+        self.assertEqual(self.harness.data()["try"], "1")
+
+    def test_given_the_robot_off_its_charger_when_an_error_comes_then_it_is_resumed(self):
+        self.harness.feed(charging(), charging(False), error(105))
+
+        self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.resumed, [list(ROBOT)])
+
+    def test_given_a_restart_on_the_charger_when_an_error_comes_then_only_the_error_push(self):
+        self.harness.feed(charging())
+        self.harness.restart()
+
+        self.harness.feed(error(104))
+        self.harness.wait(RESUME_DELAY)
+
+        self.assertEqual(self.harness.types(), ["error"])
+        self.assertEqual(self.harness.robot.reads, 0)
 
 
 class MissedStartTest(unittest.TestCase):

@@ -1,20 +1,4 @@
-"""Turns the robot's reports into pushes, and retries a job that stopped on an error.
-
-What a T9 reports, from a capture of one clean:
-  onCleanInfo_V2  state clean, cleanState.motionState working, cleanState.cid: the job started
-  onStats         area (m²), time (s), start, about once a minute while cleaning
-  onCleanInfo_V2  state goCharging, trigger workComplete: the job finished; idle follows once docked
-  onError         code [0] when there is no error
-A job ending with any other trigger, such as a stop from the app, gets no push. Asked over REST,
-getCleanInfo_V2 names the job cleanState.id instead of cid.
-
-A job is followed in one of two modes: cleaning, retried with a clean resume, and the way back to
-the dock (from goCharging until idle), retried with a new charge order.
-
-The detector only decides. It returns actions (Push, Check, Resume) that the watcher runs outside
-its lock, then reports a Check's reading back through `checked` and a Resume's result through
-`resume_done`.
-"""
+"""Turns the robot's reports into actions (Push, Check, Resume) that the watcher runs outside its lock."""
 
 import json
 import logging
@@ -120,12 +104,14 @@ class Detector:
         self._last_state = state.get("last_state")
         self._last_key = state.get("last_key") or NO_JOB
         self._last_start = state.get("last_start")
+        self._charging = state.get("charging") is True
 
     def report(self, event, robot, data):
         handler = {
             "onCleanInfo_V2": self._clean_info,
             "onStats": self._stats,
             "onError": self._error,
+            "onChargeState": self._charge_state,
         }.get(event)
         if handler is None:
             return []
@@ -175,11 +161,13 @@ class Detector:
         self._save()
         if not ok:
             return []
+        code = job["resume_code"]
         build = push.docking if job["mode"] == DOCKING else push.resumed
-        return [Push(build(key, job["resume_code"], job["tries"], MAX_TRIES, self._at()))]
+        return [Push(build(key, code, self._tries(job, code), MAX_TRIES, self._at()))]
 
     def _decide(self, job, info, battery):
-        if not job["errors"] or LOW_BATTERY & set(job["errors"]):
+        code = self._retried_code(job)
+        if code is None or LOW_BATTERY & set(job["errors"]):
             return []
         if info is None or battery is None:
             log.info("job %s: robot state unread, checked again on the next tick", job["key"])
@@ -192,34 +180,40 @@ class Detector:
             f"state={info.get('state')} trigger={info.get('trigger')} "
             f"motion={motion} id={running} battery={battery}"
         )
+        if self._charging:
+            log.info("job %s: robot is on its charger, left to it (%s)", job["key"], reading)
+            self._clear_errors(job)
+            return []
         if info.get("state") != EXPECTED_STATE[job["mode"]]:
-            return self._not_resumed(job, f"robot is no longer {EXPECTED_STATE[job['mode']]}", reading)
+            why = f"robot is no longer {EXPECTED_STATE[job['mode']]}"
+            return self._not_resumed(job, code, why, reading)
         if not job["id"] and running and running not in self._done:
             job["id"] = running
         if running != job["id"] and (running or job["mode"] == CLEANING):
-            return self._not_resumed(job, "robot runs another job", reading)
+            return self._not_resumed(job, code, "robot runs another job", reading)
         if motion == "working" or (motion == "goCharging" and job["mode"] == CLEANING):
             log.info("job %s: robot is moving again (%s)", job["key"], reading)
             self._clear_errors(job)
             return []
         if motion != "pause":
-            return self._not_resumed(job, "robot is not paused", reading)
-        if job["tries"] >= MAX_TRIES:
-            log.info("job %s: still stuck after %d tries (%s)", job["key"], MAX_TRIES, reading)
-            return self._give_up(job)
+            return self._not_resumed(job, code, "robot is not paused", reading)
+        tries = self._tries(job, code)
+        if tries >= MAX_TRIES:
+            log.info("job %s: still stuck on %s after %d tries (%s)", job["key"], code, tries, reading)
+            return self._give_up(job, code)
         if battery < MIN_BATTERY:
             log.info("job %s: battery too low to retry (%s)", job["key"], reading)
             job["no_resume"] = True
-            return [Push(push.low_battery(job["key"], job["errors"][0], battery, self._at()))]
-        job["tries"] += 1
+            return [Push(push.low_battery(job["key"], code, battery, self._at()))]
+        job["tries"][str(code)] = tries + 1
         job["busy"] = True
-        job["resume_code"] = job["errors"][0]
+        job["resume_code"] = code
         return [Resume(job["key"], tuple(job["robot"]), dock=job["mode"] == DOCKING)]
 
-    def _not_resumed(self, job, why, reading):
+    def _not_resumed(self, job, code, why, reading):
         log.info("job %s: %s, no resume (%s)", job["key"], why, reading)
         job["no_resume"] = True
-        return [Push(push.not_resumed(job["key"], job["errors"][0], self._at()))]
+        return [Push(push.not_resumed(job["key"], code, self._at()))]
 
     def _check(self, job):
         if job["no_resume"]:
@@ -263,6 +257,8 @@ class Detector:
             job["id"] = cid
         job["seen"] = self._now()
         job["motion"] = motion
+        if motion == "working":
+            self._charging = False
         if motion not in KNOWN_MOTIONS:
             log.info("unknown motion state %s", motion)
         return []
@@ -317,8 +313,6 @@ class Detector:
         return []
 
     def _starts_a_job(self, start):
-        """Stats with no job start one, unless they belong to a job that already ended: one whose start
-        is in the jobs notified, or no newer than the last job's start (or end, if it had none)."""
         if start and self._start_key(start) in self._done:
             return False
         if self._last_state not in ENDED:
@@ -342,12 +336,19 @@ class Detector:
         fresh = [c for c in new if c not in job["pushed"]]
         job["pushed"] = job["pushed"] + fresh
         actions = [Push(push.error(job["key"], code, self._at())) for code in fresh]
+        code = self._retried_code(job)
         resumable = not (LOW_BATTERY & set(job["errors"])) and not self._silent(job)
         waiting = job["resume_at"] is not None or job["check_at"] is not None or job["busy"]
-        if resumable and not waiting and not job["gave_up"]:
-            delay = 0 if job["tries"] >= MAX_TRIES else RESUME_DELAY
+        if self._charging:
+            log.info("job %s: error %s on the charger, pushed without a resume", job["key"], new)
+        elif code is not None and resumable and not waiting:
+            delay = 0 if self._tries(job, code) >= MAX_TRIES else RESUME_DELAY
             job["resume_at"] = self._now() + delay
         return actions
+
+    def _charge_state(self, robot, data):
+        self._charging = data.get("isCharging") == 1
+        return []
 
     def _loose_error(self, codes):
         if not codes:
@@ -359,11 +360,17 @@ class Detector:
             log.info("error %s with no job running, pushed without a resume", new)
         return [Push(push.error(self._last_key, code, self._at())) for code in new]
 
-    def _give_up(self, job):
-        if job["gave_up"]:
-            return []
-        job["gave_up"] = True
-        return [Push(push.gave_up(job["key"], job["errors"][0], MAX_TRIES, self._at()))]
+    def _give_up(self, job, code):
+        job["gave_up"] = job["gave_up"] + [code]
+        return [Push(push.gave_up(job["key"], code, self._tries(job, code), self._at()))]
+
+    @staticmethod
+    def _retried_code(job):
+        return next((c for c in job["errors"] if c not in job["gave_up"]), None)
+
+    @staticmethod
+    def _tries(job, code):
+        return job["tries"].get(str(code), 0)
 
     def _silent(self, job):
         return self._now() - job["seen"] >= JOB_SILENCE
@@ -390,11 +397,11 @@ class Detector:
             "errors": [],
             "pushed": [],
             "resume_code": None,
-            "tries": 0,
+            "tries": {},
             "resume_at": None,
             "check_at": None,
             "busy": False,
-            "gave_up": False,
+            "gave_up": [],
             "no_resume": False,
         }
 
@@ -424,5 +431,6 @@ class Detector:
                 "last_state": self._last_state,
                 "last_key": self._last_key,
                 "last_start": self._last_start,
+                "charging": self._charging,
             }
         )
