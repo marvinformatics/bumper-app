@@ -34,7 +34,8 @@ import java.util.Locale
 
 /**
  * Adds or edits one schedule; every change goes to the robot only when saved, and the dialog stays
- * open until the robot takes it. Rooms can be picked only on the map the schedule belongs to.
+ * open until the robot takes it. Rooms can be picked only on the map the schedule belongs to; a
+ * stored schedule that names no map counts as another map's.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -45,7 +46,8 @@ fun ScheduleDialog(schedule: Schedule, state: UiState, session: Session, onDismi
   val context = LocalContext.current
   val known = schedule.wholeHouse || schedule.type == Schedule.ROOMS
   val map = state.map?.map
-  val roomsHere = map != null && (schedule.mid.isEmpty() || schedule.mid == map.mid)
+  val roomsHere =
+      map != null && (schedule.mid == map.mid || (schedule.sid.isEmpty() && schedule.mid.isEmpty()))
   val visible = map?.rooms.orEmpty().map { it.mssid }
   val saving = schedule.sid in state.schedulesSaving
   LaunchedEffect(Unit) { session.loadMap() }
@@ -147,7 +149,7 @@ fun ScheduleDialog(schedule: Schedule, state: UiState, session: Session, onDismi
               state.mapLoading -> Text(stringResource(R.string.map_loading))
               state.mapError != null -> {
                 Text(Labels.of(context, state.mapError))
-                TextButton(onClick = { session.loadMap(force = true) }) {
+                TextButton(onClick = { session.loadMap(force = true) }, enabled = !saving) {
                   Text(stringResource(R.string.retry))
                 }
               }

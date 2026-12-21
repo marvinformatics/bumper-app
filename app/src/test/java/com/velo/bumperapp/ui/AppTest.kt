@@ -73,7 +73,16 @@ abstract class AppTest {
     waitFor(R.string.home_clean_all)
   }
 
-  @After fun stopSession() = scope.cancel()
+  /**
+   * Stops the session, then lets Compose finish what the session's last answers started. Compose's
+   * main dispatcher outlives the test; work it still has queued when Robolectric resets the main
+   * looper leaves it waiting for good, and the next test in this JVM never recomposes.
+   */
+  @After
+  fun stopSession() {
+    scope.cancel()
+    compose.waitForIdle()
+  }
 
   protected fun text(@StringRes id: Int) = compose.onNodeWithText(activity.getString(id))
 

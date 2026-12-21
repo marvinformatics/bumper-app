@@ -206,10 +206,37 @@ class ScheduleEditingTest : AppTest() {
     compose
         .onNodeWithText(activity.getString(R.string.schedule_time), substring = true)
         .assertIsNotEnabled()
+    text(R.string.schedule_save).assertIsNotEnabled()
+    text(R.string.schedule_delete).assertIsNotEnabled()
     val switches = compose.onAllNodes(isToggleable()).fetchSemanticsNodes()
     assertThat(switches).hasSize(2)
     assertThat(switches).allMatch { SemanticsProperties.Disabled in it.config }
     writeGate!!.countDown()
+  }
+
+  @Test
+  fun givenANewScheduleBeingAdded_whenCancelIsTapped_thenItsControlsAreDisabledAndTheEditorStays() {
+    writeGate = CountDownLatch(1)
+    text(R.string.schedule_add).performClick()
+    text(R.string.schedule_save).performClick()
+    waitUntil { session.state.value.schedulesSaving.isNotEmpty() }
+
+    compose.onNodeWithText("Sun").assertIsNotEnabled()
+    text(R.string.clean_type_auto).assertIsNotEnabled()
+    text(R.string.schedule_save).assertIsNotEnabled()
+    text(R.string.cancel).performClick()
+
+    text(R.string.schedule_new).assertExists()
+    writeGate!!.countDown()
+  }
+
+  @Test
+  fun givenAStoredScheduleThatNamesNoMap_whenOpened_thenItsRoomsCannotBePicked() {
+    reloadWith(NO_MAP)
+    open("04:20")
+
+    waitFor(R.string.schedule_other_map_whole)
+    text(R.string.clean_type_rooms).assertIsNotEnabled()
   }
 
   @Test
@@ -293,6 +320,10 @@ class ScheduleEditingTest : AppTest() {
         """{"enable":1,"trigger":"app","sid":"17000000000013","state":0,"repeat":"1111111",
           "hour":7,"minute":30,"mid":"mid-other","mapNickName":"Map B","index":2,
           "content":{"name":"clean",
+          "jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}}"""
+    const val NO_MAP =
+        """{"enable":1,"trigger":"app","sid":"17000000000014","state":0,"repeat":"1111111",
+          "hour":4,"minute":20,"mid":"","index":1,"content":{"name":"clean",
           "jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}}"""
     const val NO_SID =
         """{"enable":1,"trigger":"app","state":0,"repeat":"1111111","hour":8,"minute":45,
