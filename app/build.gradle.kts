@@ -51,8 +51,10 @@ fun versionCodeOf(version: String): Int {
           ?: throw GradleException("Version $version is not <major>.<minor>.<patch>[-rc.<n>]")
   val (major, minor, patch) = parts.subList(1, 4).map(String::toInt)
   val candidate = parts[5].toIntOrNull() ?: 99
-  if (minor > 99 || patch > 99 || (parts[5].isNotEmpty() && candidate !in 1..98)) {
-    throw GradleException("Version $version needs minor and patch up to 99 and rc.1 to rc.98")
+  if (major > 2099 || minor > 99 || patch > 99 || (parts[5].isNotEmpty() && candidate !in 1..98)) {
+    throw GradleException(
+        "Version $version needs major up to 2099, minor and patch up to 99 and rc.1 to rc.98"
+    )
   }
   return major * 1_000_000 + minor * 10_000 + patch * 100 + candidate
 }

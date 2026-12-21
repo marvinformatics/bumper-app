@@ -20,9 +20,13 @@ keytool -genkeypair -keystore <keystore.p12> -storetype PKCS12 -alias <alias> \
   -storepass:file <password-file> -keypass:file <password-file>
 ```
 
+An existing PKCS12 keystore works whatever its file name, `.jks` included; `keytool -list -keystore <file>` shows `Keystore type: PKCS12`. The `tr -d '\n…'` above leaves the password file without a trailing newline, and any password file used below must have none: `gh secret set` stores the newline as part of the password.
+
 The certificate ships inside every APK, so it is public: keep the DN free of personal details. Keep the keystore and its password backed up. Android only installs an update signed with the same key, so if the key is lost, every Obtainium user must uninstall the app, losing its settings, and install it again.
 
 ### The `release` environment
+
+Run the `gh api` calls below inside the clone, where gh fills `{owner}/{repo}` from the git remote; elsewhere, write `marvinformatics/bumper-app` instead.
 
 Only the job that signs a release can read the secrets. It runs in the `release` environment, which deploys only from tags matching `v*`:
 
@@ -41,7 +45,33 @@ gh secret set --env release BUMPER_KEY_PASSWORD < <password-file>
 gh secret set --env release BUMPER_KEY_ALIAS --body <alias>
 ```
 
+Without a password file, leave out the redirect and gh prompts for the value without echoing it:
+
+```sh
+gh secret set --env release BUMPER_KEYSTORE_PASSWORD
+gh secret set --env release BUMPER_KEY_PASSWORD
+```
+
 In PKCS12 the key's password is the keystore's. `gh secret list --env release` shows the four names, and `gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies'` shows the `v*` tag policy.
+
+### The tag ruleset
+
+Only admins may create, move or delete `v*` tags, so a release tag can't be made or rewritten by anyone else. The ruleset already exists for this repository ("Release tags"); a fresh fork creates it with:
+
+```sh
+gh api -X POST 'repos/{owner}/{repo}/rulesets' --input - <<'EOF'
+{
+  "name": "Release tags",
+  "target": "tag",
+  "enforcement": "active",
+  "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+  "rules": [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}],
+  "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}]
+}
+EOF
+```
+
+`actor_id` 5 is the repository admin role. `gh api 'repos/{owner}/{repo}/rulesets'` lists it.
 
 ## Cutting a release
 
@@ -63,7 +93,7 @@ In PKCS12 the key's password is the keystore's. `gh secret list --env release` s
 
 The workflow refuses, without attaching anything, when:
 
-- the tag is not one of the two forms (minor and patch up to 99, `n` from 1 to 98, matching the [versionCode](building.md#versions-and-release-signing) range), or the pre-release flag does not match it;
+- the tag is not one of the two forms (major up to 2099, minor and patch up to 99, `n` from 1 to 98; `.github/scripts/release-tag.sh`, tested by `release-tag-test.sh` in every pull request, matching the [versionCode](building.md#versions-and-release-signing) range), or the pre-release flag does not match it;
 - `main`'s newest push build is not finished and green;
 - the tagged commit is not covered by that build (below);
 - a secret is missing, or the APK is not signed with ECDSA P-256 using schemes v2 and v3.
@@ -86,4 +116,4 @@ Obtainium skips pre-releases unless the app's **Include prereleases** option is 
 
 ## Pull requests
 
-On every pull request the workflow dry-runs. It tests the commit check, then checks `main`'s tip as `v0.0.1-rc.1` would be checked, turning each refusal into a warning, since `main` may be mid-build. Its `dry-run` job builds the release APK with a throwaway key generated in the job, checks the signature, and uploads the APK as a workflow artifact. It runs outside the `release` environment and never references the signing secrets. It never touches a release.
+On every pull request the workflow dry-runs. It tests the tag and commit checks, then checks `main`'s tip as `v0.0.1-rc.1` would be checked, turning each refusal into a warning, since `main` may be mid-build. Its `dry-run` job builds the release APK with a throwaway key generated in the job, checks the signature, uploads the APK as a workflow artifact, and checks that the build accepts version `2099.99.99` and refuses `2100.0.0`. It runs outside the `release` environment and never references the signing secrets. It never touches a release.
