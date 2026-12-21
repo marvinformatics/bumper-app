@@ -19,7 +19,7 @@ JAVA_HOME=<jdk21> ./gradlew spotlessApply   # format Kotlin with ktfmt
 JAVA_HOME=<jdk21> ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Unit tests are classes named `*Test` under `app/src/test`. They never touch the network. Most are JUnit 5. The Compose UI tests, such as `BackNavigationTest`, are JUnit 4 classes that drive the real composables under Robolectric with `@RunWith(AppTestRunner::class)`, which keeps the app's own XZ in the sandbox. They run on the same JUnit Platform through `junit-vintage-engine`. There are no integration or instrumented tests yet.
+Unit tests are classes named `*Test` under `app/src/test`. They never touch the network. Most are JUnit 5. The Compose UI tests, such as `BackNavigationTest`, are JUnit 4 classes that drive the real composables under Robolectric with `@RunWith(AppTestRunner::class)`, which keeps the app's own XZ in the sandbox. Their base class `AppTest` runs the fake robot's calls on an `IdlingDispatcher` that Compose's test rule waits for, so a test settles until the app is idle instead of polling against a clock. They run on the same JUnit Platform through `junit-vintage-engine`. There are no integration or instrumented tests yet.
 
 Robolectric doesn't download its Android SDK jar: the `robolectricSdk` configuration resolves it through Gradle, so it's verified like any other dependency, and the tests read it from `robolectric.dependency.dir`. The jar's version must match what the Robolectric release maps to `compileSdk`, so bump `robolectric` and `robolectricAndroidAll` in `gradle/libs.versions.toml` together.
 
