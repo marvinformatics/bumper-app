@@ -1,6 +1,10 @@
 pluginManagement {
   repositories {
     google()
+    exclusiveContent {
+      forRepository { mavenCentral() }
+      filter { includeGroupByRegex("org\\.jetbrains\\.kotlin.*") }
+    }
     mavenCentral()
     gradlePluginPortal()
   }

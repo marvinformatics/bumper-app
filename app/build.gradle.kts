@@ -1,3 +1,4 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -48,7 +49,14 @@ tasks.withType<Test>().configureEach {
 tasks.register("resolveDependencies") {
   description = "Downloads every dependency of this project, so CI can fill its cache once."
   val resolvable = configurations.filter { it.isCanBeResolved }
-  doLast { resolvable.forEach { it.incoming.artifactView { lenient(true) }.files.files } }
+  doLast {
+    resolvable.forEach { configuration ->
+      configuration.incoming
+          .artifactView { componentFilter { it is ModuleComponentIdentifier } }
+          .files
+          .files
+    }
+  }
 }
 
 dependencies {
@@ -71,5 +79,6 @@ dependencies {
   testImplementation(platform(libs.junit.bom))
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.assertj)
+  testImplementation(libs.coroutines.test)
   testRuntimeOnly(libs.junit.launcher)
 }

@@ -29,7 +29,7 @@ import com.velo.bumperapp.model.Water
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modifier) {
+fun HomeScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
   val context = LocalContext.current
   val status = state.status
   val activity = status?.activity ?: Activity.UNKNOWN
@@ -65,26 +65,26 @@ fun HomeScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Mod
     }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(onClick = viewModel::cleanAll, enabled = !activity.busy) {
+      Button(onClick = session::cleanAll, enabled = !activity.busy) {
         Text(stringResource(R.string.home_clean_all))
       }
       if (activity == Activity.PAUSED) {
-        Button(onClick = viewModel::resume) { Text(stringResource(R.string.home_resume)) }
+        Button(onClick = session::resume) { Text(stringResource(R.string.home_resume)) }
       } else {
-        FilledTonalButton(onClick = viewModel::pause, enabled = activity == Activity.CLEANING) {
+        FilledTonalButton(onClick = session::pause, enabled = activity == Activity.CLEANING) {
           Text(stringResource(R.string.home_pause))
         }
       }
-      FilledTonalButton(onClick = viewModel::stop, enabled = activity.busy) {
+      FilledTonalButton(onClick = session::stop, enabled = activity.busy) {
         Text(stringResource(R.string.home_stop))
       }
       FilledTonalButton(
-          onClick = viewModel::returnToDock,
+          onClick = session::returnToDock,
           enabled = activity != Activity.DOCKED && activity != Activity.CHARGING,
       ) {
         Text(stringResource(R.string.home_dock))
       }
-      FilledTonalButton(onClick = viewModel::locate) { Text(stringResource(R.string.home_locate)) }
+      FilledTonalButton(onClick = session::locate) { Text(stringResource(R.string.home_locate)) }
     }
 
     settings?.suction?.let { current ->
@@ -93,7 +93,7 @@ fun HomeScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Mod
           Suction.entries,
           current,
           { stringResource(Labels.of(it)) },
-          viewModel::setSuction,
+          session::setSuction,
       )
     }
     settings?.water?.let { current ->
@@ -102,7 +102,7 @@ fun HomeScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Mod
           Water.entries,
           current,
           { stringResource(Labels.of(it)) },
-          viewModel::setWater,
+          session::setWater,
           enabled = settings.mopAttached,
       )
       if (!settings.mopAttached) {
@@ -115,7 +115,7 @@ fun HomeScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Mod
           listOf(1, 2),
           current,
           { "$it" },
-          viewModel::setPasses,
+          session::setPasses,
       )
     }
   }

@@ -40,16 +40,16 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.map.Geometry
+import com.velo.bumperapp.map.MapCamera
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Viewport
 import kotlin.math.abs
@@ -79,12 +79,14 @@ private val ROBOT = Color(0xFF1F5FBF)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MapScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modifier) {
-  LaunchedEffect(state.device) { viewModel.loadMap() }
+fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
+  LaunchedEffect(state.device) { session.loadMap() }
   val ui = state.map
   var mode by rememberSaveable { mutableStateOf(MapMode.ROOMS) }
-  var selected by rememberSaveable { mutableStateOf(setOf<String>()) }
-  var rectangle by remember { mutableStateOf<Pair<PointMm, PointMm>?>(null) }
+  val mid = ui?.map?.mid
+  var picked by rememberSaveable(mid) { mutableStateOf(setOf<String>()) }
+  val selected = ui?.map?.rooms.orEmpty().map { it.mssid }.filterTo(mutableSetOf()) { it in picked }
+  var rectangle by remember(mid) { mutableStateOf<Pair<PointMm, PointMm>?>(null) }
   var renaming by remember { mutableStateOf<String?>(null) }
   var deleting by remember { mutableStateOf<String?>(null) }
 
@@ -103,7 +105,7 @@ fun MapScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modi
             label = { Text(stringResource(it.label)) },
         )
       }
-      TextButton(onClick = { viewModel.loadMap(force = true) }) {
+      TextButton(onClick = { session.loadMap(force = true) }) {
         Text(stringResource(R.string.map_reload))
       }
     }
@@ -134,7 +136,7 @@ fun MapScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modi
                       ui.map.rooms
                           .find { Geometry.contains(it.polygon, point) }
                           ?.let { room ->
-                            selected =
+                            picked =
                                 if (room.mssid in selected) selected - room.mssid
                                 else selected + room.mssid
                           }
@@ -162,7 +164,7 @@ fun MapScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modi
       val area = rectangle
       when (mode) {
         MapMode.ROOMS -> {
-          Button(enabled = selected.isNotEmpty(), onClick = { viewModel.cleanRooms(selected) }) {
+          Button(enabled = selected.isNotEmpty(), onClick = { session.cleanRooms(selected) }) {
             Text(stringResource(R.string.map_clean_selected, selected.size))
           }
           if (selected.size == 1) {
@@ -175,7 +177,7 @@ fun MapScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modi
             Button(
                 enabled = area != null,
                 onClick = {
-                  area?.let { viewModel.cleanZone(it.first, it.second) }
+                  area?.let { session.cleanZone(it.first, it.second) }
                   rectangle = null
                 },
             ) {
@@ -185,7 +187,7 @@ fun MapScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modi
             Button(
                 enabled = area != null,
                 onClick = {
-                  area?.let { viewModel.addNoGoZone(it.first, it.second) }
+                  area?.let { session.addNoGoZone(it.first, it.second) }
                   rectangle = null
                 },
             ) {
@@ -207,7 +209,7 @@ fun MapScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modi
         confirmButton = {
           TextButton(
               onClick = {
-                viewModel.renameRoom(mssid, name)
+                session.renameRoom(mssid, name)
                 renaming = null
               }
           ) {
@@ -227,7 +229,7 @@ fun MapScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modi
         confirmButton = {
           TextButton(
               onClick = {
-                viewModel.deleteNoGoZone(mssid)
+                session.deleteNoGoZone(mssid)
                 deleting = null
               }
           ) {
@@ -255,13 +257,10 @@ private fun MapCanvas(
   val textMeasurer = rememberTextMeasurer()
   val labelStyle =
       MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = Color(0xFF1D1D1F))
-  var view by remember(frame) { mutableStateOf<Viewport?>(null) }
+  val camera = remember { MapCamera() }
   var dragging by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
-  val currentFrame by rememberUpdatedState(frame)
   val currentOnTap by rememberUpdatedState(onTap)
   val currentOnRectangle by rememberUpdatedState(onRectangle)
-
-  fun Viewport.toMm(screen: Offset) = toMm(currentFrame, screen.x, screen.y)
 
   fun Viewport.toScreen(p: PointMm) = toScreen(frame, p).let { Offset(it.x, it.y) }
 
@@ -276,20 +275,13 @@ private fun MapCanvas(
             val event = awaitPointerEvent()
             val pressed = event.changes.filter { it.pressed }
             if (pressed.isEmpty()) break
-            val current = view
-            if (current != null && pressed.size > 1) {
+            if (pressed.size > 1) {
               multiTouch = true
               dragging = null
-              val zoom = event.calculateZoom()
               val centroid = event.calculateCentroid()
               val pan = event.calculatePan()
-              view =
-                  Viewport(
-                      current.scale * zoom,
-                      centroid.x - (centroid.x - current.offsetX) * zoom + pan.x,
-                      centroid.y - (centroid.y - current.offsetY) * zoom + pan.y,
-                  )
-            } else if (current != null && !multiTouch) {
+              camera.pinch(event.calculateZoom(), centroid.x, centroid.y, pan.x, pan.y)
+            } else if (!multiTouch) {
               val position = pressed.first().position
               if ((position - start).getDistance() > viewConfiguration.touchSlop) moved = true
               if (moved) {
@@ -297,12 +289,7 @@ private fun MapCanvas(
                   dragging = start to position
                 } else {
                   val delta = position - last
-                  view =
-                      current.copy(
-                          current.scale,
-                          current.offsetX + delta.x,
-                          current.offsetY + delta.y,
-                      )
+                  camera.pan(delta.x, delta.y)
                 }
               }
               last = position
@@ -310,25 +297,24 @@ private fun MapCanvas(
             event.changes.forEach { it.consume() }
           }
           dragging = null
-          val current = view ?: return@awaitEachGesture
+          val a = camera.toMm(start.x, start.y) ?: return@awaitEachGesture
+          val b = camera.toMm(last.x, last.y) ?: return@awaitEachGesture
           when {
             multiTouch -> {}
-            !moved -> currentOnTap(current.toMm(start))
-            mode.drawsRectangle -> currentOnRectangle(current.toMm(start), current.toMm(last))
+            !moved -> currentOnTap(a)
+            mode.drawsRectangle -> currentOnRectangle(a, b)
           }
         }
       }
   ) {
-    val viewport = view ?: Viewport.fit(frame, size.width, size.height).also { view = it }
+    val viewport = camera.layout(frame, size.width, size.height)
     fun toScreen(p: PointMm) = viewport.toScreen(p)
-    val scale = viewport.scale
-    val offset = Offset(viewport.offsetX, viewport.offsetY)
-    drawImage(
-        ui.image,
-        dstOffset = IntOffset(offset.x.toInt(), offset.y.toInt()),
-        dstSize = IntSize((frame.width * scale).toInt(), (frame.height * scale).toInt()),
-        filterQuality = FilterQuality.None,
-    )
+    withTransform({
+      translate(viewport.offsetX, viewport.offsetY)
+      scale(viewport.scale, viewport.scale, pivot = Offset.Zero)
+    }) {
+      drawImage(ui.image, filterQuality = FilterQuality.None)
+    }
     ui.map.rooms.forEachIndexed { index, room ->
       val color =
           ROOM_COLORS[room.mssid.toIntOrNull()?.mod(ROOM_COLORS.size) ?: index % ROOM_COLORS.size]

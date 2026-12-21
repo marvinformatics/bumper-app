@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    setContent { BumperTheme { App(viewModel) } }
+    setContent { BumperTheme { App(viewModel.session) } }
   }
 }
 
@@ -62,20 +62,20 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun App(viewModel: AppViewModel) {
-  val state by viewModel.state.collectAsStateWithLifecycle()
+private fun App(session: Session) {
+  val state by session.state.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val snackbar = remember { SnackbarHostState() }
   var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
 
-  LifecycleStartEffect(viewModel) {
-    viewModel.setForeground(true)
-    onStopOrDispose { viewModel.setForeground(false) }
+  LifecycleStartEffect(session) {
+    session.setForeground(true)
+    onStopOrDispose { session.setForeground(false) }
   }
 
   LaunchedEffect(state.message) {
     val message = state.message ?: return@LaunchedEffect
-    viewModel.messageShown()
+    session.messageShown()
     snackbar.showSnackbar(
         when (message) {
           is Message.Failure -> Labels.of(context, message.reason)
@@ -92,7 +92,7 @@ private fun App(viewModel: AppViewModel) {
             title = { Text(device?.label ?: stringResource(R.string.connection_title)) },
             actions = {
               if (device != null && !state.editingConnection) {
-                IconButton(onClick = { viewModel.editConnection(true) }) {
+                IconButton(onClick = { session.editConnection(true) }) {
                   Icon(Icons.Filled.Edit, stringResource(R.string.connection_change))
                 }
               }
@@ -116,12 +116,12 @@ private fun App(viewModel: AppViewModel) {
   ) { padding ->
     val modifier = Modifier.padding(padding)
     if (device == null || state.editingConnection) {
-      ConnectionScreen(state, viewModel, modifier)
+      ConnectionScreen(state, session, modifier)
     } else {
       when (tab) {
-        Tab.HOME -> HomeScreen(state, viewModel, modifier)
-        Tab.MAP -> MapScreen(state, viewModel, modifier)
-        Tab.SETTINGS -> SettingsScreen(state, viewModel, modifier)
+        Tab.HOME -> HomeScreen(state, session, modifier)
+        Tab.MAP -> MapScreen(state, session, modifier)
+        Tab.SETTINGS -> SettingsScreen(state, session, modifier)
       }
     }
   }

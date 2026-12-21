@@ -2,7 +2,6 @@ package com.velo.bumperapp.bumper
 
 import com.google.gson.JsonObject
 import com.velo.bumperapp.bumper.BumperException.Reason
-import com.velo.bumperapp.map.MapGrid
 import com.velo.bumperapp.map.TestLzma
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
@@ -16,25 +15,9 @@ class MalformedResponseTest {
   private fun robot(answer: (String, JsonObject) -> Pair<Int, String>) =
       Robot(FakeBumper(answer).client(), FakeBumper.DEVICE, Dispatchers.Unconfined)
 
-  /** A one-piece map with one room and no no-go zones; `override` replaces single answers. */
+  /** [FakeBumper.map], with `override` replacing single answers. */
   private fun map(override: (String, JsonObject) -> String?): Robot = robot { name, data ->
-    val replaced = override(name, data)
-    if (replaced != null) return@robot FakeBumper.ok(replaced)
-    val piece = TestLzma.ecovacs(TestLzma.piece { _, _ -> MapGrid.FLOOR })
-    val crcs = List(64) { if (it == 0) "42" else Robot.EMPTY_PIECE }.joinToString(",")
-    FakeBumper.ok(
-        when (name) {
-          "getCachedMapInfo" -> """{"info":[{"mid":"mid-1","using":1}]}"""
-          "getMajorMap" -> """{"value":"$crcs"}"""
-          "getMinorMap" -> """{"pieceValue":"$piece"}"""
-          "getMapSet" -> """{"subsets":[{"mssid":"1"}]}"""
-          "getMapSubSet" ->
-              if (data.get("type").asString == "ar") """{"value":"0,0;1000,0;1000,1000"}"""
-              else """{"value":"[0,0,0,100,100,100,100,0]"}"""
-          "getPos_V2" -> """{"deebotPos":{"invalid":1},"chargePos":[]}"""
-          else -> "{}"
-        }
-    )
+    FakeBumper.ok(override(name, data) ?: FakeBumper.map(name, data) ?: "{}")
   }
 
   private fun assertBadResponse(block: suspend () -> Unit) {

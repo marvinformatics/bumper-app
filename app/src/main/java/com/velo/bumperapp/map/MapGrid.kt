@@ -110,6 +110,15 @@ data class Viewport(val scale: Float, val offsetX: Float, val offsetY: Float) {
     return ImagePoint(offsetX + image.x * scale, offsetY + image.y * scale)
   }
 
+  /** Zooms by `zoom` around the screen point (x, y), keeping the scale within `limits`. */
+  fun zoomed(zoom: Float, x: Float, y: Float, limits: ClosedFloatingPointRange<Float>): Viewport {
+    val target = (scale * zoom).coerceIn(limits)
+    val applied = target / scale
+    return Viewport(target, x - (x - offsetX) * applied, y - (y - offsetY) * applied)
+  }
+
+  fun panned(dx: Float, dy: Float) = copy(offsetX = offsetX + dx, offsetY = offsetY + dy)
+
   companion object {
     /** The viewport that fits the whole frame in a `width` × `height` view, centred. */
     fun fit(frame: MapFrame, width: Float, height: Float): Viewport {

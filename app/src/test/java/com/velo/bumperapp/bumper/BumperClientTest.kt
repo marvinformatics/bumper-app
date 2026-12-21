@@ -2,6 +2,7 @@ package com.velo.bumperapp.bumper
 
 import com.velo.bumperapp.bumper.BumperException.Reason
 import com.velo.bumperapp.model.Server
+import java.io.IOException
 import java.util.Base64
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -59,6 +60,23 @@ class BumperClientTest {
     val expected = "Basic " + Base64.getEncoder().encodeToString("user:secret".toByteArray())
     assertThat(fake.requests.single().headers()["Authorization"]).containsExactly(expected)
     assertThat(fake.requests.single().url()).isEqualTo("http://bumper.test/api/appsvr/app.do")
+  }
+
+  @Test
+  fun givenConnectionFails_whenSent_thenUnreachable() {
+    val fake = FakeBumper { _, _ -> throw IOException("connection refused") }
+
+    assertThatThrownBy { fake.client().devices() }
+        .isInstanceOfSatisfying(BumperException::class.java) {
+          assertThat(it.reason).isEqualTo(Reason.Unreachable("connection refused"))
+        }
+  }
+
+  @Test
+  fun givenPassword_whenServerPrinted_thenPasswordIsMasked() {
+    val underTest = Server("http://bumper.test", "user", "secret").toString()
+
+    assertThat(underTest).isEqualTo("Server(url=http://bumper.test, user=user, password=***)")
   }
 
   @Test

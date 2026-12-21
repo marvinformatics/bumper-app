@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,10 +33,10 @@ import com.velo.bumperapp.R
 import com.velo.bumperapp.model.Server
 
 @Composable
-fun ConnectionScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modifier) {
+fun ConnectionScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
   var url by rememberSaveable { mutableStateOf(state.server?.url.orEmpty()) }
   var user by rememberSaveable { mutableStateOf(state.server?.user.orEmpty()) }
-  var password by rememberSaveable { mutableStateOf(state.server?.password.orEmpty()) }
+  var password by remember { mutableStateOf(state.server?.password.orEmpty()) }
   val validUrl = url.trim().let { it.startsWith("http://") || it.startsWith("https://") }
 
   Column(
@@ -84,12 +85,12 @@ fun ConnectionScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier
     ) {
       Button(
           enabled = validUrl && !state.connecting,
-          onClick = { viewModel.connect(Server(url.trim(), user.trim(), password)) },
+          onClick = { session.connect(Server(url.trim(), user.trim(), password)) },
       ) {
         Text(stringResource(R.string.connection_connect))
       }
       if (state.device != null) {
-        TextButton(onClick = { viewModel.editConnection(false) }) {
+        TextButton(onClick = { session.editConnection(false) }) {
           Text(stringResource(R.string.cancel))
         }
       }
@@ -117,7 +118,7 @@ fun ConnectionScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier
             leadingContent = {
               RadioButton(selected = device.did == state.device?.did, onClick = null)
             },
-            modifier = Modifier.clickable { viewModel.select(device) },
+            modifier = Modifier.clickable { session.select(device) },
         )
       }
     }

@@ -2,6 +2,8 @@ package com.velo.bumperapp.bumper
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.velo.bumperapp.map.MapGrid
+import com.velo.bumperapp.map.TestLzma
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.Server
 import feign.Client
@@ -48,6 +50,24 @@ class FakeBumper(private val answer: (String, JsonObject) -> Pair<Int, String>) 
 
     fun ok(data: String) =
         200 to """{"ret":"ok","resp":{"body":{"code":0,"msg":"ok","data":$data}}}"""
+
+    /** The data of a one-piece map with one room and one no-go zone, or null for other commands. */
+    fun map(name: String, data: JsonObject): String? =
+        when (name) {
+          "getCachedMapInfo" -> """{"info":[{"mid":"mid-1","using":1}]}"""
+          "getMajorMap" -> {
+            val crcs = List(64) { if (it == 0) "42" else Robot.EMPTY_PIECE }
+            """{"value":"${crcs.joinToString(",")}"}"""
+          }
+          "getMinorMap" ->
+              """{"pieceValue":"${TestLzma.ecovacs(TestLzma.piece { _, _ -> MapGrid.FLOOR })}"}"""
+          "getMapSet" -> """{"subsets":[{"mssid":"1"}]}"""
+          "getMapSubSet" ->
+              if (data.get("type").asString == "ar") """{"value":"0,0;1000,0;1000,1000"}"""
+              else """{"value":"[0,0,0,100,100,100,100,0]"}"""
+          "getPos_V2" -> """{"deebotPos":{"invalid":1},"chargePos":[]}"""
+          else -> null
+        }
 
     fun body(request: Request): JsonObject =
         JsonParser.parseString(String(request.body())).asJsonObject

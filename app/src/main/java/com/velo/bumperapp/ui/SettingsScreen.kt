@@ -38,10 +38,11 @@ import com.velo.bumperapp.model.Schedule
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier = Modifier) {
-  LaunchedEffect(state.device) { viewModel.refreshOverview() }
+fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
+  LaunchedEffect(state.device) { session.refreshOverview() }
   val overview = state.overview
   var resetting by remember { mutableStateOf<Consumable?>(null) }
   var editingTime by remember { mutableStateOf<Boolean?>(null) }
@@ -55,7 +56,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier =
 
     settings.dnd?.let { dnd ->
       Toggle(stringResource(R.string.settings_dnd), null, dnd.enabled) {
-        viewModel.setDnd(dnd.copy(enabled = it))
+        session.setDnd(dnd.copy(enabled = it))
       }
       Row(
           Modifier.padding(horizontal = 16.dp),
@@ -77,7 +78,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier =
             Slider(
                 value = value,
                 onValueChange = { value = it },
-                onValueChangeFinished = { viewModel.setVolume(value.toInt()) },
+                onValueChangeFinished = { session.setVolume(value.roundToInt()) },
                 valueRange = 0f..settings.volumeMax.toFloat(),
                 steps = (settings.volumeMax - 1).coerceAtLeast(0),
             )
@@ -89,22 +90,22 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier =
           stringResource(R.string.settings_continuous),
           stringResource(R.string.settings_continuous_detail),
           it,
-          viewModel::setContinuousCleaning,
+          session::setContinuousCleaning,
       )
     }
     settings.advancedMode?.let {
-      Toggle(stringResource(R.string.settings_advanced), null, it, viewModel::setAdvancedMode)
+      Toggle(stringResource(R.string.settings_advanced), null, it, session::setAdvancedMode)
     }
     settings.trueDetect?.let {
       Toggle(
           stringResource(R.string.settings_true_detect),
           stringResource(R.string.settings_true_detect_detail),
           it,
-          viewModel::setTrueDetect,
+          session::setTrueDetect,
       )
     }
     settings.autoEmpty?.let {
-      Toggle(stringResource(R.string.settings_auto_empty), null, it, viewModel::setAutoEmpty)
+      Toggle(stringResource(R.string.settings_auto_empty), null, it, session::setAutoEmpty)
     }
 
     if (overview.consumables.isNotEmpty()) {
@@ -189,7 +190,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier =
         confirmButton = {
           TextButton(
               onClick = {
-                viewModel.resetConsumable(consumable.type)
+                session.resetConsumable(consumable.type)
                 resetting = null
               }
           ) {
@@ -209,7 +210,7 @@ fun SettingsScreen(state: UiState, viewModel: AppViewModel, modifier: Modifier =
         if (start) dnd.start else dnd.end,
         onDismiss = { editingTime = null },
         onConfirm = {
-          viewModel.setDnd(if (start) dnd.copy(start = it) else dnd.copy(end = it))
+          session.setDnd(if (start) dnd.copy(start = it) else dnd.copy(end = it))
           editingTime = null
         },
     )

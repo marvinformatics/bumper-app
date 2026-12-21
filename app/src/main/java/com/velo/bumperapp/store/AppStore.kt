@@ -4,12 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.velo.bumperapp.model.Server
+import com.velo.bumperapp.ui.SessionStore
 
 /** The server, chosen robot and local room names, kept in app-private storage. */
-class AppStore(context: Context) {
+class AppStore(context: Context) : SessionStore {
   private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-  var server: Server?
+  override var server: Server?
     get() =
         prefs.getString(URL, null)?.let {
           Server(it, prefs.getString(USER, "").orEmpty(), prefs.getString(PASSWORD, "").orEmpty())
@@ -26,11 +27,11 @@ class AppStore(context: Context) {
       }
     }
 
-  var deviceId: String?
+  override var deviceId: String?
     get() = prefs.getString(DEVICE, null)
     set(value) = prefs.edit { if (value == null) remove(DEVICE) else putString(DEVICE, value) }
 
-  fun roomNames(mid: String): Map<String, String> {
+  override fun roomNames(mid: String): Map<String, String> {
     val prefix = roomKey(mid, "")
     return prefs.all
         .filterKeys { it.startsWith(prefix) }
@@ -38,7 +39,7 @@ class AppStore(context: Context) {
         .toMap()
   }
 
-  fun renameRoom(mid: String, mssid: String, name: String) = prefs.edit {
+  override fun renameRoom(mid: String, mssid: String, name: String) = prefs.edit {
     if (name.isBlank()) remove(roomKey(mid, mssid)) else putString(roomKey(mid, mssid), name.trim())
   }
 

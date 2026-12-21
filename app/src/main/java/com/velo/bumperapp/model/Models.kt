@@ -1,7 +1,10 @@
 package com.velo.bumperapp.model
 
 /** Where the Bumper server lives and, when it sits behind HTTP basic auth, how to log in. */
-data class Server(val url: String, val user: String = "", val password: String = "")
+data class Server(val url: String, val user: String = "", val password: String = "") {
+  override fun toString() =
+      "Server(url=$url, user=$user, password=${if (password.isEmpty()) "" else "***"})"
+}
 
 /** A robot the Bumper server lists in `GetGlobalDeviceList`. */
 data class Device(
