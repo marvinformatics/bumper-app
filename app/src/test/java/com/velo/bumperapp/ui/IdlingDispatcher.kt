@@ -16,7 +16,11 @@ class IdlingDispatcher : CoroutineDispatcher(), IdlingResource {
   private val pool = Executors.newCachedThreadPool()
 
   override val isIdleNow: Boolean
-    get() = running.get() == 0
+    get() =
+        running.get().let { count ->
+          check(count >= 0) { "$count blocks running on the robot's dispatcher" }
+          count == 0
+        }
 
   override fun dispatch(context: CoroutineContext, block: Runnable) {
     running.incrementAndGet()
@@ -45,13 +49,13 @@ class IdlingDispatcher : CoroutineDispatcher(), IdlingResource {
         held++
         running.decrementAndGet()
         var left = TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
-        while (!opened) {
-          if (left <= 0) {
+        try {
+          while (!opened && left > 0) left = opening.awaitNanos(left)
+        } finally {
+          if (!opened) {
             held--
             running.incrementAndGet()
-            return
           }
-          left = opening.awaitNanos(left)
         }
       }
     }

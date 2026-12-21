@@ -83,18 +83,20 @@ abstract class AppTest {
   /** Stops the session and settles, so no answer or queued frame outlives the test. */
   @After
   fun stopSession() {
-    scope.cancel()
-    settle()
-    assertThat(scope.coroutineContext.job.isCompleted).isTrue()
-    compose.unregisterIdlingResource(work)
-    work.shutdown()
+    try {
+      scope.cancel()
+      settle()
+      assertThat(scope.coroutineContext.job.isCompleted).isTrue()
+    } finally {
+      compose.unregisterIdlingResource(work)
+      work.shutdown()
+    }
   }
 
-  /** Waits until the robot's calls, the main looper and Compose are all idle at once. */
   protected fun settle() {
     do {
       compose.waitForIdle()
-    } while (!shadowOf(Looper.getMainLooper()).isIdle || !work.isIdleNow)
+    } while (!work.isIdleNow || !shadowOf(Looper.getMainLooper()).isIdle)
   }
 
   protected fun text(@StringRes id: Int) = compose.onNodeWithText(activity.getString(id))
