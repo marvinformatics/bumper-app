@@ -7,6 +7,7 @@ sources:
   - owner dialog 2026-12-21 "Feasibility check first (Recommended)"
   - owner 2026-12-21 "Can you capture roidmi traffic like you did you ecovac"
   - owner 2026-12-21 "You can run mitmproxy on [the owner's cluster]"
+  - owner 2026-12-21 "FWIW, roidmi is running scheduled run now"
 ---
 
 # The ROIDMI EVE gets a read-only feasibility check; the scope is not widened yet
@@ -73,6 +74,8 @@ must be a season with this information)"
   for about a minute and reconnected on its own.
 - Local control through the device token is the only path left, so the
   feasibility check still waits for the owner's token.
+- 2026-12-21: "FWIW, roidmi is running scheduled run now". The passive capture
+  covers this scheduled run.
 - This is research under the feasibility check. The scope is still not
   widened.
 
