@@ -29,7 +29,7 @@ brain links to them and never copies them.
 | [log.md](log.md) | reserved, no frontmatter | append-only, dated history of ingests; past entries are never edited or re-wrapped |
 | [plan/master-plan.md](plan/master-plan.md) | `plan` | goal, feature areas with status and PR links, milestones |
 | [conflicts.md](conflicts.md) | `conflicts` | owner orders that conflict or were reversed |
-| `decisions/` | `decision` | one page per owner decision |
+| `decisions/` | `decision` | one page per owner decision; calls the manager made, labelled as such |
 | `concepts/` | `concept` | how a part of bumper-app works |
 | `AGENTS.md` | `schema` | this page |
 
@@ -49,9 +49,9 @@ sources:
 ```
 
 `type` and `title` are required. `updated` and `sources` are added where they
-help. Owner quotes are cited as `owner <date and time>`.
+help. Owner quotes are cited as `owner <date>`, with the date only.
 
-Dates in the brain, `log.md` headings included, are UTC−3 local dates.
+Dates in the brain, `log.md` headings included, are the owner's local dates.
 
 Links between docs are the relationships: a decision links the concepts it
 shapes and the master-plan area it serves; a concept links the decisions behind
@@ -65,6 +65,10 @@ Relative links must resolve.
   state changes; the history goes in `log.md`.
 - A decision page has: the order, quoted verbatim with its date; the reason;
   what it replaced; where it is applied (PRs, files).
+- Calls the manager made, rather than the owner, go on a page labelled
+  "Manager decisions, not owner orders". Each call there has three parts:
+  the call, its reason, and where it is applied (PRs, files). A rule the root
+  AGENTS.md already holds is linked, never restated.
 - A concept page explains how something works today and links the decisions
   behind it and the `docs/` page that covers it for users.
 - Write plain, short English. End every file with a newline, no trailing
@@ -122,5 +126,9 @@ relative link resolves, and `index.md` links every doc.
   fixtures in `scripts/check-brain-fixtures/` (a valid one must pass, a broken
   one must fail naming each problem), then on `brain/`. The required `ci` job
   fails unless every job it needs succeeded.
-- Locally, a JUnit test will run it through `gradlew test` once the Gradle
-  build lands ([master plan](plan/master-plan.md)).
+- The `brain` job's first step after checkout fails unless the runner's
+  Kotlin is 2.4. When a runner image update moves it to another version, that
+  step fails on purpose: check the script still runs on the new version, then
+  update the expected version in `.github/workflows/build.yml`.
+- Locally, `BrainTest` in `app/src/test` runs it on `brain/` and both
+  fixtures with CI's assertions, through `gradlew test`.
