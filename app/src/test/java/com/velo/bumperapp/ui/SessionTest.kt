@@ -84,10 +84,6 @@ class SessionTest {
     }
   }
 
-  /**
-   * A robot with one whole-home schedule at 03:[minute], on when [enabled]; it can refuse writes,
-   * and then refuse reads too while [refusalBreaksReads].
-   */
   private class ScheduleRobot {
     var minute = 15
     var enabled = true
@@ -129,10 +125,6 @@ class SessionTest {
     return session
   }
 
-  /**
-   * Lets work run one block at a time until the robot has answered [calls] more requests, then
-   * holds the rest: what is left of that work is an answer that has not landed yet.
-   */
   private fun TestScope.answerAndHold(network: HeldDispatcher, robot: ScheduleRobot, calls: Int) {
     val target = robot.fake.commands.size + calls
     repeat(500) {
@@ -142,7 +134,6 @@ class SessionTest {
     error("never answered")
   }
 
-  /** Runs only the work dispatched after the first [kept] held blocks, until [done]. */
   private fun TestScope.settleNewerThan(network: HeldDispatcher, kept: Int, done: () -> Boolean) {
     repeat(50) {
       runCurrent()
@@ -425,6 +416,24 @@ class SessionTest {
     assertThat(robot.writes()).isEqualTo(1)
     assertThat(underTest.state.value.schedule()?.enabled).isTrue()
   }
+
+  @Test
+  fun givenASwitchTheRobotRefuses_whenTheListIsStillReloading_thenTheFailureAlreadyShows() =
+      runTest {
+        val robot = ScheduleRobot()
+        val network = HeldDispatcher()
+        val underTest = scheduleSession(robot, network)
+        robot.writesFail = true
+        robot.refusalBreaksReads = false
+
+        underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+        answerAndHold(network, robot, 2)
+        runCurrent()
+
+        assertThat(robot.writes()).isEqualTo(1)
+        assertThat(network.size).isGreaterThan(0)
+        assertThat(underTest.state.value.message).isInstanceOf(Message.Failure::class.java)
+      }
 
   @Test
   fun givenASwitchTheRobotTook_whenTheRobotChangesItLater_thenARefreshShowsTheRobotsValue() =

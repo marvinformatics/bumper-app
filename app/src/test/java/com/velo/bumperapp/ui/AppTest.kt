@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -73,14 +74,11 @@ abstract class AppTest {
     waitFor(R.string.home_clean_all)
   }
 
-  /**
-   * Stops the session, then lets Compose finish what the session's last answers started. Compose's
-   * main dispatcher outlives the test; work it still has queued when Robolectric resets the main
-   * looper leaves it waiting for good, and the next test in this JVM never recomposes.
-   */
+  /** Stops the session and lets Compose go idle, so no queued frame outlives the test. */
   @After
   fun stopSession() {
     scope.cancel()
+    waitUntil { scope.coroutineContext.job.isCompleted }
     compose.waitForIdle()
   }
 

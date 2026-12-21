@@ -154,11 +154,7 @@ class Robot(
     call(SET_SCHEDULE, edited(data, null, schedule))
   }
 
-  /**
-   * Changes a schedule the robot has from `original`, as the app showed it, to `edited`. Only the
-   * fields that differ between the two are written over the robot's current copy, so a change made
-   * elsewhere since the app read the schedule stays.
-   */
+  /** Writes the fields that differ from `original` to `edited` over the robot's current copy. */
   suspend fun editSchedule(original: Schedule, edited: Schedule) {
     val current =
         parsed { schedulesAsStored().firstOrNull { it.text("sid") == original.sid } }

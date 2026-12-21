@@ -86,9 +86,6 @@ interface SessionStore {
 /**
  * The connection to the chosen robot. Work for a robot (polling, the map, commands) runs under a
  * job that selecting another robot cancels; status is polled only while in the foreground.
- *
- * Confined to `scope`'s thread (the main thread in the app): every public call comes from there and
- * every coroutine resumes there, so its private fields need no synchronization.
  */
 class Session(
     private val scope: CoroutineScope,
@@ -177,10 +174,6 @@ class Session(
         }
   }
 
-  /**
-   * Reads the overview; an answer that a later read overtook is dropped, and a switch still being
-   * written keeps showing its new value.
-   */
   private suspend fun loadOverview() {
     val generation = ++overviewGeneration
     val overview = robot?.overview() ?: return
@@ -291,10 +284,7 @@ class Session(
     loadOverview()
   }
 
-  /**
-   * Adds `edited` to the robot when it has no `sid` yet, otherwise changes the robot's copy from
-   * `original`; `onSaved` runs only when the robot took it.
-   */
+  /** Adds or changes a schedule; `onSaved` runs only when the robot took it. */
   fun saveSchedule(original: Schedule, edited: Schedule, onSaved: () -> Unit = {}) =
       scheduleWrite(original.sid, onEnd = { if (it) onSaved() }) {
         if (original.sid.isEmpty()) addSchedule(edited) else editSchedule(original, edited)
@@ -339,15 +329,15 @@ class Session(
       try {
         robot.write()
         written = true
+      } catch (e: BumperException) {
+        fail(e.reason)
       } finally {
         onEnd(written)
         _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
-        if (currentCoroutineContext().isActive) {
-          try {
-            loadOverview()
-          } catch (_: BumperException) {}
-        }
       }
+      try {
+        loadOverview()
+      } catch (_: BumperException) {}
     }
   }
 

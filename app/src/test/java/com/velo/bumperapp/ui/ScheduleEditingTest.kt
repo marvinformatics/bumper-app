@@ -112,6 +112,30 @@ class ScheduleEditingTest : AppTest() {
   }
 
   @Test
+  fun givenAddSchedule_whenARoomIsPicked_thenTheRobotGetsANewRoomScheduleOnTheShownMap() {
+    text(R.string.schedule_add).performClick()
+    val room = activity.getString(R.string.map_room_default, "1")
+    waitUntil {
+      SemanticsProperties.Disabled !in text(R.string.clean_type_rooms).fetchSemanticsNode().config
+    }
+    text(R.string.clean_type_rooms).performClick()
+    waitFor(room)
+    compose.onNodeWithText(room).performClick()
+    text(R.string.schedule_save).performClick()
+
+    val sent = sent()
+    assertThat(sent.get("act").asString).isEqualTo("add")
+    assertThat(sent.get("mid").asString).isEqualTo("mid-1")
+    assertThat(JsonParser.parseString(sent.getAsJsonObject("content").get("jsonStr").asString))
+        .isEqualTo(
+            JsonParser.parseString(
+                """{"router":"plan",
+                  "content":{"type":"spotArea","value":"1","subtype":"0","areaName":""}}"""
+            )
+        )
+  }
+
+  @Test
   fun givenTheSchedule_whenSwitchedToARoom_thenThePlanNamesItInTheStoredShape() {
     open("03:15")
     val room = activity.getString(R.string.map_room_default, "1")
