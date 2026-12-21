@@ -28,20 +28,22 @@ phone through Obtainium
 | Bootstrap: README, LICENSE, AGENTS.md | done | commit `dcbe3d9`, pushed to `main` |
 | OKF brain and the CI `brain` and `ci` jobs ([decision](../decisions/okf-brain.md)) | done | [#1](https://github.com/marvinformatics/bumper-app/pull/1) |
 | Gradle build, JUnit tests, the format job, and the brain check as a JUnit test ([toolchain](../decisions/toolchain.md), [app PR calls](../decisions/app-pr-calls.md)) | done | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Robot discovery: every robot the Bumper server lists | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Status and controls: state, battery, start, pause, stop, return to dock, locate | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Map with rooms, and room cleaning | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Zone cleaning | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| No-go zones | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Settings: suction, water level, and the robot's other options | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Consumables: brushes, filter, mop, and their resets | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
-| Schedules, read-only for now | done, not yet run on a device | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| Robot discovery: every robot the Bumper server lists | done, in rc.1 on the owner's phone | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| Status and controls: state, battery, start, pause, stop, return to dock, locate | done, in rc.1 on the owner's phone | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| Map with rooms, and room cleaning | done, in rc.1 on the owner's phone | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| Zone cleaning | done, in rc.1 on the owner's phone | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| No-go zones | done, in rc.1 on the owner's phone | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| Settings: suction, water level, and the robot's other options | done, in rc.1 on the owner's phone | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| Consumables: brushes, filter, mop, and their resets | done, in rc.1 on the owner's phone | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
+| Schedules, read-only for now | done, in rc.1 on the owner's phone | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Review follow-ups for the app, and the build's Kotlin plugin and download-retry fixes | done | [#5](https://github.com/marvinformatics/bumper-app/pull/5), [#7](https://github.com/marvinformatics/bumper-app/pull/7), [#9](https://github.com/marvinformatics/bumper-app/pull/9) |
 | Release workflow: builds, signs from the `release` environment's secrets and attaches the APK; also publishes pre-releases for `-rc` tags ([decision](../decisions/obtainium-releases.md)) | done | [#6](https://github.com/marvinformatics/bumper-app/pull/6), [#8](https://github.com/marvinformatics/bumper-app/pull/8) |
 | The EC P-256 release key, and the `release` environment (`v*` tags only) with its four signing secrets ([decision](../decisions/test-prerelease.md)) | done 2026-12-21, set up by the manager at the owner's request | |
 | Read-only emulator check before any APK goes to the owner ([decision](../decisions/emulator-check.md)) | done 2026-12-20 on #3's code; not repeated after #5 to #9 | |
-| Test pre-release `v0.1.0-rc.1`, cut by the release workflow from `0863a33` ([decision](../decisions/test-prerelease.md)) | approved by the owner 2026-12-21, publishing | |
-| Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned | |
+| Test pre-release `v0.1.0-rc.1`, cut by the release workflow from `0863a33` ([decision](../decisions/test-prerelease.md)) | done 2026-12-21: published, installed on the owner's phone through Obtainium | [release](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.1) |
+| Android Back goes to the previous screen instead of closing the app (owner's bug report on rc.1) | in progress, before the integration tests | |
+| No-go zones that reach halfway under the two tables with chairs, where the robot gets stuck | waiting on the owner: who draws them | |
+| Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the Back fix | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |
 

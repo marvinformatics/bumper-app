@@ -91,3 +91,9 @@ the plan to build rc.1 locally and upload it by hand; see
 - The [emulator check](emulator-check.md) passed on 2026-12-20 on #3's code.
 - The owner approved publishing `v0.1.0-rc.1` from `0863a33` on 2026-12-21
   ([master plan](../plan/master-plan.md)).
+- On 2026-12-21 Obtainium installed rc.1 from the
+  [pre-release](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.1)
+  on the owner's phone, once "Include prereleases" was on, so the release
+  signing works. The phone already had a copy of the app signed with another
+  key, so this first install needed that copy uninstalled first. Releases
+  signed with the same key install over rc.1 with no uninstall.
