@@ -53,6 +53,8 @@ import com.velo.bumperapp.map.Geometry
 import com.velo.bumperapp.map.MapCamera
 import com.velo.bumperapp.map.MapGesture
 import com.velo.bumperapp.map.PointMm
+import com.velo.bumperapp.map.Release
+import com.velo.bumperapp.map.Touch
 import com.velo.bumperapp.map.Viewport
 import kotlin.math.abs
 
@@ -328,24 +330,22 @@ private fun MapCanvas(
             event.changes.forEach { it.consume() }
           }
           dragging = null
-          val a = gesture.toMm(currentFrame, width(), height(), start.x, start.y)
-          val b = gesture.toMm(currentFrame, width(), height(), last.x, last.y)
-          if (a == null || b == null) {
-            if (!multiTouch && (!moved || mode.drawsRectangle)) currentOnDropped()
-            return@awaitEachGesture
-          }
-          when {
-            multiTouch -> {}
-            !moved &&
+          val touch = Touch(start.x, start.y, last.x, last.y, moved, multiTouch)
+          val release =
+              gesture.release(currentFrame, width(), height(), touch, mode.drawsRectangle) {
                 camera.doubleTapped(
                     start.x,
                     start.y,
                     down.uptimeMillis,
                     viewConfiguration.doubleTapTimeoutMillis,
                     viewConfiguration.touchSlop * 4,
-                ) -> {}
-            !moved -> currentOnTap(a)
-            mode.drawsRectangle -> currentOnRectangle(a, b)
+                )
+              }
+          when (release) {
+            is Release.Tap -> currentOnTap(release.at)
+            is Release.Rectangle -> currentOnRectangle(release.a, release.b)
+            Release.Dropped -> currentOnDropped()
+            Release.None -> {}
           }
         }
       }

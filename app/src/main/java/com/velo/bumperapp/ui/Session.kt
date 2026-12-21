@@ -45,6 +45,7 @@ sealed interface Message {
   /** A command was accepted. */
   data class Done(@param:StringRes val text: Int) : Message
 
+  /** A tap or rectangle was dropped because the map changed before it ended. */
   data object MapChangedMidGesture : Message
 }
 

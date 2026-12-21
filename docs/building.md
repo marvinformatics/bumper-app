@@ -63,7 +63,7 @@ The Gradle home cache key starts with `GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` at 
 
 ```sh
 while ids="$(gh cache list --key gradle- --json id --jq '.[].id')" && [ -n "$ids" ]; do
-  xargs -n1 gh cache delete <<<"$ids"
+  printf '%s\n' "$ids" | xargs -n1 gh cache delete || break
 done
 ```
 
