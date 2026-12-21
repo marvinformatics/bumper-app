@@ -1,0 +1,13 @@
+{
+  "message": {
+    "topic": "bumper-cleaning",
+    "android": {"priority": "high"},
+    "data": {
+      "type": "finished",
+      "job": "1700000000",
+      "area_m2": "42",
+      "seconds": "2460",
+      "at": "1766316000"
+    }
+  }
+}

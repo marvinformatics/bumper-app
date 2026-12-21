@@ -12,5 +12,6 @@ Bumper replaces the Ecovacs cloud on your local network. Once the robots are cut
 - [Using the app](usage.md): connecting, the home controls, the map and the settings.
 - [Building](building.md): the toolchain, the Gradle commands, versions, release signing and CI.
 - [Releasing](releasing.md): the signing secrets and how to cut a release.
+- [Watcher](watcher.md): the service that sends push notifications and resumes a stuck job.
 
 Install it with [Obtainium](https://github.com/ImranR98/Obtainium) from the signed APKs on the GitHub releases.

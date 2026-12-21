@@ -1,0 +1,95 @@
+package com.velo.bumperapp.push
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.velo.bumperapp.R
+import com.velo.bumperapp.ui.MainActivity
+
+/**
+ * Shows pushes as notifications. A job's finish has its own notification; its error, resumes and
+ * give-up replace one another, so the latest news about a problem is the one on screen.
+ */
+object Notifier {
+  const val CLEANING = "cleaning"
+  const val PROBLEMS = "problems"
+  const val FINISHED_ID = 1
+  const val PROBLEM_ID = 2
+
+  fun createChannels(context: Context) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.createNotificationChannel(
+        NotificationChannel(
+            CLEANING,
+            context.getString(R.string.push_channel_cleaning),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        )
+    )
+    manager.createNotificationChannel(
+        NotificationChannel(
+            PROBLEMS,
+            context.getString(R.string.push_channel_problems),
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+    )
+  }
+
+  fun show(context: Context, message: PushMessage) {
+    val manager = NotificationManagerCompat.from(context)
+    if (!manager.areNotificationsEnabled()) return
+    val (channel, id) =
+        if (message is PushMessage.Finished) CLEANING to FINISHED_ID else PROBLEMS to PROBLEM_ID
+    val open =
+        PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+    val notification =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title(context, message))
+            .setContentText(text(context, message))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+    try {
+      manager.notify(message.job, id, notification)
+    } catch (_: SecurityException) {}
+  }
+
+  private fun title(context: Context, message: PushMessage): String =
+      context.getString(
+          when (message) {
+            is PushMessage.Finished -> R.string.push_finished_title
+            is PushMessage.Error -> R.string.push_error_title
+            is PushMessage.Resumed -> R.string.push_resumed_title
+            is PushMessage.GaveUp -> R.string.push_gave_up_title
+          }
+      )
+
+  private fun text(context: Context, message: PushMessage): String =
+      when (message) {
+        is PushMessage.Finished ->
+            context.getString(R.string.push_finished_text, message.areaM2, message.seconds / 60)
+        is PushMessage.Error -> RobotErrors.of(context, message.code)
+        is PushMessage.Resumed ->
+            context.getString(
+                R.string.push_resumed_text,
+                RobotErrors.of(context, message.code),
+                message.attempt,
+                message.tries,
+            )
+        is PushMessage.GaveUp ->
+            context.getString(
+                R.string.push_gave_up_text,
+                RobotErrors.of(context, message.code),
+                message.tries,
+            )
+      }
+}

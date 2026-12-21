@@ -15,7 +15,9 @@ dependencyResolutionManagement {
   repositories {
     google {
       content {
-        includeGroupByRegex("(androidx|com\\.android|com\\.google\\.testing\\.platform)(\\..*)?")
+        includeGroupByRegex(
+            "(androidx|com\\.android|com\\.google\\.(testing\\.platform|firebase|android\\.(gms|datatransport)))(\\..*)?"
+        )
       }
     }
     mavenCentral()

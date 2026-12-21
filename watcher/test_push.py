@@ -1,0 +1,39 @@
+import json
+import unittest
+from pathlib import Path
+
+import push
+
+CONTRACT = Path(__file__).resolve().parent.parent / "contract" / "push"
+
+
+def fixture(name):
+    return json.loads((CONTRACT / f"{name}.json").read_text())
+
+
+class PushContractTest(unittest.TestCase):
+    def test_given_a_finished_job_when_built_then_matches_the_contract(self):
+        self.assertEqual(push.finished("1700000000", 42, 2460, 1766316000), fixture("finished"))
+
+    def test_given_an_error_when_built_then_matches_the_contract(self):
+        self.assertEqual(push.error("1700000000", 105, 1766316000), fixture("error"))
+
+    def test_given_a_resume_when_built_then_matches_the_contract(self):
+        self.assertEqual(push.resumed("1700000000", 105, 1, 2, 1766316300), fixture("resumed"))
+
+    def test_given_a_give_up_when_built_then_matches_the_contract(self):
+        self.assertEqual(push.gave_up("1700000000", 105, 2, 1766316900), fixture("gave_up"))
+
+    def test_given_every_fixture_when_read_then_each_is_a_built_message(self):
+        self.assertEqual(
+            sorted(path.stem for path in CONTRACT.glob("*.json")),
+            ["error", "finished", "gave_up", "resumed"],
+        )
+
+    def test_given_any_message_when_built_then_every_data_value_is_a_string(self):
+        for value in push.finished("j", 1, 2, 3)["message"]["data"].values():
+            self.assertIsInstance(value, str)
+
+
+if __name__ == "__main__":
+    unittest.main()

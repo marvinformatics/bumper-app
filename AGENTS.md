@@ -17,6 +17,8 @@ Convention over configuration: defaults that just work everywhere (app, build, C
 ## Modules
 
 - `app/`: the Android app, package `com.velo.bumperapp`. Published as a signed APK on GitHub releases.
+- `watcher/`: a Python service that listens to the robot's reports on Bumper's MQTT broker, sends the app's push notifications through FCM, and resumes a job stuck on an error. Deployed to Kubernetes with `kubectl apply -k watcher`; its broker address, CA and FCM key come from a ConfigMap and a Secret created out-of-band, never from the repo. Tests: `python3 -m unittest discover -s watcher -t watcher`.
+- `contract/push/`: one example of each push the watcher sends. The watcher's tests build each one exactly, and the app's tests read each one.
 
 ## Build and test
 

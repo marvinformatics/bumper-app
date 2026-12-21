@@ -36,6 +36,12 @@ If the map changes, or the screen resizes, while you draw or tap, the gesture is
 
 The dock is the green dot and the robot the blue one; the robot's position refreshes while it cleans.
 
+## Notifications
+
+When the app was built with a Firebase config ([Building](building.md#push-notifications)) and the [watcher](watcher.md) runs next to Bumper, the phone is told when a cleaning job finishes, with the area and the time, and when the robot stops on an error, with the error in words. The app asks for permission to notify on its first start, on Android 13 and later.
+
+After an error the watcher waits five minutes and resumes the job, at most twice, and each resume is a notification too. If the robot is still stuck after the second try, a last notification says it needs you. Stopping or sending the robot home yourself gives no notification.
+
 ## Settings
 
 Do-not-disturb (on or off, start and end), volume, continuous cleaning, advanced mode, TrueDetect, auto-empty, consumables with the life left and a reset (confirmed first, for after replacing the part), lifetime totals, schedules (read only) and the robot's network. Settings a robot does not report are hidden.

@@ -1,0 +1,171 @@
+"""Listens to the robot's reports on Bumper's MQTT broker and pushes what the owner should know.
+
+Configuration comes from the environment, set by the deployment:
+  MQTT_HOST, MQTT_PORT (8883)  Bumper's broker
+  MQTT_CA_FILE                  Bumper's CA certificate; the broker's name is not checked, the CA is
+  BUMPER_API                    Bumper's REST API, which relays the resume command to the robot
+  FCM_KEY_FILE                  the service account key that sends the pushes
+  STATE_DIR                     where the job being followed and the jobs already notified are kept
+"""
+
+import http.server
+import json
+import logging
+import os
+import threading
+import time
+import urllib.request
+
+import fcm
+from detector import Detector, Store
+
+CLIENT_ID = "bumper-watcher@bumper/watcher"
+REPORTS = "iot/atr/+/+/+/+/j"
+STALE_SECONDS = 60
+TICK_SECONDS = 5
+
+log = logging.getLogger("watcher")
+
+
+class Reports:
+    """Parses one MQTT report into its event name, the robot (did, class, resource) and body data."""
+
+    @staticmethod
+    def parse(topic, payload):
+        parts = topic.split("/")
+        if len(parts) != 7 or parts[:2] != ["iot", "atr"]:
+            return None
+        try:
+            document = json.loads(payload)
+        except ValueError:
+            return None
+        body = document.get("body", {}) if isinstance(document, dict) else {}
+        data = body.get("data") if isinstance(body, dict) else None
+        return parts[2], (parts[3], parts[4], parts[5]), data if isinstance(data, dict) else {}
+
+
+class Health:
+    """Healthy while the broker connection is up, or was lost less than a minute ago."""
+
+    def __init__(self, clock=time.monotonic):
+        self._clock = clock
+        self._down_since = clock()
+        self._connected = False
+
+    def connected(self):
+        self._connected = True
+
+    def disconnected(self):
+        self._connected = False
+        self._down_since = self._clock()
+
+    def ok(self):
+        return self._connected or self._clock() - self._down_since < STALE_SECONDS
+
+
+class Bumper:
+    """Sends a command to a robot through Bumper's REST API, as the app does."""
+
+    def __init__(self, base, post=None):
+        self._base = base.rstrip("/")
+        self._post = post or self._http_post
+
+    def resume(self, robot):
+        did, kind, resource = robot
+        request = {
+            "cmdName": "clean_V2",
+            "payload": {
+                "header": {"ts": str(int(time.time() * 1000)), "tzm": -180, "pri": "1", "ver": "0.0.50"},
+                "body": {"data": {"act": "resume"}},
+            },
+            "toId": did,
+            "toType": kind,
+            "toRes": resource,
+            "payloadType": "j",
+            "td": "q",
+        }
+        answer = self._post(f"{self._base}/api/iot/devmanager.do", request)
+        body = answer.get("resp", {}).get("body", {})
+        if answer.get("ret") != "ok" or body.get("code", 0) != 0:
+            raise RuntimeError(f"robot refused resume: {answer.get('ret')} {body.get('code')} {body.get('msg')}")
+
+    @staticmethod
+    def _http_post(url, body):
+        request = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=40) as response:
+            return json.load(response)
+
+
+def serve_health(health, port=8080):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            status = 200 if self.path == "/healthz" and health.ok() else 503
+            self.send_response(status if self.path == "/healthz" else 404)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
+def tick_forever(detector, lock):
+    while True:
+        time.sleep(TICK_SECONDS)
+        with lock:
+            try:
+                detector.tick()
+            except Exception:
+                log.exception("tick failed")
+
+
+def main():
+    import paho.mqtt.client as mqtt
+
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
+    sender = fcm.Fcm(json.load(open(os.environ["FCM_KEY_FILE"])))
+    bumper = Bumper(os.environ["BUMPER_API"])
+    store = Store(os.path.join(os.environ.get("STATE_DIR", "."), "state.json"))
+    detector = Detector(store, sender.send, bumper.resume, time.time)
+    lock = threading.Lock()
+    health = Health()
+    serve_health(health)
+    threading.Thread(target=tick_forever, args=(detector, lock), daemon=True).start()
+
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=CLIENT_ID)
+    client.tls_set(ca_certs=os.environ["MQTT_CA_FILE"])
+    client.tls_insecure_set(True)
+
+    def on_connect(client, userdata, flags, reason, properties):
+        if reason.is_failure:
+            log.warning("broker refused the connection: %s", reason)
+            return
+        health.connected()
+        client.subscribe(REPORTS)
+        log.info("connected, listening to %s", REPORTS)
+
+    def on_disconnect(client, userdata, flags, reason, properties):
+        health.disconnected()
+        log.warning("disconnected: %s", reason)
+
+    def on_message(client, userdata, message):
+        report = Reports.parse(message.topic, message.payload)
+        if report is None:
+            return
+        with lock:
+            try:
+                detector.report(*report)
+            except Exception:
+                log.exception("report %s failed", report[0])
+
+    client.on_connect = on_connect
+    client.on_disconnect = on_disconnect
+    client.on_message = on_message
+    client.reconnect_delay_set(min_delay=1, max_delay=30)
+    client.connect(os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "8883")))
+    client.loop_forever(retry_first_connection=True)
+
+
+if __name__ == "__main__":
+    main()

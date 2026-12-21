@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bumper-watcher
+spec:
+  serviceName: bumper-watcher
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bumper-watcher
+  template:
+    metadata:
+      labels:
+        app: bumper-watcher
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        - name: deps
+          image: docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+          command: ["pip", "install", "--quiet", "--no-cache-dir", "--require-hashes", "--target=/deps", "-r", "/app/requirements.txt"]
+          env:
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: script
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+      containers:
+        - name: watcher
+          image: docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+          command: ["python", "-u", "/app/watcher.py"]
+          ports:
+            - name: health
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: bumper-watcher-config
+          env:
+            - name: PYTHONPATH
+              value: /deps
+            - name: FCM_KEY_FILE
+              value: /secret/fcm-key.json
+            - name: MQTT_CA_FILE
+              value: /secret/bumper-ca.pem
+            - name: STATE_DIR
+              value: /state
+          livenessProbe:
+            httpGet: {path: /healthz, port: health}
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - name: script
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+            - name: secret
+              mountPath: /secret
+              readOnly: true
+            - name: state
+              mountPath: /state
+      volumes:
+        - name: script
+          configMap:
+            name: bumper-watcher-script
+        - name: deps
+          emptyDir: {}
+        - name: secret
+          secret:
+            secretName: bumper-watcher-secret
+  volumeClaimTemplates:
+    - metadata:
+        name: state
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 16Mi

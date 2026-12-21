@@ -117,4 +117,46 @@
 
     <string name="done_started">Limpeza iniciada.</string>
     <string name="done_locate">O robô está tocando um som.</string>
+
+    <string name="push_channel_cleaning">Limpeza concluída</string>
+    <string name="push_channel_problems">Robô precisa de ajuda</string>
+    <string name="push_finished_title">Limpeza concluída</string>
+    <string name="push_finished_text">%1$d m² em %2$d min</string>
+    <string name="push_error_title">Robô precisa de ajuda</string>
+    <string name="push_resumed_title">Limpeza retomada</string>
+    <string name="push_resumed_text">Depois de: %1$s. Tentativa %2$d de %3$d.</string>
+    <string name="push_gave_up_title">Ainda preso, precisa de você</string>
+    <string name="push_gave_up_text">%1$s, ainda assim. Tentativas de retomar usadas: %2$d.</string>
+
+    <string name="robot_error_other">Erro %1$d</string>
+    <string name="robot_error_101">Bateria fraca</string>
+    <string name="robot_error_102">O robô ficou enganchado em algo</string>
+    <string name="robot_error_103">Problema na roda</string>
+    <string name="robot_error_104">Problema no sensor de degrau</string>
+    <string name="robot_error_105">Preso</string>
+    <string name="robot_error_106">Escova lateral gasta</string>
+    <string name="robot_error_107">Reservatório de pó gasto</string>
+    <string name="robot_error_108">Problema na escova lateral</string>
+    <string name="robot_error_109">Problema na escova principal</string>
+    <string name="robot_error_110">Reservatório de pó ausente</string>
+    <string name="robot_error_111">Problema no para-choque</string>
+    <string name="robot_error_112">Problema no sensor a laser</string>
+    <string name="robot_error_113">Escova principal gasta</string>
+    <string name="robot_error_114">Reservatório de pó cheio</string>
+    <string name="robot_error_115">Falha na bateria</string>
+    <string name="robot_error_116">Falha no sensor frontal</string>
+    <string name="robot_error_117">Falha no giroscópio</string>
+    <string name="robot_error_118">Filtro entupido</string>
+    <string name="robot_error_119">Falha na ventoinha</string>
+    <string name="robot_error_120">Falha no reservatório de água</string>
+    <string name="robot_error_121">Placa do mop travada</string>
+    <string name="robot_error_201">Filtro de ar ausente</string>
+    <string name="robot_error_202">Problema no sensor ultrassônico</string>
+    <string name="robot_error_203">Problema na roda dianteira</string>
+    <string name="robot_error_204">Roda suspensa no ar</string>
+    <string name="robot_error_310">Estação de esvaziamento: tampa aberta</string>
+    <string name="robot_error_311">Estação de esvaziamento não instalada</string>
+    <string name="robot_error_312">Estação de esvaziamento: saco de pó cheio</string>
+    <string name="robot_error_313">Erro na estação de esvaziamento</string>
+    <string name="robot_error_520">Encurralado</string>
 </resources>
