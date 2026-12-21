@@ -50,12 +50,23 @@ major * 1000000 + minor * 10000 + patch * 100 + (n for -rc.<n>, 99 for the relea
 
 The APK is signed with schemes v2 and v3. Releases are built only by the release workflow ([Releasing](releasing.md)); a local release build is for checking the signing, never for handing out.
 
+## Push notifications
+
+Push needs a Firebase project with an Android app for `com.velo.bumperapp`, and that app's `google-services.json`. The file never goes in the repo; `.gitignore` covers `app/google-services.json`. The build reads it from `BUMPER_GOOGLE_SERVICES` when set, or else from `app/google-services.json`, and puts the project id, app id, API key and sender id into `BuildConfig`. There is no Google Services Gradle plugin: the app starts Firebase itself from those four values. Without the file the four are empty, and the app builds and runs with push off. A file with no Android app for the package fails the build.
+
+```sh
+BUMPER_GOOGLE_SERVICES=<path to google-services.json> ./gradlew assembleDebug
+```
+
+The [watcher](watcher.md) sends the pushes, with a service account of the same Firebase project.
+
 ## CI
 
 `.github/workflows/build.yml` runs on every pull request and on pushes to `main`:
 
 - `changes` decides whether a pull request touches only Markdown; then only `brain` runs.
 - `brain` checks `brain/` with `scripts/check-brain.main.kts`.
+- `watcher` runs the watcher's Python tests with the runner's Python 3.12, the version of the watcher's image. They include the push contract in `contract/push/`, which the app's tests read too.
 - `warm-up` downloads every dependency once and is the only job that writes the Gradle cache. From an empty cache that is a burst of requests, and Maven Central answers bursts from CI runners with `429 Too Many Requests`. By default Gradle makes 3 attempts per file, waiting 1 s and then 2 s between them. `gradle.properties` raises that to 6 attempts, with waits of 2, 4, 8, 16 and 32 s, about a minute per file. `org.gradle.internal.repository.max.tentatives` and `org.gradle.internal.repository.initial.backoff` are internal Gradle property names: recheck them in Gradle's `ErrorHandlingModuleComponentRepository` on every Gradle upgrade. The Kotlin Gradle plugins sit on the root `buildscript` classpath rather than in `plugins {}` with a version, because a failed plugin lookup drops its cause, while a failed classpath resolution prints it.
 - `format` runs `spotlessCheck`; when it fails, it posts the fix as review suggestions.
 - `test` runs `gradlew test`; `assemble` builds the debug APK and uploads it.

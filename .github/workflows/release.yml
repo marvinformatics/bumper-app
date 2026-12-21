@@ -138,6 +138,17 @@ jobs:
           echo "KEYSTORE_FILE=${RUNNER_TEMP}/release.p12" >> "${GITHUB_ENV}"
           (umask 077 && printf '%s' "${KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.p12")
 
+      - name: Write the Firebase config, or build without push
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.BUMPER_GOOGLE_SERVICES_B64 }}
+        run: |
+          if [ -z "${GOOGLE_SERVICES_B64}" ]; then
+            echo "::warning::BUMPER_GOOGLE_SERVICES_B64 is not set in the release environment, so this APK gets no push notifications; see docs/releasing.md."
+            exit 0
+          fi
+          echo "BUMPER_GOOGLE_SERVICES=${RUNNER_TEMP}/google-services.json" >> "${GITHUB_ENV}"
+          (umask 077 && printf '%s' "${GOOGLE_SERVICES_B64}" | base64 -d > "${RUNNER_TEMP}/google-services.json")
+
       - uses: ./.github/actions/release-apk
         with:
           version: ${{ needs.check.outputs.version }}
@@ -145,9 +156,9 @@ jobs:
           key-alias: ${{ secrets.BUMPER_KEY_ALIAS }}
           key-password: ${{ secrets.BUMPER_KEY_PASSWORD }}
 
-      - name: Delete the keystore
+      - name: Delete the keystore and the Firebase config
         if: always()
-        run: rm -f "${RUNNER_TEMP}/release.p12"
+        run: rm -f "${RUNNER_TEMP}/release.p12" "${RUNNER_TEMP}/google-services.json"
 
   publish:
     needs: [check, build]

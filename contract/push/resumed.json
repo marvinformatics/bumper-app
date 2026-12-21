@@ -1,0 +1,14 @@
+{
+  "message": {
+    "topic": "bumper-cleaning",
+    "android": {"priority": "high"},
+    "data": {
+      "type": "resumed",
+      "job": "1700000000",
+      "code": "105",
+      "try": "1",
+      "tries": "2",
+      "at": "1766316300"
+    }
+  }
+}

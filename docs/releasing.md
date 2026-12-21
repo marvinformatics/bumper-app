@@ -52,7 +52,13 @@ gh secret set --env release BUMPER_KEYSTORE_PASSWORD
 gh secret set --env release BUMPER_KEY_PASSWORD
 ```
 
-In PKCS12 the key's password is the keystore's. `gh secret list --env release` shows the four names, and `gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies'` shows the `v*` tag policy.
+For push notifications, add the Firebase app config as a fifth secret. Without it the release still builds, with a warning, and that APK gets no pushes ([Building](building.md#push-notifications)):
+
+```sh
+base64 -w0 <google-services.json> | gh secret set --env release BUMPER_GOOGLE_SERVICES_B64
+```
+
+In PKCS12 the key's password is the keystore's. `gh secret list --env release` shows the secret names, and `gh api 'repos/{owner}/{repo}/environments/release/deployment-branch-policies'` shows the `v*` tag policy.
 
 ### The tag ruleset
 

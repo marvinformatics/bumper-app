@@ -134,4 +134,51 @@
 
     <string name="done_started">Cleaning started.</string>
     <string name="done_locate">The robot is playing a sound.</string>
+
+    <string name="push_channel_cleaning">Cleaning finished</string>
+    <string name="push_channel_problems">Robot needs help</string>
+    <string name="push_finished_title">Cleaning finished</string>
+    <string name="push_finished_text">%1$d m² in %2$d min</string>
+    <string name="push_error_title">Robot needs help</string>
+    <string name="push_resumed_title">Cleaning resumed</string>
+    <string name="push_resumed_text">After: %1$s. Try %2$d of %3$d.</string>
+    <string name="push_docking_title">Sent back to the dock</string>
+    <string name="push_low_battery_title">Stuck with low battery, needs you</string>
+    <string name="push_low_battery_text">%1$s. Battery at %2$d%%, so it wasn\'t resumed.</string>
+    <string name="push_not_resumed_title">Not resumed, needs you</string>
+    <string name="push_not_resumed_text">%1$s. It wasn\'t in a state to resume.</string>
+    <string name="push_gave_up_title">Still stuck, needs you</string>
+    <string name="push_gave_up_text">%1$s, still there. Resume tries used: %2$d.</string>
+
+    <string name="robot_error_other">Error %1$d</string>
+    <string name="robot_error_101">Battery low</string>
+    <string name="robot_error_102">The robot is hung up on something</string>
+    <string name="robot_error_103">Wheel problem</string>
+    <string name="robot_error_104">Cliff sensor problem</string>
+    <string name="robot_error_105">Stuck</string>
+    <string name="robot_error_106">Side brush worn out</string>
+    <string name="robot_error_107">Dust bin worn out</string>
+    <string name="robot_error_108">Side brush problem</string>
+    <string name="robot_error_109">Main brush problem</string>
+    <string name="robot_error_110">Dust bin missing</string>
+    <string name="robot_error_111">Bumper problem</string>
+    <string name="robot_error_112">Laser sensor problem</string>
+    <string name="robot_error_113">Main brush worn out</string>
+    <string name="robot_error_114">Dust bin full</string>
+    <string name="robot_error_115">Battery fault</string>
+    <string name="robot_error_116">Front sensor fault</string>
+    <string name="robot_error_117">Gyroscope fault</string>
+    <string name="robot_error_118">Filter blocked</string>
+    <string name="robot_error_119">Fan fault</string>
+    <string name="robot_error_120">Water tank fault</string>
+    <string name="robot_error_121">Mop plate jammed</string>
+    <string name="robot_error_201">Air filter missing</string>
+    <string name="robot_error_202">Ultrasonic sensor problem</string>
+    <string name="robot_error_203">Front wheel problem</string>
+    <string name="robot_error_204">Wheel hanging in the air</string>
+    <string name="robot_error_310">Auto-empty station: lid open</string>
+    <string name="robot_error_311">Auto-empty station not installed</string>
+    <string name="robot_error_312">Auto-empty station: dust bag full</string>
+    <string name="robot_error_313">Auto-empty station error</string>
+    <string name="robot_error_520">Trapped</string>
 </resources>

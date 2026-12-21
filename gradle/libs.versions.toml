@@ -9,6 +9,7 @@ lifecycle = "2.9.2"
 coroutines = "1.10.2"
 feign = "13.19"
 xz = "1.10"
+firebaseMessaging = "26.0.3"
 junit = "5.13.4"
 assertj = "3.27.4"
 robolectric = "4.18.1"
@@ -27,6 +28,7 @@ coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", ve
 feign-core = { module = "io.github.openfeign:feign-core", version.ref = "feign" }
 feign-gson = { module = "io.github.openfeign:feign-gson", version.ref = "feign" }
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }

@@ -69,6 +69,22 @@ jobs:
       - name: Check that brain/ is a well-formed OKF folder, with the runner's Kotlin
         run: kotlin scripts/check-brain.main.kts brain
 
+  watcher:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require the runner's Python 3.12, the version of the watcher's image
+        run: |
+          version="$(python3 --version)"
+          echo "${version}"
+          grep -qE '^Python 3\.12\.' <<<"${version}"
+
+      - name: Run the watcher's tests, with the contract fixtures the app reads too
+        run: python3 -m unittest discover -s watcher -t watcher -v
+
   warm-up:
     needs: changes
     if: needs.changes.outputs.markdown-only != 'true'
@@ -222,23 +238,25 @@ jobs:
           retention-days: 7
 
   ci:
-    needs: [changes, brain, warm-up, format, test, assemble]
+    needs: [changes, brain, watcher, warm-up, format, test, assemble]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
       actions: read
       contents: read
     steps:
-      - name: Fail unless the brain check passed, and every build job passed too unless only markdown changed
+      - name: Fail unless the brain and watcher checks passed, and every build job passed too unless only markdown changed
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           BRAIN_RESULT: ${{ needs.brain.result }}
+          WATCHER_RESULT: ${{ needs.watcher.result }}
           MARKDOWN_ONLY: ${{ needs.changes.outputs.markdown-only }}
           BUILD_RESULTS: ${{ needs.warm-up.result }} ${{ needs.format.result }} ${{ needs.test.result }} ${{ needs.assemble.result }}
         run: |
-          echo "changes ${CHANGES_RESULT}, brain ${BRAIN_RESULT}, markdown only ${MARKDOWN_ONLY}, warm-up/format/test/assemble ${BUILD_RESULTS}"
+          echo "changes ${CHANGES_RESULT}, brain ${BRAIN_RESULT}, watcher ${WATCHER_RESULT}, markdown only ${MARKDOWN_ONLY}, warm-up/format/test/assemble ${BUILD_RESULTS}"
           test "${CHANGES_RESULT}" = success
           test "${BRAIN_RESULT}" = success
+          test "${WATCHER_RESULT}" = success
           expected=success
           if [[ "${MARKDOWN_ONLY}" == true ]]; then
             expected=skipped

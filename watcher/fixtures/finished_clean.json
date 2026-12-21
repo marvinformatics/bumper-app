@@ -1,0 +1,12 @@
+[
+  {"at": 0, "event": "onCleanInfo_V2", "data": {"trigger": "app", "state": "clean", "cleanState": {"cid": "job-1", "router": "plan", "motionState": "working", "content": {"type": "customArea"}}}},
+  {"at": 5, "event": "onChargeState", "data": {"isCharging": 0, "mode": "slot"}},
+  {"at": 90, "event": "onStats", "data": {"area": 0, "time": 69, "cid": "stats-1", "start": "1700000000", "type": "customArea", "avoidCount": 0}},
+  {"at": 450, "event": "onStats", "data": {"area": 1, "time": 420, "cid": "stats-1", "start": "1700000000", "type": "customArea", "avoidCount": 0}},
+  {"at": 800, "event": "onStats", "data": {"area": 3, "time": 779, "cid": "stats-1", "start": "1700000000", "type": "customArea", "avoidCount": 0}},
+  {"at": 830, "event": "onEvt", "data": {"code": 1021}},
+  {"at": 830, "event": "onCleanInfo_V2", "data": {"trigger": "workComplete", "state": "goCharging", "cleanState": {"cid": "job-1", "router": "plan", "motionState": "working", "content": {}}}},
+  {"at": 903, "event": "onChargeState", "data": {"isCharging": 1, "mode": "autoEmpty"}},
+  {"at": 906, "event": "onCleanInfo_V2", "data": {"trigger": "workComplete", "state": "idle"}},
+  {"at": 909, "event": "onError", "data": {"code": [0]}}
+]
