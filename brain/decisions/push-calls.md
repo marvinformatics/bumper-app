@@ -40,7 +40,10 @@ of them; that is a new decision, not a conflict.
   ([schedule kept](robot-schedule-kept.md)).
 - Reason: schedule writes are known from a single third-party source; no
   official library implements them.
-- Applied: not yet; the schedule-editing PR.
+- Applied: the owner gave the OK on 2026-12-21 for a six-step test with
+  read-backs, run after the review fixes of
+  [#11](https://github.com/marvinformatics/bumper-app/pull/11)
+  ([schedule editing](schedules-and-notifications.md)).
 
 ## The overnight listener logs redacted values
 

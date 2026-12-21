@@ -5,6 +5,8 @@ updated: 2026-12-21
 sources:
   - owner 2026-12-21 "I would like app to be able to configure schedule, and to get a notification once it completes"
   - owner dialog 2026-12-21 "Full: add, edit, delete (Recommended)"
+  - owner dialog 2026-12-21 "Yes, run it (Recommended)"
+  - https://github.com/marvinformatics/bumper-app/pull/11
 ---
 
 # Schedule editing and a notification when cleaning finishes
@@ -44,6 +46,28 @@ Schedules read-only in the app, and the note on
 item. That note was right when the owner chose "Leave it"; this order adds
 the feature. It extends the earlier answer, so it is not a conflict.
 
+## Live test of the schedule write
+
+Dialog 2026-12-21, "Schedule editing (PR #11) is built and in review. The
+write command comes from a single third-party project, so before relying on
+it I'd like one live test on your robot. It adds a disabled test schedule,
+reads it back, changes it, reads it back, deletes it and reads it back. Your
+[night-time] schedule is never touched, and the robot doesn't move. OK to run
+it?": "Yes, run it (Recommended)". The option read: "An agent runs the 6-step
+sequence from the laptop through Bumper. If any step's read-back doesn't
+match, it stops and deletes the test schedule."
+
+- It runs after #11's review fixes. The robot's existing schedule is never
+  touched ([schedule kept](robot-schedule-kept.md)), and the robot does not
+  move.
+- Any read-back mismatch stops the test and deletes the test schedule.
+
 ## Applied
 
-Not yet ([master plan](../plan/master-plan.md)).
+- Schedule editing is in
+  [#11](https://github.com/marvinformatics/bumper-app/pull/11). Its first
+  fresh review asked for changes: rooms tied to the schedule's map, a fix for
+  overwriting a stale schedule, the wire format for room plans, error paths,
+  and accessibility.
+- The live test is approved and waits for those fixes
+  ([master plan](../plan/master-plan.md)).
