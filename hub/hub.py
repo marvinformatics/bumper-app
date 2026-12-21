@@ -5,10 +5,13 @@ import os
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
+import ecovacs
 import lan
 import public
 import watcher
+from names import RoomNames
 from phones import Phones
 
 API_PORT = 8080
@@ -25,7 +28,11 @@ def phones():
 
 def run_api():
     def start(health, bumper):
-        api = public.Api(phones(), bumper, os.environ["PUBLIC_URL"])
+        link = ecovacs.Link(os.environ["BUMPER_API"])
+        names = RoomNames(os.environ.get("STATE_DIR", "."))
+        pool = ThreadPoolExecutor(ecovacs.PARALLEL_CALLS * 2)
+        robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names, pool))
+        api = public.Api(phones(), robots, names, os.environ["PUBLIC_URL"])
         public.serve(api, API_PORT, beat=lambda: health.beat("public", LISTENER_LIMIT))
 
     watcher.main(start)

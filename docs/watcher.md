@@ -9,7 +9,7 @@ The watcher is the part of the [hub](hub-service.md) that follows the Ecovacs ro
 
 ## What it sends
 
-`contract/push/` holds one example of each message: `finished`, `error`, `resumed`, `docking`, `low_battery`, `not_resumed` and `gave_up`. Every value is a string. The watcher's tests build each example exactly, and the app's tests read each one, so a change on either side breaks a test.
+`contract/push/` holds one example of each message: `finished`, `error`, `resumed`, `docking`, `low_battery`, `not_resumed` and `gave_up`. Every value is a string, and each carries `robot`, the robot's id. The watcher's tests build each example exactly, and the app's tests read each one, so a change on either side breaks a test.
 
 A job is followed from its first `clean` report, or from its first `onStats` when that report was missed, until it ends. When the robot heads home (`goCharging`, after `workComplete` or an order from the app), the job is followed back to the dock until `idle`.
 

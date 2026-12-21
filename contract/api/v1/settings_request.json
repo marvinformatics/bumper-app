@@ -1,0 +1,5 @@
+{
+  "fan": "max",
+  "dnd": {"enabled": true, "start": "22:00", "end": "08:05"},
+  "switches": {"auto_empty": false}
+}

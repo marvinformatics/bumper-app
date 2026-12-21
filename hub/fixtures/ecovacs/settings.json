@@ -1,0 +1,11 @@
+{
+  "getSpeed": {"speed": 1000},
+  "getWaterInfo": {"enable": 0, "amount": 2},
+  "getCleanCount": {"count": 2},
+  "getBlock": {"enable": 0, "start": "22:0", "end": "8:0"},
+  "getVolume": {"total": 10, "volume": 5},
+  "getBreakPoint": {"enable": 1},
+  "getTrueDetect": {"enable": 0},
+  "getAutoEmpty": {"status": 0, "enable": 1},
+  "getNetInfo": {"ip": "192.0.2.10", "ssid": "example-wifi", "rssi": "-52", "mac": "02:00:00:00:00:01", "wkVer": "0.0.1"}
+}

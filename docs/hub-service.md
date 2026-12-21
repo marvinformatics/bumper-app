@@ -5,7 +5,7 @@ nav_order: 8
 
 # Hub service
 
-The hub is the Python service in `hub/`, run next to Bumper in Kubernetes. It replaces the watcher's own deploy; the watcher is now its Ecovacs part. This page covers what runs today, after step 1 of the [design](hub.md#steps): the two containers, pairing, tokens, `GET /api/v1/hub` and `GET /api/v1/robots`.
+The hub is the Python service in `hub/`, run next to Bumper in Kubernetes. It replaces the watcher's own deploy; the watcher is now its Ecovacs part. This page covers what runs today, after step 2 of the [design](hub.md#steps): the two containers, pairing, tokens, and the public API with the Ecovacs driver.
 
 ## Containers
 
@@ -27,8 +27,43 @@ Both mount the state volume: `lan` writes `phones.json`, and `api` only reads it
 Every call needs `Authorization: Bearer <token>`. A missing, unknown or revoked token gets `401` before anything else, whatever the path. `contract/api/v1/` holds the answers the hub's tests build exactly and the app's tests will read.
 
 - `GET /api/v1/hub`: `{"public_url": ...}`.
-- `GET /api/v1/robots`: Bumper's robots, each with `id`, `kind` (`ecovacs`), `name`, `model`, `online` and `capabilities`. The capabilities stay empty until step 2. When Bumper doesn't answer, `502` with `unreachable`.
+- `GET /api/v1/robots`: Bumper's robots, each with `id`, `kind` (`ecovacs`), `name`, `model`, `online` and `capabilities`: `map`, `rooms`, `area`, `zones`, `schedules`, `dnd`, `consumables`. When Bumper doesn't answer, `502` with `unreachable`.
 - Any other path: `404` with `unsupported`. A body over 64 KB gets `413`.
+
+### Robots
+
+Each call below is under `/api/v1/robots/{id}/`, and the hub makes the same Bumper calls the app makes today. An id Bumper doesn't list gets `404` with `unknown_robot`. Each file named is in `contract/api/v1/`.
+
+| Call | Body | Answer |
+|:-----|:-----|:-------|
+| `GET status` | | `status.json`; `clean.mode` is `auto`, `rooms`, `area` or `other` |
+| `POST clean` | `clean_auto_request.json`, `clean_rooms_request.json`, `clean_area_request.json` | the status; `spot` gets `404` |
+| `POST pause`, `resume`, `stop`, `dock`, `locate` | | the status |
+| `GET settings`, `PATCH settings` | `settings_request.json`, only the keys that change | `settings.json` |
+| `GET consumables`, `POST consumables/{name}/reset` | | `consumables.json` |
+| `GET map` | | `map.json`, or `404` with `no_map` |
+| `GET positions` | | `positions.json`, for polling while the robot works |
+| `GET zones`, `PUT zones` | `zones_request.json` | `zones.json` |
+| `GET schedules`, `PUT schedules` | `schedules_request.json` | `schedules.json` |
+| `PUT rooms/{room}` | `room_name_request.json`; a blank name removes it | the map's names |
+| `POST room-names` | `room_names_request.json`; sets only rooms with no name yet | `room_names.json` |
+
+- **Errors.** A robot that answers with an error gets `409` with `refused`. Bumper down, Bumper failing, or the robot timing out gets `502` with `unreachable`. A bad body gets `400` with `bad_request`.
+- **Zones.** The `etag` holds the map id. When the map in use is another one, `409` `changed` with `map_changed`; when the list changed, `zones_changed`.
+  - A changed zone is added first and read back. Only then is the old one deleted, if it is still there; zones left out are deleted last.
+  - A zone that isn't stored gets `409` `refused` with `zone_not_stored`. A write with an unknown outcome gets `502` with `zones_unknown`.
+  - Every zone error carries the list read back and its new `etag`.
+  - Only rectangles can be added or changed; other shapes can be kept or deleted. Corners can sit anywhere, since the robot's own zones aren't on the 50 mm cell lines.
+  - A new zone is at least 300 mm on each side. A changed zone may keep a side under 300 mm, so a small zone can still move, but no side may shrink below it.
+  - A list holds at most 20 zones, and every coordinate is within 20000 mm of the origin. An area to clean has a width and a height, within the same bounds. Each request is checked whole before the first write.
+- **Schedules.** The list is sent whole, with the `etag` it was read with, and a stale `etag` gets `409` `changed` with `schedules_changed`.
+  - A changed schedule is sent as the robot's own copy with only the changed fields, so the keys the hub doesn't know stay.
+  - A new one goes on the map in use, and with no map it gets `409` `refused` with `no_map`.
+  - A write with an unknown outcome gets `502` with `schedules_unknown`, carrying the list read back.
+- **Settings.** `network` (SSID, IP, MAC and signal) is read-only, as are `mop_attached` and `volume_max`.
+- **Room names.** Names are kept in `rooms.json` on the state volume, by robot, map and room: at most 8 maps a robot, the oldest dropped first, and 128 named rooms a map, with ids and names of at most 64 characters. When `rooms.json` can't be read, the hub answers `500` and leaves the file as it is.
+
+The watcher's pushes carry `robot`, the robot's id.
 
 ## Pairing and phones
 
@@ -67,7 +102,7 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `PUBLIC_URL`: the public API's address, given to each phone when it pairs;
   - `LAN_CLIENTS`: the home subnets, comma-separated CIDRs;
   - `LAN_DENY`: the nodes' addresses and the cluster's pod and service ranges, comma-separated CIDRs;
-  - `TZ`, optional: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` the commands carry. Without it the pod runs on UTC.
+  - `TZ`, required: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` every command carries; `api` gets it through `envFrom`. Without it the pod runs on UTC, and the robot reads its schedules and do not disturb an offset off.
 - Secret `hub-secret`:
   - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;
   - `bumper-ca.pem`: Bumper's CA certificate, its `ca.crt`, which holds that single certificate. Never `ca.pem`, which is a bundle, and never a `*.key` file. The broker's certificate is checked against it, but not its name;

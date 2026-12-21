@@ -1,0 +1,8 @@
+{
+  "getLifeSpan": [
+    {"type": "sideBrush", "left": 100, "total": 4000},
+    {"type": "heap", "left": 3000, "total": 4000},
+    {"type": "unknownPart", "left": 1, "total": 2}
+  ],
+  "getTotalStats": {"area": 512, "time": 36000, "count": 40}
+}

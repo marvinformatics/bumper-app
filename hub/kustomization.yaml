@@ -14,4 +14,8 @@ configMapGenerator:
       - phones.py
       - public.py
       - lan.py
+      - errors.py
+      - ecovacs.py
+      - ecovacs_map.py
+      - names.py
       - requirements.txt

@@ -1,7 +1,9 @@
 import io
 import os
+import re
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import hub
@@ -53,6 +55,15 @@ class BreakGlassTest(unittest.TestCase):
                 code, out = self.run_hub(*args)
                 self.assertEqual(code, 2)
                 self.assertIn("usage:", out)
+
+
+class ScriptTest(unittest.TestCase):
+    def test_given_the_hubs_modules_when_packed_then_the_config_map_carries_each(self):
+        here = Path(__file__).resolve().parent
+        modules = {p.name for p in here.glob("*.py") if not p.name.startswith("test_") and p.name != "bumper_fake.py"}
+        listed = set(re.findall(r"^\s+- (\S+\.py)$", (here / "kustomization.yaml").read_text(), re.MULTILINE))
+
+        self.assertEqual(listed, modules)
 
 
 if __name__ == "__main__":

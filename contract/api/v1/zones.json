@@ -1,0 +1,8 @@
+{
+  "map": "mid-1",
+  "zones": [
+    {"id": "0", "kind": "no_go", "polygon_mm": [[0, 0], [0, 100], [100, 100], [100, 0]], "editable": true},
+    {"id": "2", "kind": "no_go", "polygon_mm": [[0, 0], [50, 100], [100, 0]], "editable": false}
+  ],
+  "etag": "mid-1:df52908f483aec86"
+}

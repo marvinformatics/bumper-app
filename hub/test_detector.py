@@ -173,7 +173,7 @@ class FinishedTest(unittest.TestCase):
 
         self.assertEqual(self.harness.types(), ["finished"])
         data = self.harness.data()
-        self.assertEqual((data["job"], data["area_m2"], data["seconds"]), ("job-1", "3", "779"))
+        self.assertEqual((data["job"], data["area_m2"], data["seconds"], data["robot"]), ("job-1", "3", "779", "robot-1"))
 
     def test_given_a_restart_mid_job_when_the_job_ends_then_one_push(self):
         self.replay(FIXTURE[:4])
@@ -306,7 +306,7 @@ class ErrorTest(unittest.TestCase):
         harness.wait(RESUME_DELAY)
 
         self.assertEqual(harness.types(), ["error"])
-        self.assertEqual(harness.data()["job"], "robot")
+        self.assertEqual((harness.data()["job"], harness.data()["robot"]), ("robot", "robot-1"))
         self.assertEqual(harness.robot.reads, 0)
 
     def test_given_no_error_when_code_zero_or_100_comes_then_no_push(self):

@@ -94,7 +94,8 @@ JSON. Every call carries `Authorization: Bearer <token>`.
 | `GET`, `PATCH /api/v1/robots/{id}/settings` | fan, water, mode, volume, do not disturb and the robot's own switches; a `PATCH` sends only what changes |
 | `GET /api/v1/robots/{id}/consumables`, `POST .../consumables/{name}/reset` | consumables |
 | `GET /api/v1/robots/{id}/map` | the [map model](#map-model) |
-| `PUT /api/v1/robots/{id}/zones` | the whole no-go list, with the `etag` of the list it was edited from |
+| `GET /api/v1/robots/{id}/positions` | the robot and the dock, for polling while the robot works |
+| `GET`, `PUT /api/v1/robots/{id}/zones` | the whole no-go list, with the `etag` of the list it was edited from |
 | `PUT /api/v1/robots/{id}/rooms/{room}` | a room's name |
 | `POST /api/v1/robots/{id}/room-names` | the one-time upload of the names a phone kept, see [Migration](#app) |
 | `GET`, `PUT /api/v1/robots/{id}/schedules` | schedules, with an `etag` |
@@ -121,9 +122,10 @@ The hub sends one neutral map, whatever the robot. The T9's live map and the ROI
   "origin_mm": [-20000, -20000],
   "width": 4,
   "height": 3,
-  "cells": "AAEBAQIDAwEBAgIC",
+  "cells": "AAEBAQIEBAEBAgMC",
   "rooms": [{"id": "1", "name": "Room 1", "center_mm": [-19900, -19900]}],
   "zones": [{"id": "z-1", "kind": "no_go", "polygon_mm": [[-20000, -20000], [-19900, -20000], [-19900, -19900], [-20000, -19900]], "editable": true}],
+  "zones_etag": "m-1:3f2a9c0d1e4b5a67",
   "dock_mm": [-19950, -19950],
   "robot_mm": null,
   "live": false
@@ -134,9 +136,11 @@ The hub sends one neutral map, whatever the robot. The T9's live map and the ROI
   - `0` unknown;
   - `1` floor;
   - `2` wall;
-  - `3` and up, a room, as its index in `rooms` plus 3.
+  - `3` carpet, which stays carpet inside a room. The ROIDMI never sends it;
+  - `4` and up, a room's floor, as its index in `rooms` plus 4.
 - **Coordinates.** Every coordinate is in mm, in the robot's own frame. The app draws the map from this and keeps its own geometry code.
-- **T9.** For the T9, the hub assembles Bumper's map pieces into these cells, as the app does today.
+- **T9.** For the T9, the hub assembles Bumper's map pieces into these cells, as the app does today. Row 0 is the lowest y, and the frame is cropped to the cells the robot has seen.
+- **Zones etag.** `zones_etag` is the `etag` a `PUT .../zones` needs.
 - **Zone kinds.** `kind` is `no_go`, `no_mop` or `wall`. `editable` is false for a zone the editor can't move or resize, such as a T9 zone that isn't a rectangle.
 - **The ROIDMI's map.** Its map is static: `live` is false and `robot_mm` is null.
 

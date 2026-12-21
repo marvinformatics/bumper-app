@@ -1,0 +1,17 @@
+{
+  "map": "mid-1",
+  "cell_mm": 50,
+  "origin_mm": [0, 0],
+  "width": 4,
+  "height": 3,
+  "cells": "BAQEAgQEBAIEBAMC",
+  "rooms": [{"id": "1", "name": "Room 1", "center_mm": [75, 75]}],
+  "zones": [
+    {"id": "0", "kind": "no_go", "polygon_mm": [[0, 0], [0, 100], [100, 100], [100, 0]], "editable": true},
+    {"id": "2", "kind": "no_go", "polygon_mm": [[0, 0], [50, 100], [100, 0]], "editable": false}
+  ],
+  "zones_etag": "mid-1:df52908f483aec86",
+  "dock_mm": [0, 0],
+  "robot_mm": [10, 20],
+  "live": true
+}

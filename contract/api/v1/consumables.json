@@ -1,0 +1,7 @@
+{
+  "consumables": [
+    {"name": "side_brush", "left": 100, "total": 4000, "percent": 2},
+    {"name": "filter", "left": 3000, "total": 4000, "percent": 75}
+  ],
+  "totals": {"area_m2": 512, "seconds": 36000, "count": 40}
+}
