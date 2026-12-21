@@ -86,11 +86,29 @@ class NotifierTest {
   }
 
   @Test
-  fun givenAProblemThenTheFinish_whenShown_thenBothStay() {
+  fun givenAProblemThenTheFinish_whenShown_thenOnlyTheFinishStays() {
     Notifier.show(app, PushMessage.Resumed("job-1", 105, 1, 2))
     Notifier.show(app, PushMessage.Finished("job-1", 42, 2460))
 
+    assertThat(shown().map { it.title() }).containsExactly("Cleaning finished")
+  }
+
+  @Test
+  fun givenAnotherJobsProblem_whenAJobFinishes_thenThatProblemStays() {
+    Notifier.show(app, PushMessage.Error("job-1", 105))
+    Notifier.show(app, PushMessage.Finished("job-2", 42, 2460))
+
     assertThat(shown().map { it.title() })
-        .containsExactlyInAnyOrder("Cleaning resumed", "Cleaning finished")
+        .containsExactlyInAnyOrder("Robot needs help", "Cleaning finished")
+  }
+
+  @Test
+  fun givenARobotSentBackToTheDock_whenShown_thenSaysSoWithTheTry() {
+    Notifier.show(app, PushMessage.Docking("job-1", 102, 1, 2))
+
+    val underTest = shown().single()
+    assertThat(underTest.title()).isEqualTo("Sent back to the dock")
+    assertThat(underTest.text()).isEqualTo("After: The robot is hung up on something. Try 1 of 2.")
+    assertThat(underTest.channelId).isEqualTo(Notifier.PROBLEMS)
   }
 }

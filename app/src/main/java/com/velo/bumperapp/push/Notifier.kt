@@ -11,8 +11,9 @@ import com.velo.bumperapp.R
 import com.velo.bumperapp.ui.MainActivity
 
 /**
- * Shows pushes as notifications. A job's finish has its own notification; its error, resumes and
- * give-up replace one another, so the latest news about a problem is the one on screen.
+ * Shows pushes as notifications. A job's finish has its own notification and clears the job's
+ * problem; its error, resumes and give-up replace one another, so the latest news about a problem
+ * is the one on screen.
  */
 object Notifier {
   const val CLEANING = "cleaning"
@@ -61,6 +62,7 @@ object Notifier {
     try {
       manager.notify(message.job, id, notification)
     } catch (_: SecurityException) {}
+    if (message is PushMessage.Finished) manager.cancel(message.job, PROBLEM_ID)
   }
 
   private fun title(context: Context, message: PushMessage): String =
@@ -69,6 +71,7 @@ object Notifier {
             is PushMessage.Finished -> R.string.push_finished_title
             is PushMessage.Error -> R.string.push_error_title
             is PushMessage.Resumed -> R.string.push_resumed_title
+            is PushMessage.Docking -> R.string.push_docking_title
             is PushMessage.LowBattery -> R.string.push_low_battery_title
             is PushMessage.NotResumed -> R.string.push_not_resumed_title
             is PushMessage.GaveUp -> R.string.push_gave_up_title
@@ -81,6 +84,13 @@ object Notifier {
             context.getString(R.string.push_finished_text, message.areaM2, message.seconds / 60)
         is PushMessage.Error -> RobotErrors.of(context, message.code)
         is PushMessage.Resumed ->
+            context.getString(
+                R.string.push_resumed_text,
+                RobotErrors.of(context, message.code),
+                message.attempt,
+                message.tries,
+            )
+        is PushMessage.Docking ->
             context.getString(
                 R.string.push_resumed_text,
                 RobotErrors.of(context, message.code),

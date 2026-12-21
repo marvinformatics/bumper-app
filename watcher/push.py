@@ -25,6 +25,10 @@ def resumed(job, code, attempt, tries, at):
     return _message({"type": "resumed", "job": job, "code": code, "try": attempt, "tries": tries, "at": at})
 
 
+def docking(job, code, attempt, tries, at):
+    return _message({"type": "docking", "job": job, "code": code, "try": attempt, "tries": tries, "at": at})
+
+
 def low_battery(job, code, battery, at):
     return _message({"type": "low_battery", "job": job, "code": code, "battery": battery, "at": at})
 

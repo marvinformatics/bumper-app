@@ -48,6 +48,11 @@ class PushContractTest {
   }
 
   @Test
+  fun givenTheDockingFixture_whenRead_thenGivesTheCodeAndTry() {
+    assertThat(parsed("docking")).isEqualTo(PushMessage.Docking("1700000000", 102, 1, 2))
+  }
+
+  @Test
   fun givenTheNotResumedFixture_whenRead_thenGivesTheCode() {
     assertThat(parsed("not_resumed")).isEqualTo(PushMessage.NotResumed("1700000000", 105))
   }
@@ -61,6 +66,7 @@ class PushContractTest {
             "finished.json",
             "error.json",
             "resumed.json",
+            "docking.json",
             "low_battery.json",
             "not_resumed.json",
             "gave_up.json",
@@ -69,8 +75,9 @@ class PushContractTest {
 
   @Test
   fun givenEveryFixture_whenRead_thenGoesToTheTopicTheAppSubscribesTo() {
-    listOf("finished", "error", "resumed", "low_battery", "not_resumed", "gave_up").forEach {
-      assertThat(fixture(it)["topic"].asString).`as`(it).isEqualTo(Push.TOPIC)
-    }
+    listOf("finished", "error", "resumed", "docking", "low_battery", "not_resumed", "gave_up")
+        .forEach {
+          assertThat(fixture(it)["topic"].asString).`as`(it).isEqualTo(Push.TOPIC)
+        }
   }
 }

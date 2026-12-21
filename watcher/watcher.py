@@ -63,8 +63,9 @@ class Health:
         self._connected = True
 
     def disconnected(self):
+        if self._connected:
+            self._down_since = self._clock()
         self._connected = False
-        self._down_since = self._clock()
 
     def beat(self, name, limit):
         self._beats[name] = (self._clock(), limit)
@@ -85,6 +86,9 @@ class Bumper:
     def resume(self, robot):
         self._command(robot, "clean_V2", {"act": "resume"})
 
+    def go_charge(self, robot):
+        self._command(robot, "charge", {"act": "go"})
+
     def clean_info(self, robot):
         return self._command(robot, "getCleanInfo_V2", {})
 
@@ -99,7 +103,12 @@ class Bumper:
         request = {
             "cmdName": name,
             "payload": {
-                "header": {"ts": str(int(time.time() * 1000)), "tzm": -180, "pri": "1", "ver": "0.0.50"},
+                "header": {
+                    "ts": str(int(time.time() * 1000)),
+                    "tzm": time.localtime().tm_gmtoff // 60,
+                    "pri": "1",
+                    "ver": "0.0.50",
+                },
                 "body": {"data": data},
             },
             "toId": did,
@@ -132,6 +141,7 @@ class Runner:
         self._bumper = bumper
         self._beat = beat
         self._queue = queue.Queue()
+        self._failing = set()
 
     def report(self, event, robot, data):
         with self._lock:
@@ -146,6 +156,7 @@ class Runner:
             self._queue.put(action)
 
     def drain(self):
+        """Runs every queued action on the calling thread; the tests use it instead of a worker."""
         while not self._queue.empty():
             self._take(self._queue.get())
 
@@ -184,7 +195,8 @@ class Runner:
             info = battery = None
             try:
                 info = self._read(self._bumper.clean_info, action.robot)
-                battery = self._read(self._bumper.battery, action.robot)
+                if info is not None:
+                    battery = self._read(self._bumper.battery, action.robot)
             finally:
                 with self._lock:
                     self.submit(self._detector.checked(action.key, info, battery))
@@ -205,20 +217,24 @@ class Runner:
             log.exception("push %s failed", kind)
 
     def _resume(self, action):
-        try:
-            self._bumper.resume(action.robot)
-            return True
-        except Exception:
-            log.exception("resume of job %s failed", action.key)
-            return False
+        send = self._bumper.go_charge if action.dock else self._bumper.resume
+        return self._read(send, action.robot) is not None
 
-    @staticmethod
-    def _read(read, robot):
+    def _read(self, read, robot):
+        """Calls `read`, giving None when it fails and True when it worked without an answer; a
+        failure logs one line, with a traceback only when the call last worked."""
+        name = read.__name__
         try:
-            return read(robot)
-        except Exception:
-            log.exception("%s failed", read.__name__)
+            result = read(robot)
+        except Exception as e:
+            if name in self._failing:
+                log.warning("%s failed again: %s", name, e)
+            else:
+                self._failing.add(name)
+                log.exception("%s failed", name)
             return None
+        self._failing.discard(name)
+        return True if result is None else result
 
 
 def serve_health(health, port=8080):

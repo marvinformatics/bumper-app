@@ -30,10 +30,13 @@ class PushContractTest(unittest.TestCase):
     def test_given_a_robot_no_longer_cleaning_when_built_then_matches_the_contract(self):
         self.assertEqual(push.not_resumed("1700000000", 105, 1766316300), fixture("not_resumed"))
 
+    def test_given_a_robot_sent_back_to_the_dock_when_built_then_matches_the_contract(self):
+        self.assertEqual(push.docking("1700000000", 102, 1, 2, 1766316300), fixture("docking"))
+
     def test_given_every_fixture_when_read_then_each_is_a_built_message(self):
         self.assertEqual(
             sorted(path.stem for path in CONTRACT.glob("*.json")),
-            ["error", "finished", "gave_up", "low_battery", "not_resumed", "resumed"],
+            ["docking", "error", "finished", "gave_up", "low_battery", "not_resumed", "resumed"],
         )
 
     def test_given_any_message_when_built_then_every_data_value_is_a_string(self):

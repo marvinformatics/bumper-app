@@ -127,6 +127,7 @@
     <string name="push_error_title">Robot needs help</string>
     <string name="push_resumed_title">Cleaning resumed</string>
     <string name="push_resumed_text">After: %1$s. Try %2$d of %3$d.</string>
+    <string name="push_docking_title">Sent back to the dock</string>
     <string name="push_low_battery_title">Stuck with low battery, needs you</string>
     <string name="push_low_battery_text">%1$s. Battery at %2$d%%, so it wasn\'t resumed.</string>
     <string name="push_not_resumed_title">Not resumed, needs you</string>

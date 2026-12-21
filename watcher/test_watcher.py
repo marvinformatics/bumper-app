@@ -1,6 +1,8 @@
 import json
 import threading
+import time
 import unittest
+from unittest import mock
 
 from detector import RESUME_DELAY, Detector, Push
 from test_detector import MemoryStore, rest_clean_info
@@ -26,6 +28,22 @@ class BumperTest(unittest.TestCase):
         self.assertEqual(body["cmdName"], "clean_V2")
         self.assertEqual(body["payload"]["body"]["data"], {"act": "resume"})
         self.assertEqual((body["toId"], body["toType"], body["toRes"]), ("did-1", "cls-1", "res-1"))
+
+    def test_given_a_robot_when_sent_home_then_sends_charge_go_to_it(self):
+        self.underTest.go_charge(["did-1", "cls-1", "res-1"])
+
+        body = self.posts[0][1]
+        self.assertEqual(body["cmdName"], "charge")
+        self.assertEqual(body["payload"]["body"]["data"], {"act": "go"})
+
+    def test_given_the_hosts_time_zone_when_a_command_is_sent_then_its_offset_is_in_minutes(self):
+        for offset in (-10800, 0, 19800):
+            with self.subTest(offset=offset):
+                local = time.struct_time((2026, 12, 21, 8, 0, 0, 0, 355, 0), {"tm_gmtoff": offset})
+                with mock.patch("watcher.time.localtime", return_value=local):
+                    self.underTest.resume(["did-1", "cls-1", "res-1"])
+
+                self.assertEqual(self.posts[-1][1]["payload"]["header"]["tzm"], offset // 60)
 
     def test_given_the_robot_refuses_when_resumed_then_raises(self):
         self.answer = {"ret": "ok", "resp": {"body": {"code": 3, "msg": "busy"}}}
@@ -79,6 +97,27 @@ class LockCheckingRobot:
         self._call("resume")
 
 
+class FailingReads:
+    """A Bumper whose clean-state read fails until `working`."""
+
+    def __init__(self):
+        self.working = False
+        self.calls = []
+
+    def clean_info(self, robot):
+        self.calls.append("clean_info")
+        if not self.working:
+            raise OSError("unreachable")
+        return rest_clean_info(job="job-1")
+
+    def battery(self, robot):
+        self.calls.append("battery")
+        return 80
+
+    def resume(self, robot):
+        self.calls.append("resume")
+
+
 class RunnerTest(unittest.TestCase):
     def test_given_a_stuck_job_when_resumed_then_no_push_or_robot_call_holds_the_lock(self):
         now = [0.0]
@@ -100,6 +139,72 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual([name for name, _ in robot.calls], ["clean_info", "battery", "resume"])
         self.assertEqual({held for _, held in robot.calls}, {False})
         self.assertEqual(sent, [False, False])
+
+    def checking_runner(self, bumper):
+        now = [0.0]
+        underTest = Runner(Detector(MemoryStore(), lambda: now[0]), threading.Lock(), lambda m: None, bumper)
+        underTest.report("onCleanInfo_V2", ("d", "c", "r"), {"state": "clean", "cleanState": {"cid": "job-1"}})
+        underTest.report("onError", ("d", "c", "r"), {"code": [105]})
+        now[0] += RESUME_DELAY
+        return underTest, now
+
+    def test_given_the_clean_state_unread_when_checked_then_the_battery_is_not_read(self):
+        bumper = FailingReads()
+        underTest, _ = self.checking_runner(bumper)
+
+        underTest.tick()
+        underTest.drain()
+
+        self.assertEqual(bumper.calls, ["clean_info"])
+
+    def test_given_a_read_failing_again_and_again_when_logged_then_one_traceback_then_one_line_each(self):
+        bumper = FailingReads()
+        underTest, now = self.checking_runner(bumper)
+
+        with self.assertLogs("watcher", "WARNING") as logs:
+            for _ in range(3):
+                underTest.tick()
+                underTest.drain()
+                now[0] += 5
+
+        self.assertEqual(len(logs.records), 3)
+        self.assertEqual([r.exc_info is not None for r in logs.records], [True, False, False])
+
+    def test_given_a_read_that_worked_again_when_it_fails_later_then_the_traceback_is_logged_again(self):
+        bumper = FailingReads()
+        underTest, now = self.checking_runner(bumper)
+        underTest.tick()
+        underTest.drain()
+        bumper.working = True
+        now[0] += 5
+        underTest.tick()
+        underTest.drain()
+        bumper.working = False
+
+        with self.assertLogs("watcher", "WARNING") as logs:
+            underTest._read(bumper.clean_info, ("d", "c", "r"))
+
+        self.assertIsNotNone(logs.records[0].exc_info)
+
+    def test_given_a_job_stuck_on_its_way_home_when_retried_then_the_robot_is_sent_home(self):
+        class HomingRobot(FailingReads):
+            def clean_info(self, robot):
+                self.calls.append("clean_info")
+                return rest_clean_info("goCharging", "job-1")
+
+            def go_charge(self, robot):
+                self.calls.append("go_charge")
+
+        bumper = HomingRobot()
+        now = [0.0]
+        underTest = Runner(Detector(MemoryStore(), lambda: now[0]), threading.Lock(), lambda m: None, bumper)
+        underTest.report("onCleanInfo_V2", ("d", "c", "r"), {"state": "goCharging", "cleanState": {"cid": "job-1"}})
+        underTest.report("onError", ("d", "c", "r"), {"code": [102]})
+        now[0] += RESUME_DELAY
+        underTest.tick()
+        underTest.drain()
+
+        self.assertEqual(bumper.calls, ["clean_info", "battery", "go_charge"])
 
     def test_given_queued_actions_when_a_worker_runs_them_then_waiting_for_idle_returns_true(self):
         underTest = Runner(Detector(MemoryStore(), lambda: 0.0), threading.Lock(), lambda m: None, None)
@@ -165,6 +270,24 @@ class HealthTest(unittest.TestCase):
 
         self.underTest.connected()
         self.assertTrue(self.underTest.ok())
+
+    def test_given_a_broker_refusing_every_try_when_a_minute_passes_then_unhealthy(self):
+        for at in (0, 20, 40, STALE_SECONDS):
+            self.now = at
+            self.underTest.disconnected()
+
+        self.assertFalse(self.underTest.ok())
+
+    def test_given_a_lost_connection_and_refused_retries_when_a_minute_passes_then_unhealthy(self):
+        self.underTest.connected()
+        self.now = 500
+        self.underTest.disconnected()
+        self.now = 530
+        self.underTest.disconnected()
+
+        self.now = 500 + STALE_SECONDS
+
+        self.assertFalse(self.underTest.ok())
 
     def test_given_a_thread_that_stopped_beating_when_its_limit_passes_then_unhealthy(self):
         self.underTest.connected()
