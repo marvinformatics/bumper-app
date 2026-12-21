@@ -13,6 +13,7 @@ import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
 import com.velo.bumperapp.bumper.Robot
 import com.velo.bumperapp.model.Server
+import com.velo.bumperapp.robot.Remote
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.android.asCoroutineDispatcher
@@ -30,8 +31,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The app's real Compose tree in a Robolectric activity, with a real [Session] talking to [robot],
- * started on Home with a saved server and robot. The robot's calls run on [work], which Compose's
- * test rule waits for, so a test settles instead of polling against a clock.
+ * or to what [remote] gives, started on Home with the saved robot of [store]. The robot's calls run
+ * on [work], which Compose's test rule waits for, so a test settles instead of polling against a
+ * clock.
  */
 @RunWith(AppTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,30 +48,26 @@ abstract class AppTest {
   private val scope =
       CoroutineScope(SupervisorJob() + Handler(Looper.getMainLooper()).asCoroutineDispatcher())
 
-  private class SavedStore : SessionStore {
-    override var server: Server? = Server("http://bumper.test")
-    override var deviceId: String? = FakeBumper.DEVICE.did
-
-    override fun roomNames(mid: String) = emptyMap<String, String>()
-
-    override fun renameRoom(mid: String, mssid: String, name: String) {}
-  }
-
   protected lateinit var session: Session
   protected lateinit var activity: ComponentActivity
+
+  protected open fun store() = MemoryStore(Server("http://bumper.test"), FakeBumper.DEVICE.did)
+
+  protected open fun remote(store: MemoryStore): Remote =
+      BumperRemote({ listOf(FakeBumper.DEVICE) }, store) { server, device ->
+        Robot(robot.client(server), device, io = work, compute = work)
+      }
 
   @Before
   fun showHome() {
     compose.registerIdlingResource(work)
+    val store = store()
     session =
         Session(
             scope = scope,
             io = work,
-            store = SavedStore(),
-            devices = { listOf(FakeBumper.DEVICE) },
-            robotFor = { server, device ->
-              Robot(robot.client(server), device, io = work, compute = work)
-            },
+            store = store,
+            remote = remote(store),
             render = { map ->
               map.grid.frame()?.let { MapUi(map, it, ImageBitmap(it.width, it.height)) }
             },

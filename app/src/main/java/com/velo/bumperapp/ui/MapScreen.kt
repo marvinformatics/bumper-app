@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -59,21 +60,27 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.bumperapp.R
-import com.velo.bumperapp.map.Geometry
 import com.velo.bumperapp.map.ImagePoint
 import com.velo.bumperapp.map.MapCamera
 import com.velo.bumperapp.map.MapGesture
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Release
+import com.velo.bumperapp.map.Room
 import com.velo.bumperapp.map.Touch
 import com.velo.bumperapp.map.Viewport
 import com.velo.bumperapp.map.ZoneDraft
+import com.velo.bumperapp.model.Device
 import kotlin.math.abs
 
-private enum class MapMode(val label: Int, val hint: Int, val drawsRectangle: Boolean) {
-  ROOMS(R.string.map_mode_rooms, R.string.map_hint_rooms, false),
-  ZONE(R.string.map_mode_zone, R.string.map_hint_zone, true),
-  NO_GO(R.string.map_mode_no_go, R.string.map_hint_no_go, false),
+private enum class MapMode(
+    val label: Int,
+    val hint: Int,
+    val drawsRectangle: Boolean,
+    val capability: String,
+) {
+  ROOMS(R.string.map_mode_rooms, R.string.map_hint_rooms, false, Device.ROOMS),
+  ZONE(R.string.map_mode_zone, R.string.map_hint_zone, true, Device.AREA),
+  NO_GO(R.string.map_mode_no_go, R.string.map_hint_no_go, false, Device.ZONES),
 }
 
 private class ZoneEditing(
@@ -109,7 +116,10 @@ const val MAP_TAG = "map"
 fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
   LaunchedEffect(state.device) { session.loadMap() }
   val ui = state.map
-  var mode by rememberSaveable { mutableStateOf(MapMode.ROOMS) }
+  val modes = MapMode.entries.filter { state.device?.can(it.capability) != false }
+  var chosenMode by rememberSaveable { mutableStateOf(MapMode.ROOMS) }
+  fun shownMode() = chosenMode.takeIf { it in modes } ?: modes.firstOrNull() ?: MapMode.ROOMS
+  val mode = shownMode()
   val mid = ui?.map?.mid
   var picked by rememberSaveable(mid) { mutableStateOf(setOf<String>()) }
   val selected = ui?.map?.rooms.orEmpty().map { it.mssid }.filterTo(mutableSetOf()) { it in picked }
@@ -119,7 +129,7 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
   val zones = ui?.map?.zones.orEmpty()
   val fresh =
       remember(ui?.frame, mid, zones) {
-        ui?.let { ZoneDraft.of(it.map.mid, zones, it.frame.bounds) }
+        ui?.let { ZoneDraft.of(it.map.mid, zones, it.frame.bounds, it.map.zonesEtag) }
       }
   val draft = state.zoneDraft?.takeIf { it.mid == mid && it.base == zones } ?: fresh
   val changes = draft?.changes.orEmpty()
@@ -128,7 +138,7 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
 
   fun back() =
       MapBack.of(
-          mode == MapMode.ROOMS,
+          shownMode() == MapMode.ROOMS,
           ui?.map?.rooms.orEmpty().any { it.mssid in picked },
           rectangle != null,
           hasZoneEdits = changes.isNotEmpty(),
@@ -138,7 +148,7 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
       MapBack.CLEAR_SELECTION -> picked = emptySet()
       MapBack.CLEAR_RECTANGLE -> rectangle = null
       MapBack.CANCEL_ZONE_EDITS -> if (!saving) session.editZones(null)
-      MapBack.ROOMS_MODE -> mode = MapMode.ROOMS
+      MapBack.ROOMS_MODE -> chosenMode = MapMode.ROOMS
     }
   }
 
@@ -147,14 +157,14 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      MapMode.entries.forEach {
+      modes.forEach {
         FilterChip(
             selected = mode == it,
             enabled = !saving,
             onClick = {
               if (it != mode) {
                 if (mode == MapMode.NO_GO) session.editZones(null)
-                mode = it
+                chosenMode = it
                 rectangle = null
               }
             },
@@ -195,7 +205,7 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
                 when (mode) {
                   MapMode.ROOMS ->
                       ui.map.rooms
-                          .find { Geometry.contains(it.polygon, point) }
+                          .find { it.contains(point) }
                           ?.let { room ->
                             picked =
                                 if (room.mssid in selected) selected - room.mssid
@@ -469,9 +479,11 @@ private fun MapCanvas(
     ui.map.rooms.forEachIndexed { index, room ->
       val color =
           ROOM_COLORS[room.mssid.toIntOrNull()?.mod(ROOM_COLORS.size) ?: index % ROOM_COLORS.size]
-      val path = polygon(room.polygon.map(::toScreen))
+      val path = shape(room, ::toScreen)
       drawPath(path, color.copy(alpha = if (room.mssid in selected) 0.65f else 0.3f))
-      drawPath(path, color, style = Stroke(width = if (room.mssid in selected) 4f else 2f))
+      if (room.area.isEmpty()) {
+        drawPath(path, color, style = Stroke(width = if (room.mssid in selected) 4f else 2f))
+      }
     }
     if (editing == null) {
       ui.map.zones.forEach { drawZone(polygon(it.polygon.map(::toScreen))) }
@@ -539,6 +551,17 @@ private fun zoneActions(editing: ZoneEditing): List<CustomAccessibilityAction> {
       action(stringResource(R.string.map_zone_shrink)) { draft.grown(key, -NUDGE_MM) },
       delete,
   )
+}
+
+private fun shape(room: Room, toScreen: (PointMm) -> Offset): Path {
+  if (room.area.isEmpty()) return polygon(room.polygon.map(toScreen))
+  return Path().apply {
+    room.area.forEach { rect ->
+      val a = toScreen(PointMm(rect.left, rect.top))
+      val b = toScreen(PointMm(rect.right, rect.bottom))
+      addRect(Rect(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y)))
+    }
+  }
 }
 
 private fun polygon(points: List<Offset>) =

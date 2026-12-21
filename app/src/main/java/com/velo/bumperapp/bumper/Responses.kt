@@ -85,8 +85,8 @@ object Responses {
       autoEmpty: JsonObject?,
   ) =
       Settings(
-          suction = speed?.intOrNull("speed")?.let { v -> Suction.entries.find { it.value == v } },
-          water = water?.intOrNull("amount")?.let { v -> Water.entries.find { it.value == v } },
+          suction = speed?.intOrNull("speed")?.let { v -> Suction.ECOVACS.find { it.value == v } },
+          water = water?.intOrNull("amount")?.let { v -> Water.ECOVACS.find { it.value == v } },
           mopAttached = water?.flag("enable") == true,
           passes = cleanCount?.intOrNull("count"),
           dnd =

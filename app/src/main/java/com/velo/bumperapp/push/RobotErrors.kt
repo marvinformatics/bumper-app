@@ -2,6 +2,7 @@ package com.velo.bumperapp.push
 
 import android.content.Context
 import com.velo.bumperapp.R
+import com.velo.bumperapp.model.Device
 
 /** Readable text for the error codes a robot reports; the codes follow Bumper's error table. */
 object RobotErrors {
@@ -39,6 +40,10 @@ object RobotErrors {
           520 to R.string.robot_error_520,
       )
 
-  fun of(context: Context, code: Int): String =
-      texts[code]?.let(context::getString) ?: context.getString(R.string.robot_error_other, code)
+  fun of(context: Context, code: Int, kind: String = Device.ECOVACS): String =
+      texts[code]?.takeIf { kind == Device.ECOVACS }?.let(context::getString)
+          ?: context.getString(R.string.robot_error_other, code)
 }
+
+/** What a robot list said about a robot, kept for its pushes. */
+data class KnownRobot(val name: String, val kind: String)

@@ -8,6 +8,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.velo.bumperapp.R
+import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.ui.MainActivity
 
 /**
@@ -39,7 +40,7 @@ object Notifier {
     )
   }
 
-  fun show(context: Context, message: PushMessage) {
+  fun show(context: Context, message: PushMessage, robot: KnownRobot? = null) {
     val manager = NotificationManagerCompat.from(context)
     if (!manager.areNotificationsEnabled()) return
     val (channel, id) =
@@ -55,15 +56,20 @@ object Notifier {
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title(context, message))
-            .setContentText(text(context, message))
+            .setContentText(text(context, message, robot?.kind ?: Device.ECOVACS))
+            .apply { robot?.let { setSubText(it.name) } }
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
+    val tag = tag(message)
     try {
-      manager.notify(message.job, id, notification)
+      manager.notify(tag, id, notification)
     } catch (_: SecurityException) {}
-    if (message is PushMessage.Finished) manager.cancel(message.job, PROBLEM_ID)
+    if (message is PushMessage.Finished) manager.cancel(tag, PROBLEM_ID)
   }
+
+  fun tag(message: PushMessage) =
+      if (message.robot.isEmpty()) message.job else "${message.robot}/${message.job}"
 
   private fun title(context: Context, message: PushMessage): String =
       context.getString(
@@ -78,37 +84,40 @@ object Notifier {
           }
       )
 
-  private fun text(context: Context, message: PushMessage): String =
+  private fun text(context: Context, message: PushMessage, kind: String): String =
       when (message) {
         is PushMessage.Finished ->
             context.getString(R.string.push_finished_text, message.areaM2, message.seconds / 60)
-        is PushMessage.Error -> RobotErrors.of(context, message.code)
+        is PushMessage.Error -> RobotErrors.of(context, message.code, kind)
         is PushMessage.Resumed ->
             context.getString(
                 R.string.push_resumed_text,
-                RobotErrors.of(context, message.code),
+                RobotErrors.of(context, message.code, kind),
                 message.attempt,
                 message.tries,
             )
         is PushMessage.Docking ->
             context.getString(
                 R.string.push_resumed_text,
-                RobotErrors.of(context, message.code),
+                RobotErrors.of(context, message.code, kind),
                 message.attempt,
                 message.tries,
             )
         is PushMessage.LowBattery ->
             context.getString(
                 R.string.push_low_battery_text,
-                RobotErrors.of(context, message.code),
+                RobotErrors.of(context, message.code, kind),
                 message.battery,
             )
         is PushMessage.NotResumed ->
-            context.getString(R.string.push_not_resumed_text, RobotErrors.of(context, message.code))
+            context.getString(
+                R.string.push_not_resumed_text,
+                RobotErrors.of(context, message.code, kind),
+            )
         is PushMessage.GaveUp ->
             context.getString(
                 R.string.push_gave_up_text,
-                RobotErrors.of(context, message.code),
+                RobotErrors.of(context, message.code, kind),
                 message.tries,
             )
       }

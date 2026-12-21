@@ -48,6 +48,23 @@ class NotifierTest {
   }
 
   @Test
+  fun givenAnEcovacsCodeFromARoidmi_whenShown_thenGivesTheCodeAndTheRobotsName() {
+    Notifier.show(app, PushMessage.Error("job-1", 105, "r-1"), KnownRobot("Robot 2", "roidmi"))
+
+    val underTest = shown().single()
+    assertThat(underTest.text()).isEqualTo("Error 105")
+    assertThat(underTest.extras.getString(Notification.EXTRA_SUB_TEXT)).isEqualTo("Robot 2")
+  }
+
+  @Test
+  fun givenTheSameJobOnTwoRobots_whenShown_thenEachHasItsOwnNotification() {
+    Notifier.show(app, PushMessage.Error("job-1", 105, "did-1"))
+    Notifier.show(app, PushMessage.Error("job-1", 105, "r-1"))
+
+    assertThat(shown()).hasSize(2)
+  }
+
+  @Test
   fun givenAnUnknownErrorCode_whenShown_thenGivesTheCode() {
     Notifier.show(app, PushMessage.Error("job-1", 999))
 

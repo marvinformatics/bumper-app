@@ -5,23 +5,29 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.BumperException
 import com.velo.bumperapp.bumper.BumperException.Reason
-import com.velo.bumperapp.bumper.Robot
+import com.velo.bumperapp.bumper.LocalRoomNames
 import com.velo.bumperapp.map.MapFrame
-import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
-import com.velo.bumperapp.map.ZoneChange
 import com.velo.bumperapp.map.ZoneDraft
+import com.velo.bumperapp.model.CleanMode
 import com.velo.bumperapp.model.ConsumableType
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.Dnd
+import com.velo.bumperapp.model.HubLink
+import com.velo.bumperapp.model.LanLogin
+import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Overview
+import com.velo.bumperapp.model.Phone
 import com.velo.bumperapp.model.Schedule
 import com.velo.bumperapp.model.Server
 import com.velo.bumperapp.model.Settings
 import com.velo.bumperapp.model.Status
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Water
+import com.velo.bumperapp.robot.CleaningRobot
+import com.velo.bumperapp.robot.Remote
+import com.velo.bumperapp.robot.ZonesFailure
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -57,17 +63,21 @@ sealed interface Message {
   data class ZonesNotSaved(@param:StringRes val text: Int) : Message
 }
 
-/** A server just connected to, not saved until one of its robots is selected. */
-data class Candidate(val server: Server, val devices: List<Device>)
+/** A hub or server just connected to, not chosen until one of its robots is selected. */
+data class Candidate(val link: Link, val devices: List<Device>)
+
+/** The hub's paired phones, read with the username and password typed for it. */
+data class Phones(val list: List<Phone>, val login: LanLogin, val mine: String?)
 
 /** Everything the screens show. */
 data class UiState(
-    val server: Server? = null,
+    val link: Link? = null,
     val devices: List<Device> = emptyList(),
     val candidate: Candidate? = null,
     val device: Device? = null,
     val editingConnection: Boolean = false,
     val connecting: Boolean = false,
+    val lanUrl: String? = null,
     val status: Status? = null,
     val statusError: BumperException.Reason? = null,
     val overview: Overview? = null,
@@ -79,17 +89,32 @@ data class UiState(
     val schedulesSaving: Set<String> = emptySet(),
     val zonesSaving: Boolean = false,
     val zoneDraft: ZoneDraft? = null,
+    val phones: Phones? = null,
+    val phonesLoading: Boolean = false,
     val message: Message? = null,
-)
+) {
+  val server: Server?
+    get() = ((candidate?.link ?: link) as? Link.Bumper)?.server
+
+  val paired: Boolean
+    get() = link is Link.Hub
+}
 
 /** What the session keeps between launches. */
-interface SessionStore {
+interface SessionStore : LocalRoomNames {
   var server: Server?
+  var hub: HubLink?
   var deviceId: String?
+  var lanUrl: String?
+  var phoneId: String?
 
-  fun roomNames(mid: String): Map<String, String>
+  fun dropBumperOnce()
 
-  fun renameRoom(mid: String, mssid: String, name: String)
+  fun keptRoomNames(): Map<String, Map<String, String>>
+
+  fun forgetRoomNames(mid: String)
+
+  fun rememberRobots(devices: List<Device>) {}
 }
 
 /**
@@ -100,38 +125,97 @@ class Session(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
     private val store: SessionStore,
-    private val devices: (Server) -> List<Device>,
-    private val robotFor: (Server, Device) -> Robot,
+    private val remote: Remote,
     private val render: suspend (RobotMap) -> MapUi?,
 ) {
-  private val _state = MutableStateFlow(UiState(server = store.server))
+  private val _state = MutableStateFlow(UiState(link = saved(), lanUrl = store.lanUrl))
   val state: StateFlow<UiState> = _state.asStateFlow()
 
-  private var robot: Robot? = null
+  private var robot: CleaningRobot? = null
   private var robotJob: Job? = null
   private var poller: Job? = null
   private var foreground = false
   private var overviewGeneration = 0
   private var switching = emptyMap<String, Boolean>()
 
-  /** Reconnects to the saved server and robot, if any. */
+  private fun saved(): Link? = store.hub?.let(Link::Hub) ?: store.server?.let(Link::Bumper)
+
+  /** Reconnects to the saved hub or server and robot, if any. */
   fun start() {
-    val server = store.server ?: return
-    val did = store.deviceId ?: return
+    store.dropBumperOnce()
+    val saved = saved()
+    _state.update { it.copy(link = saved) }
+    val did = store.deviceId
     launchSafely {
+      val link =
+          (saved as? Link.Hub)?.let { followPublicUrl(it.hub) } ?: saved ?: return@launchSafely
+      if (did == null && link !is Link.Hub) return@launchSafely
       _state.update { it.copy(connecting = true) }
-      val devices = withContext(io) { devices(server) }
+      val devices = listed(link)
       val device = devices.find { it.did == did }
-      _state.update { it.copy(devices = devices, connecting = false) }
-      if (device == null) _state.update { it.copy(editingConnection = true) } else select(device)
+      _state.update { it.copy(link = link, devices = devices, connecting = false) }
+      if (device == null) {
+        _state.update { it.copy(editingConnection = true, candidate = Candidate(link, devices)) }
+      } else {
+        select(device)
+      }
+      if (link is Link.Hub) uploadKeptRoomNames(link.hub, devices)
     }
   }
 
-  /** Lists the robots of `server`; it is saved only once one of them is selected. */
+  private suspend fun listed(link: Link) =
+      withContext(io) { remote.devices(link) }.also { store.rememberRobots(it) }
+
+  private suspend fun followPublicUrl(hub: HubLink): Link.Hub {
+    val url =
+        try {
+          withContext(io) { remote.publicUrl(hub) }
+        } catch (e: BumperException) {
+          if (e.reason == Reason.Unauthorized) throw e
+          return Link.Hub(hub)
+        }
+    if (url.isBlank() || url == hub.url) return Link.Hub(hub)
+    val moved = hub.copy(url = url)
+    store.hub = moved
+    return Link.Hub(moved)
+  }
+
+  private suspend fun uploadKeptRoomNames(hub: HubLink, devices: List<Device>) {
+    val named = devices.filter { it.kind == Device.ECOVACS && it.can(Device.ROOMS) }
+    if (named.isEmpty()) return
+    store.keptRoomNames().forEach { (mid, names) ->
+      if (names.isEmpty()) return@forEach
+      try {
+        withContext(io) { named.forEach { remote.uploadRoomNames(hub, it.did, mid, names) } }
+        store.forgetRoomNames(mid)
+      } catch (e: BumperException) {
+        if (e.reason == Reason.Unauthorized) throw e
+      }
+    }
+  }
+
+  /** Lists the robots of a Bumper `server`; it is saved only once one of them is selected. */
   fun connect(server: Server) = launchSafely {
     _state.update { it.copy(connecting = true, candidate = null) }
-    val devices = withContext(io) { devices(server) }
-    _state.update { it.copy(candidate = Candidate(server, devices), connecting = false) }
+    val link = Link.Bumper(server)
+    val devices = withContext(io) { remote.devices(link) }
+    _state.update { it.copy(candidate = Candidate(link, devices), connecting = false) }
+  }
+
+  fun pair(login: LanLogin, phone: String) = launchSafely {
+    _state.update { it.copy(connecting = true, candidate = null) }
+    val pairing = withContext(io) { remote.pair(login, phone) }
+    val hub = HubLink(pairing.publicUrl, pairing.token)
+    store.hub = hub
+    store.phoneId = pairing.phoneId
+    store.lanUrl = login.url
+    store.server = null
+    store.deviceId = null
+    val link = Link.Hub(hub)
+    _state.update { it.copy(link = link, lanUrl = login.url) }
+    val devices = listed(link)
+    _state.update { it.copy(candidate = Candidate(link, devices), connecting = false) }
+    uploadKeptRoomNames(hub, devices)
   }
 
   fun editConnection(editing: Boolean) = _state.update {
@@ -140,15 +224,27 @@ class Session(
 
   fun select(device: Device) {
     val current = _state.value
-    val server = current.candidate?.server ?: current.server ?: return
+    val link = current.candidate?.link ?: current.link ?: return
     val devices = current.candidate?.devices ?: current.devices
-    store.server = server
+    when (link) {
+      is Link.Bumper -> {
+        store.server = link.server
+        store.hub = null
+      }
+      is Link.Hub -> store.server = null
+    }
     store.deviceId = device.did
     robotJob?.cancel()
     robotJob = SupervisorJob(scope.coroutineContext[Job])
-    robot = robotFor(server, device)
+    robot = remote.robot(link, device)
     _state.update {
-      UiState(server = server, devices = devices, device = device, message = it.message)
+      UiState(
+          link = link,
+          devices = devices,
+          device = device,
+          lanUrl = it.lanUrl,
+          message = it.message,
+      )
     }
     restartPolling()
     launchForRobot { loadOverview() }
@@ -176,6 +272,7 @@ class Session(
                 updateMapIfStillShowing(mid) { it.withPositions(positions) }
               }
             } catch (e: BumperException) {
+              if (unpaired(e.reason)) return@launch
               _state.update { it.copy(statusError = e.reason) }
             }
             delay(POLL_MILLIS)
@@ -208,12 +305,13 @@ class Session(
       try {
         val map = robot.map()
         val ui = map?.let { render(it) }
-        val names = map?.let { store.roomNames(it.mid) }.orEmpty()
-        _state.update { it.copy(map = ui, mapEmpty = ui == null, roomNames = names) }
+        _state.update {
+          it.copy(map = ui, mapEmpty = ui == null, roomNames = map?.names.orEmpty())
+        }
       } catch (e: CancellationException) {
         throw e
       } catch (e: BumperException) {
-        mapFailed(e.reason)
+        if (!unpaired(e.reason)) mapFailed(e.reason)
       } catch (e: RuntimeException) {
         mapFailed(BumperException.Reason.BadResponse(e.toString()))
       } finally {
@@ -228,9 +326,19 @@ class Session(
 
   fun renameRoom(mssid: String, name: String) {
     val mid = _state.value.map?.map?.mid ?: return
-    store.renameRoom(mid, mssid, name)
-    val names = store.roomNames(mid)
-    _state.update { it.copy(roomNames = names) }
+    val robot = robot ?: return
+    launchForRobot {
+      robot.renameRoom(mid, mssid, name)
+      _state.update { s ->
+        val names =
+            if (name.isBlank()) s.roomNames - mssid else s.roomNames + (mssid to name.trim())
+        val ui = s.map?.takeIf { it.map.mid == mid }
+        s.copy(
+            roomNames = if (ui == null) s.roomNames else names,
+            map = ui?.let { MapUi(it.map.withNames(names), it.frame, it.image) } ?: s.map,
+        )
+      }
+    }
   }
 
   fun cleanAll() = command(R.string.done_started) { cleanAll() }
@@ -263,7 +371,7 @@ class Session(
       try {
         val failure =
             try {
-              robot.write(draft)
+              robot.saveZones(draft)?.let { Message.ZonesNotSaved(it.text) }
             } catch (e: BumperException) {
               Message.Failure(e.reason)
             }
@@ -278,58 +386,24 @@ class Session(
     }
   }
 
-  private suspend fun Robot.write(draft: ZoneDraft): Message.ZonesNotSaved? {
-    if (mapInUseId() != draft.mid) return Message.ZonesNotSaved(R.string.error_map_changed)
-    val changes = draft.changes
-    val onRobot = zones(draft.mid)
-    if (!changes.all { it.isStillOn(onRobot) }) {
-      return Message.ZonesNotSaved(R.string.error_zones_changed)
-    }
-    for (change in changes) {
-      try {
-        write(draft.mid, change)?.let {
-          return Message.ZonesNotSaved(it)
+  private val ZonesFailure.text: Int
+    get() =
+        when (this) {
+          ZonesFailure.MAP_CHANGED -> R.string.error_map_changed
+          ZonesFailure.ZONES_CHANGED -> R.string.error_zones_changed
+          ZonesFailure.NOT_STORED -> R.string.error_zone_not_stored
+          ZonesFailure.UNKNOWN -> R.string.error_zones_unknown
         }
-      } catch (e: BumperException) {
-        if (!e.reason.leavesWriteUnknown()) throw e
-        return Message.ZonesNotSaved(R.string.error_zones_unknown)
-      }
-    }
-    return null
-  }
 
-  private fun Reason.leavesWriteUnknown() =
-      this is Reason.Unreachable ||
-          this is Reason.Http && status >= 500 ||
-          this is Reason.Robot && TIMEOUT.containsMatchIn(detail)
-
-  private suspend fun readBackZones(robot: Robot, mid: String) {
+  private suspend fun readBackZones(robot: CleaningRobot, mid: String) {
     try {
-      val zones = robot.zones(mid)
-      updateMapIfStillShowing(mid) { it.withZones(zones) }
+      val read = robot.zones(mid)
+      updateMapIfStillShowing(mid) { it.withZones(read.zones, read.etag) }
     } catch (e: BumperException) {
       _state.update { s ->
         if (s.map?.map?.mid != mid) s else s.copy(map = null, mapError = e.reason)
       }
     }
-  }
-
-  private suspend fun Robot.write(mid: String, change: ZoneChange): Int? {
-    when (change) {
-      is ZoneChange.Add -> addNoGoZone(mid, change.rect)
-      is ZoneChange.Delete -> deleteNoGoZone(mid, change.mssid)
-      is ZoneChange.Replace -> {
-        val mssid = addNoGoZone(mid, change.rect)
-        val zones = zones(mid)
-        val stored = zones.any {
-          (mssid == null || it.mssid == mssid) && MmRect.of(it.polygon) == change.rect
-        }
-        if (!stored) return R.string.error_zone_not_stored
-        if (!change.isStillOn(zones)) return R.string.error_zones_changed
-        deleteNoGoZone(mid, change.mssid)
-      }
-    }
-    return null
   }
 
   private fun updateMapIfStillShowing(mid: String, change: (RobotMap) -> RobotMap) =
@@ -341,6 +415,8 @@ class Session(
   fun setSuction(value: Suction) = setting({ copy(suction = value) }) { setSuction(value) }
 
   fun setWater(value: Water) = setting({ copy(water = value) }) { setWater(value) }
+
+  fun setMode(value: CleanMode) = setting({ copy(mode = value) }) { setMode(value) }
 
   fun setPasses(value: Int) = setting({ copy(passes = value) }) { setPasses(value) }
 
@@ -396,7 +472,7 @@ class Session(
       sid: String,
       onStart: () -> Unit = {},
       onEnd: (written: Boolean) -> Unit,
-      write: suspend Robot.() -> Unit,
+      write: suspend CleaningRobot.() -> Unit,
   ) {
     val robot = robot ?: return
     if (sid in _state.value.schedulesSaving) return
@@ -419,11 +495,35 @@ class Session(
     }
   }
 
+  fun listPhones(login: LanLogin) = launchSafely {
+    _state.update { it.copy(phonesLoading = true) }
+    try {
+      val phones = withContext(io) { remote.phones(login) }
+      store.lanUrl = login.url
+      _state.update {
+        it.copy(phones = Phones(phones, login, store.phoneId), lanUrl = login.url)
+      }
+    } finally {
+      _state.update { it.copy(phonesLoading = false) }
+    }
+  }
+
+  fun revokePhone(id: String) {
+    val login = _state.value.phones?.login ?: return
+    launchSafely {
+      withContext(io) { remote.revoke(login, id) }
+      _state.update { it.copy(message = Message.Done(R.string.done_phone_revoked)) }
+      listPhones(login)
+    }
+  }
+
+  fun closePhones() = _state.update { it.copy(phones = null) }
+
   fun messageShown() = _state.update { it.copy(message = null) }
 
   fun gestureDropped() = _state.update { it.copy(message = Message.MapChangedMidGesture) }
 
-  private fun setting(change: Settings.() -> Settings, block: suspend Robot.() -> Unit) {
+  private fun setting(change: Settings.() -> Settings, block: suspend CleaningRobot.() -> Unit) {
     val robot = robot ?: return
     launchForRobot {
       robot.block()
@@ -433,7 +533,7 @@ class Session(
     }
   }
 
-  private fun command(@StringRes done: Int? = null, block: suspend Robot.() -> Unit) {
+  private fun command(@StringRes done: Int? = null, block: suspend CleaningRobot.() -> Unit) {
     val robot = robot ?: return
     launchForRobot {
       robot.block()
@@ -461,11 +561,25 @@ class Session(
         try {
           block()
         } catch (e: BumperException) {
-          fail(e.reason)
+          if (!unpaired(e.reason)) fail(e.reason)
         } catch (e: IllegalArgumentException) {
           fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
         }
       }
+
+  private fun unpaired(reason: Reason): Boolean {
+    if (reason != Reason.Unauthorized || _state.value.link !is Link.Hub) return false
+    store.hub = null
+    store.deviceId = null
+    robotJob?.cancel()
+    robotJob = null
+    poller = null
+    robot = null
+    _state.update {
+      UiState(lanUrl = it.lanUrl, message = Message.Done(R.string.pairing_lost))
+    }
+    return true
+  }
 
   private fun fail(reason: BumperException.Reason) = _state.update {
     it.copy(connecting = false, message = Message.Failure(reason))
@@ -473,6 +587,5 @@ class Session(
 
   private companion object {
     const val POLL_MILLIS = 3_000L
-    val TIMEOUT = Regex("time[d ]?\\s*out", RegexOption.IGNORE_CASE)
   }
 }

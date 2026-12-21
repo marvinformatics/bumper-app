@@ -131,6 +131,7 @@ data class ZoneDraft(
     val mid: String,
     val base: List<NoGoZone>,
     val bounds: MmRect,
+    val etag: String? = null,
     val zones: List<DraftZone> = base.mapIndexed { i, z ->
       DraftZone(i, z.mssid, z.polygon, MmRect.of(z.polygon))
     },
@@ -222,7 +223,7 @@ data class ZoneDraft(
           ?.key
 
   companion object {
-    fun of(mid: String, zones: List<NoGoZone>, frame: MmRect) =
+    fun of(mid: String, zones: List<NoGoZone>, frame: MmRect, etag: String? = null) =
         ZoneDraft(
             mid,
             zones,
@@ -237,6 +238,7 @@ data class ZoneDraft(
                   )
                 }
                 .fold(frame) { all, zone -> all.union(zone) },
+            etag,
         )
   }
 }

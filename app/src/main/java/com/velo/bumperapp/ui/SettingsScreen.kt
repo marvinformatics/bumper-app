@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +38,14 @@ import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.ClockTime
 import com.velo.bumperapp.model.Consumable
+import com.velo.bumperapp.model.Device
+import com.velo.bumperapp.model.Overview
+import com.velo.bumperapp.model.Phone
 import com.velo.bumperapp.model.Schedule
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -150,49 +158,10 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
       )
     }
 
-    Section(stringResource(R.string.settings_schedules))
-    if (overview.schedules.isEmpty()) {
-      ListItem(headlineContent = { Text(stringResource(R.string.settings_no_schedules)) })
-    }
-    overview.schedules.forEach { schedule ->
-      val context = LocalContext.current
-      val days = days(schedule)
-      val switchLabel = stringResource(R.string.schedule_switch, schedule.time.toString(), days)
-      val editable = schedule.sid.isNotEmpty() && schedule.sid !in state.schedulesSaving
-      ListItem(
-          headlineContent = {
-            Text(
-                listOfNotNull(
-                        schedule.time.toString(),
-                        Labels.cleanType(context, schedule.type).ifBlank { null },
-                    )
-                    .joinToString(" · ")
-            )
-          },
-          supportingContent = { Text(days) },
-          trailingContent = {
-            Switch(
-                checked = schedule.enabled,
-                onCheckedChange = { session.switchSchedule(schedule, it) },
-                enabled = editable,
-                modifier = Modifier.semantics { contentDescription = switchLabel },
-            )
-          },
-          modifier =
-              Modifier.clickable(
-                  enabled = editable,
-                  onClickLabel = stringResource(R.string.schedule_edit),
-              ) {
-                editingSchedule = schedule
-              },
-      )
-    }
-    TextButton(
-        onClick = { editingSchedule = Schedule.new(ClockTime(NEW_SCHEDULE_HOUR, 0)) },
-        modifier = Modifier.padding(horizontal = 8.dp),
-    ) {
-      Text(stringResource(R.string.schedule_add))
-    }
+    if (state.device?.can(Device.SCHEDULES) != false)
+        Schedules(state, session, overview) {
+          editingSchedule = it
+        }
 
     overview.net?.let {
       Section(stringResource(R.string.settings_network))
@@ -203,6 +172,8 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
           },
       )
     }
+
+    if (state.paired) PhonesSection(state, session)
   }
 
   resetting?.let { consumable ->
@@ -249,6 +220,132 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
     )
   }
 }
+
+@Composable
+private fun Schedules(
+    state: UiState,
+    session: Session,
+    overview: Overview,
+    onEdit: (Schedule) -> Unit,
+) {
+  Section(stringResource(R.string.settings_schedules))
+  if (overview.schedules.isEmpty()) {
+    ListItem(headlineContent = { Text(stringResource(R.string.settings_no_schedules)) })
+  }
+  overview.schedules.forEach { schedule ->
+    val context = LocalContext.current
+    val days = days(schedule)
+    val switchLabel = stringResource(R.string.schedule_switch, schedule.time.toString(), days)
+    val editable = schedule.sid.isNotEmpty() && schedule.sid !in state.schedulesSaving
+    ListItem(
+        headlineContent = {
+          Text(
+              listOfNotNull(
+                      schedule.time.toString(),
+                      Labels.cleanType(context, schedule.type).ifBlank { null },
+                  )
+                  .joinToString(" · ")
+          )
+        },
+        supportingContent = { Text(days) },
+        trailingContent = {
+          Switch(
+              checked = schedule.enabled,
+              onCheckedChange = { session.switchSchedule(schedule, it) },
+              enabled = editable,
+              modifier = Modifier.semantics { contentDescription = switchLabel },
+          )
+        },
+        modifier =
+            Modifier.clickable(
+                enabled = editable,
+                onClickLabel = stringResource(R.string.schedule_edit),
+            ) {
+              onEdit(schedule)
+            },
+    )
+  }
+  TextButton(
+      onClick = { onEdit(Schedule.new(ClockTime(NEW_SCHEDULE_HOUR, 0))) },
+      modifier = Modifier.padding(horizontal = 8.dp),
+  ) {
+    Text(stringResource(R.string.schedule_add))
+  }
+}
+
+@Composable
+private fun PhonesSection(state: UiState, session: Session) {
+  Section(stringResource(R.string.phones_title))
+  val phones = state.phones
+  if (phones == null) {
+    var url by rememberSaveable { mutableStateOf(state.lanUrl.orEmpty()) }
+    Column(
+        Modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(stringResource(R.string.phones_detail), style = MaterialTheme.typography.bodySmall)
+      val login = loginFields(url) { url = it }
+      TextButton(
+          enabled = login != null && !state.phonesLoading,
+          onClick = { login?.let(session::listPhones) },
+      ) {
+        Text(stringResource(R.string.phones_list))
+      }
+    }
+    return
+  }
+  var revoking by remember { mutableStateOf<Phone?>(null) }
+  phones.list.forEach { phone ->
+    val mine = phone.id == phones.mine
+    ListItem(
+        headlineContent = {
+          Text(if (mine) stringResource(R.string.phones_this, phone.name) else phone.name)
+        },
+        supportingContent = {
+          Text(stringResource(R.string.phones_paired_at, date(phone.pairedAtEpochSeconds)))
+        },
+        trailingContent = {
+          TextButton(enabled = !state.phonesLoading, onClick = { revoking = phone }) {
+            Text(stringResource(R.string.phones_revoke))
+          }
+        },
+    )
+  }
+  TextButton(onClick = session::closePhones, modifier = Modifier.padding(horizontal = 8.dp)) {
+    Text(stringResource(R.string.phones_done))
+  }
+  revoking?.let { phone ->
+    AlertDialog(
+        onDismissRequest = { revoking = null },
+        title = { Text(stringResource(R.string.phones_revoke_title, phone.name)) },
+        text = {
+          Text(
+              stringResource(
+                  if (phone.id == phones.mine) R.string.phones_revoke_this
+                  else R.string.phones_revoke_detail
+              )
+          )
+        },
+        confirmButton = {
+          TextButton(
+              onClick = {
+                session.revokePhone(phone.id)
+                revoking = null
+              }
+          ) {
+            Text(stringResource(R.string.phones_revoke))
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = { revoking = null }) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+  }
+}
+
+private fun date(epochSeconds: Long): String =
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        .format(Instant.ofEpochSecond(epochSeconds).atZone(ZoneId.systemDefault()))
 
 private const val NEW_SCHEDULE_HOUR = 9
 

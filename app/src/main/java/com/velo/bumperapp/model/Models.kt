@@ -6,7 +6,34 @@ data class Server(val url: String, val user: String = "", val password: String =
       "Server(url=$url, user=$user, password=${if (password.isEmpty()) "" else "***"})"
 }
 
-/** A robot the Bumper server lists in `GetGlobalDeviceList`. */
+/** A paired hub: the URL the phone reaches it at, and the token it was given at pairing. */
+data class HubLink(val url: String, val token: String) {
+  override fun toString() = "HubLink(url=$url, token=***)"
+}
+
+/** Where the robots are reached: a paired hub or, until the hub takes over, a Bumper server. */
+sealed interface Link {
+  /** Straight to Bumper, kept until the hub takes over. */
+  data class Bumper(val server: Server) : Link
+
+  /** Through the paired hub. */
+  data class Hub(val hub: HubLink) : Link
+}
+
+/** The hub's LAN address with the username and password, used once and never kept. */
+data class LanLogin(val url: String, val user: String, val password: String) {
+  override fun toString() = "LanLogin(url=$url, user=$user, password=***)"
+}
+
+/** A phone paired with the hub. */
+data class Phone(
+    val id: String,
+    val name: String,
+    val pairedAtEpochSeconds: Long,
+    val lastUsedEpochSeconds: Long?,
+)
+
+/** A robot Bumper or the hub lists; `capabilities` are its features beyond status and settings. */
 data class Device(
     val did: String,
     val cls: String,
@@ -15,9 +42,26 @@ data class Device(
     val model: String,
     val nick: String,
     val online: Boolean,
+    val kind: String = ECOVACS,
+    val capabilities: Set<String> = ECOVACS_CAPABILITIES,
 ) {
   val label: String
     get() = nick.ifBlank { model.ifBlank { serial } }
+
+  fun can(capability: String) = capability in capabilities
+
+  companion object {
+    const val ECOVACS = "ecovacs"
+    const val ROIDMI = "roidmi"
+    const val MAP = "map"
+    const val ROOMS = "rooms"
+    const val AREA = "area"
+    const val ZONES = "zones"
+    const val SCHEDULES = "schedules"
+    const val DND = "dnd"
+    const val CONSUMABLES = "consumables"
+    val ECOVACS_CAPABILITIES = setOf(MAP, ROOMS, AREA, ZONES, SCHEDULES, DND, CONSUMABLES)
+  }
 }
 
 /** What the robot is doing right now. */
@@ -44,20 +88,37 @@ data class Status(
     val seconds: Int? = null,
 )
 
-/** Suction power, with the value the robot uses for it. */
+/** Suction power, with the value an Ecovacs robot uses for it; only a ROIDMI turns it off. */
 enum class Suction(val value: Int) {
+  OFF(-1),
   QUIET(1000),
   STANDARD(0),
   MAX(1),
-  MAX_PLUS(2),
+  MAX_PLUS(2);
+
+  companion object {
+    val ECOVACS = listOf(QUIET, STANDARD, MAX, MAX_PLUS)
+  }
 }
 
-/** Mop water flow, with the value the robot uses for it. */
+/** Mop water flow, with the value an Ecovacs robot uses for it; only a ROIDMI turns it off. */
 enum class Water(val value: Int) {
+  OFF(0),
   LOW(1),
   MEDIUM(2),
   HIGH(3),
-  ULTRA(4),
+  ULTRA(4);
+
+  companion object {
+    val ECOVACS = listOf(LOW, MEDIUM, HIGH, ULTRA)
+  }
+}
+
+/** What a ROIDMI cleans with. */
+enum class CleanMode {
+  SWEEP,
+  MOP,
+  SWEEP_AND_MOP,
 }
 
 /** A wall-clock time, read from and written to the robot as `"22:0"`. */
@@ -84,6 +145,9 @@ data class Dnd(val enabled: Boolean, val start: ClockTime, val end: ClockTime)
 data class Settings(
     val suction: Suction? = null,
     val water: Water? = null,
+    val mode: CleanMode? = null,
+    val suctions: List<Suction> = Suction.ECOVACS,
+    val waters: List<Water> = Water.ECOVACS,
     val mopAttached: Boolean = false,
     val passes: Int? = null,
     val dnd: Dnd? = null,
