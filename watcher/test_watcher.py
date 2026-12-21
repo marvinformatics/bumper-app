@@ -71,19 +71,36 @@ class BumperTest(unittest.TestCase):
         self.assertEqual(self.posts[0][1]["cmdName"], "getBattery")
 
     def test_given_a_robot_when_its_charge_state_is_read_then_gives_whether_it_charges(self):
-        for value, charging in ((1, True), (0, False)):
+        for value, charging in ((1, True), (0, False), (True, True), (False, False), ("1", True), (" 0", False)):
             with self.subTest(value=value):
                 data = {"isCharging": value, "mode": "slot"}
                 self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": data}}}
 
-                self.assertEqual(self.underTest.charging(["did-1", "cls-1", "res-1"]), charging)
+                self.assertIs(self.underTest.charging(["did-1", "cls-1", "res-1"]), charging)
                 self.assertEqual(self.posts[-1][1]["cmdName"], "getChargeState")
 
-    def test_given_a_charge_state_without_is_charging_when_read_then_raises(self):
-        self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": {"mode": "slot"}}}}
+    def test_given_a_charge_state_without_an_integer_is_charging_when_read_then_not_charging_and_logged(self):
+        for data in ({"mode": "slot"}, {"isCharging": None}, {"isCharging": "yes"}, {"isCharging": 1.0}, None):
+            with self.subTest(data=data):
+                self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": data}}}
 
-        with self.assertRaises(RuntimeError):
-            self.underTest.charging(["did-1", "cls-1", "res-1"])
+                with self.assertLogs("watcher", "WARNING") as logs:
+                    self.assertIs(self.underTest.charging(["did-1", "cls-1", "res-1"]), False)
+                self.assertEqual(len(logs.records), 1)
+
+    def test_given_the_robot_refuses_the_charge_state_when_read_then_not_charging_and_logged(self):
+        self.answer = {"ret": "fail", "resp": {"body": {"code": 4202, "msg": "refused"}}}
+
+        with self.assertLogs("watcher", "WARNING") as logs:
+            self.assertIs(self.underTest.charging(["did-1", "cls-1", "res-1"]), False)
+        self.assertEqual(len(logs.records), 1)
+
+    def test_given_bumper_unreachable_when_the_charge_state_is_read_then_raises(self):
+        def unreachable(url, body):
+            raise OSError("connection refused")
+
+        with self.assertRaises(OSError):
+            Bumper("http://bumper.test/", post=unreachable).charging(["did-1", "cls-1", "res-1"])
 
     def test_given_a_battery_answer_without_a_level_when_read_then_raises(self):
         self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": {}}}}
@@ -228,6 +245,51 @@ class RunnerTest(unittest.TestCase):
         underTest.drain()
 
         self.assertEqual(bumper.calls, ["clean_info", "battery", "charging", "go_charge"])
+
+    def test_given_a_failed_battery_read_when_checked_then_the_charge_state_is_not_read(self):
+        class NoBattery(FailingReads):
+            def battery(self, robot):
+                self.calls.append("battery")
+                raise OSError("unreachable")
+
+        bumper = NoBattery()
+        bumper.working = True
+        now = [0.0]
+        underTest = Runner(Detector(MemoryStore(), lambda: now[0]), threading.Lock(), lambda m: None, bumper)
+        underTest.report("onCleanInfo_V2", ("d", "c", "r"), {"state": "clean", "cleanState": {"cid": "job-1"}})
+        underTest.report("onError", ("d", "c", "r"), {"code": [102]})
+        now[0] += RESUME_DELAY
+        with self.assertLogs("watcher", "ERROR"):
+            underTest.tick()
+            underTest.drain()
+
+        self.assertEqual(bumper.calls, ["clean_info", "battery"])
+
+    def test_given_a_charge_state_without_is_charging_when_checked_then_the_stuck_job_is_resumed(self):
+        sent = []
+
+        def post(url, body):
+            sent.append(body["cmdName"])
+            data = {
+                "getCleanInfo_V2": rest_clean_info(job="job-1"),
+                "getBattery": {"value": 80},
+                "getChargeState": {"isCharging": None},
+            }.get(body["cmdName"])
+            return {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": data}}}
+
+        now = [0.0]
+        pushes = []
+        bumper = Bumper("http://bumper.test/", post=post)
+        underTest = Runner(Detector(MemoryStore(), lambda: now[0]), threading.Lock(), pushes.append, bumper)
+        underTest.report("onCleanInfo_V2", ("d", "c", "r"), {"state": "clean", "cleanState": {"cid": "job-1"}})
+        underTest.report("onError", ("d", "c", "r"), {"code": [102]})
+        now[0] += RESUME_DELAY
+        with self.assertLogs("watcher", "WARNING"):
+            underTest.tick()
+            underTest.drain()
+
+        self.assertEqual(sent, ["getCleanInfo_V2", "getBattery", "getChargeState", "clean_V2"])
+        self.assertEqual([p["message"]["data"]["type"] for p in pushes], ["error", "resumed"])
 
     def test_given_queued_actions_when_a_worker_runs_them_then_waiting_for_idle_returns_true(self):
         underTest = Runner(Detector(MemoryStore(), lambda: 0.0), threading.Lock(), lambda m: None, None)

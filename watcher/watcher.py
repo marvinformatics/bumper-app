@@ -76,6 +76,10 @@ class Health:
         return broker and all(now - at < limit for at, limit in self._beats.values())
 
 
+class Refused(RuntimeError):
+    """Bumper answered, but the robot refused the command."""
+
+
 class Bumper:
     """Sends commands to a robot through Bumper's REST API, as the app does."""
 
@@ -99,9 +103,17 @@ class Bumper:
         return value
 
     def charging(self, robot):
-        value = self._command(robot, "getChargeState", {}).get("isCharging")
-        if value not in (0, 1):
-            raise RuntimeError(f"charge state without isCharging: {value!r}")
+        """Whether the robot charges: a refusal or a non-integer isCharging is not charging."""
+        try:
+            value = self._command(robot, "getChargeState", {}).get("isCharging")
+        except Refused as e:
+            log.warning("%s, taken as not charging", e)
+            return False
+        if isinstance(value, str) and value.strip().isdigit():
+            value = int(value)
+        if not isinstance(value, int):
+            log.warning("charge state without an integer isCharging (%r), taken as not charging", value)
+            return False
         return value == 1
 
     def _command(self, robot, name, data):
@@ -126,7 +138,7 @@ class Bumper:
         answer = self._post(f"{self._base}/api/iot/devmanager.do", request)
         body = answer.get("resp", {}).get("body", {})
         if answer.get("ret") != "ok" or body.get("code", 0) != 0:
-            raise RuntimeError(f"robot refused {name}: {answer.get('ret')} {body.get('code')} {body.get('msg')}")
+            raise Refused(f"robot refused {name}: {answer.get('ret')} {body.get('code')} {body.get('msg')}")
         result = body.get("data")
         return result if isinstance(result, dict) else {}
 

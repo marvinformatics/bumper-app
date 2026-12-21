@@ -11,6 +11,7 @@ import push
 RESUME_DELAY = 300
 MAX_TRIES = 2
 JOB_SILENCE = 30 * 60
+UNREAD_LIMIT = 30 * 60
 MIN_BATTERY = 20
 NO_ERROR = {0, 100}
 LOW_BATTERY = {101, 115}
@@ -170,9 +171,14 @@ class Detector:
         if code is None or LOW_BATTERY & set(job["errors"]):
             return []
         if info is None or battery is None or charging is None:
+            if job["unread_since"] is None:
+                job["unread_since"] = self._now()
+            if self._now() - job["unread_since"] >= UNREAD_LIMIT:
+                return self._not_resumed(job, code, f"robot unread for {UNREAD_LIMIT} s", "unread")
             log.info("job %s: robot state unread, checked again on the next tick", job["key"])
             job["resume_at"] = self._now()
             return []
+        job["unread_since"] = None
         clean = info.get("cleanState") or {}
         running = clean.get("id") or clean.get("cid")
         motion = clean.get("motionState")
@@ -215,6 +221,7 @@ class Detector:
     def _not_resumed(self, job, code, why, reading):
         log.info("job %s: %s, no resume (%s)", job["key"], why, reading)
         job["no_resume"] = True
+        job["repushed"] = [c for c in job["repushed"] if c != code]
         return [Push(push.not_resumed(job["key"], code, self._at()))]
 
     def _check(self, job):
@@ -336,8 +343,10 @@ class Detector:
         waiting = job["resume_at"] is not None or job["check_at"] is not None or job["busy"]
         fresh = [c for c in new if c not in job["pushed"]]
         back = [c for c in new if c in job["gave_up"]]
+        repush = [c for c in back if c not in job["repushed"]]
         job["pushed"] = job["pushed"] + fresh
-        actions = [Push(push.error(job["key"], code, self._at())) for code in fresh + back]
+        job["repushed"] = job["repushed"] + repush
+        actions = [Push(push.error(job["key"], code, self._at())) for code in fresh + repush]
         code = self._retried_code(job)
         resumable = not (LOW_BATTERY & set(job["errors"])) and not self._silent(job)
         if resumable and not waiting and (code is not None or back):
@@ -376,6 +385,7 @@ class Detector:
         job["resume_at"] = None
         job["check_at"] = None
         job["no_resume"] = False
+        job["unread_since"] = None
 
     def _new_job(self, robot, cid, start, mode, key=None):
         self._loose_errors = []
@@ -397,6 +407,8 @@ class Detector:
             "check_at": None,
             "busy": False,
             "gave_up": [],
+            "repushed": [],
+            "unread_since": None,
             "no_resume": False,
         }
 
