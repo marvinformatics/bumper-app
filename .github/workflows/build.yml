@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: bumper-1-
+  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: cold-7e-
 
 jobs:
   changes:
@@ -89,7 +89,7 @@ jobs:
           cache-cleanup: never
 
       - name: Download every dependency once, for the jobs that read this cache
-        run: ./gradlew resolveDependencies
+        run: ./gradlew resolveDependencies --stacktrace
 
       - name: Download the formatter
         run: ./gradlew spotlessApply
