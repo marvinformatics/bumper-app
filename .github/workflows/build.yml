@@ -84,7 +84,7 @@ jobs:
           cache-read-only: false
 
       - name: Download every dependency once, for the jobs that read this cache
-        run: ./gradlew resolveDependencies
+        run: ./gradlew --info resolveDependencies
 
       - name: Download the formatter
         run: ./gradlew spotlessApply
