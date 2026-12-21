@@ -49,3 +49,5 @@ Append-only. Dates are the owner's local dates.
 - Owner question: "It my robot scheduled to run every night at super odd hours?" A read-only check found one enabled schedule: a full auto clean every day at night, created by "app", most likely the old Ecovacs app. The answer to the owner is pending; nothing changed on the robot.
 - The owner answered "Merge t1 and T2 into a single no go zone, then add" on the redrawn zones, then withdrew it: "Sorry, didn't realized there is a new map", "T1 and T2 look correct". T1 and T2 go in as two zones and are being written to the robot ([no-go under the tables](decisions/no-go-under-tables.md), [conflicts](conflicts.md)).
 - PR #10's review: APPROVE, with fixes made first: real Compose back tests and per-mode drafts.
+- T1 and T2 were written to the robot as two no-go zones and read back; the robot now has five ([no-go under the tables](decisions/no-go-under-tables.md)).
+- Ingested the dialog answer "Leave it": the robot's existing nightly schedule is kept as is ([schedule kept](decisions/robot-schedule-kept.md)). Schedule editing was offered only inside an option the owner did not choose, so it is not a plan item.

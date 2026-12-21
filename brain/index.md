@@ -17,6 +17,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Full control of every Ecovacs robot that Bumper lists](decisions/scope-ecovacs-via-bumper.md)
 
 - [No-go zones halfway under the two tables, proposed by Claude and confirmed by the owner](decisions/no-go-under-tables.md)
+- [The robot's existing nightly schedule stays as it is](decisions/robot-schedule-kept.md)
 
 ### Build, release and repository
 

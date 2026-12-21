@@ -60,5 +60,6 @@ Nothing.
 - Second proposal, 2026-12-21: T1 for that table, merged from the first two,
   and T2 for the second table where the owner pointed. The owner said both
   look correct, so they go in as two separate zones.
-- T1 and T2 are being written to the robot
+- 2026-12-21: T1 and T2 were written to the robot as two separate no-go
+  zones and read back; the robot now has five no-go zones
   ([master plan](../plan/master-plan.md)).
