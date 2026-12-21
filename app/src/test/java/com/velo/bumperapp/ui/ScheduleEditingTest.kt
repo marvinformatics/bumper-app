@@ -13,8 +13,6 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -29,7 +27,7 @@ class ScheduleEditingTest : AppTest() {
   @Volatile private var schedules = listOf(STORED, ELSEWHERE)
   @Volatile private var writesFail = false
   @Volatile private var hasMap = true
-  @Volatile private var writeGate: CountDownLatch? = null
+  @Volatile private var writeGate: IdlingDispatcher.Gate? = null
 
   override val robot = FakeBumper { name, data ->
     when {
@@ -46,7 +44,7 @@ class ScheduleEditingTest : AppTest() {
   private fun read() = FakeBumper.ok(schedules.joinToString(",", "[", "]"))
 
   private fun write(): Pair<Int, String> {
-    writeGate?.let { gate -> work.parked { gate.await(GATE_SECONDS, TimeUnit.SECONDS) } }
+    writeGate?.pass(GATE_MILLIS)
     return if (writesFail) FAILED else FakeBumper.ok("{}")
   }
 
@@ -58,7 +56,7 @@ class ScheduleEditingTest : AppTest() {
 
   @After
   fun openTheGate() {
-    writeGate?.countDown()
+    writeGate?.open()
   }
 
   private fun row(time: String) = "$time · ${activity.getString(R.string.clean_type_auto)}"
@@ -195,7 +193,7 @@ class ScheduleEditingTest : AppTest() {
 
   @Test
   fun givenASaveInFlight_whenCancelIsTapped_thenTheEditorStaysOpen() {
-    writeGate = CountDownLatch(1)
+    writeGate = work.Gate()
     open("03:15")
     compose.onNodeWithText("Sun").performClick()
     text(R.string.schedule_save).performClick()
@@ -205,12 +203,12 @@ class ScheduleEditingTest : AppTest() {
     text(R.string.cancel).performClick()
 
     text(R.string.schedule_edit).assertExists()
-    writeGate!!.countDown()
+    writeGate!!.open()
   }
 
   @Test
   fun givenASaveInFlight_whenTheEditorShows_thenNoneOfItsControlsCanBeChanged() {
-    writeGate = CountDownLatch(1)
+    writeGate = work.Gate()
     reloadWith(ROOMS_HERE)
     open("06:10")
     val room = activity.getString(R.string.map_room_default, "1")
@@ -232,12 +230,12 @@ class ScheduleEditingTest : AppTest() {
     val switches = compose.onAllNodes(isToggleable()).fetchSemanticsNodes()
     assertThat(switches).hasSize(2)
     assertThat(switches).allMatch { SemanticsProperties.Disabled in it.config }
-    writeGate!!.countDown()
+    writeGate!!.open()
   }
 
   @Test
   fun givenANewScheduleBeingAdded_whenCancelIsTapped_thenItsControlsAreDisabledAndTheEditorStays() {
-    writeGate = CountDownLatch(1)
+    writeGate = work.Gate()
     text(R.string.schedule_add).performClick()
     text(R.string.schedule_save).performClick()
     settle()
@@ -249,7 +247,7 @@ class ScheduleEditingTest : AppTest() {
     text(R.string.cancel).performClick()
 
     text(R.string.schedule_new).assertExists()
-    writeGate!!.countDown()
+    writeGate!!.open()
   }
 
   @Test
@@ -281,7 +279,7 @@ class ScheduleEditingTest : AppTest() {
 
   @Test
   fun givenASwitchBeingWritten_whenItsRowIsTapped_thenNoEditorOpens() {
-    writeGate = CountDownLatch(1)
+    writeGate = work.Gate()
     compose.onAllNodes(isToggleable()).onFirst().performClick()
     settle()
     assertThat(session.state.value.schedulesSaving).isNotEmpty()
@@ -289,7 +287,7 @@ class ScheduleEditingTest : AppTest() {
     open("03:15")
 
     text(R.string.schedule_edit).assertDoesNotExist()
-    writeGate!!.countDown()
+    writeGate!!.open()
   }
 
   @Test
@@ -323,7 +321,7 @@ class ScheduleEditingTest : AppTest() {
   }
 
   private companion object {
-    const val GATE_SECONDS = 10L
+    const val GATE_MILLIS = 10_000L
     val FAILED = 200 to """{"ret":"fail","debug":"refused"}"""
     const val SID = "17000000000010"
     const val STORED =

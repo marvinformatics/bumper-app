@@ -2,7 +2,10 @@ package com.velo.bumperapp.ui
 
 import androidx.compose.ui.test.IdlingResource
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
@@ -26,13 +29,41 @@ class IdlingDispatcher : CoroutineDispatcher(), IdlingResource {
     }
   }
 
-  /** Runs [wait] on the calling block without counting it as running, so a test can hold it. */
-  fun <T> parked(wait: () -> T): T {
-    running.decrementAndGet()
-    try {
-      return wait()
-    } finally {
-      running.incrementAndGet()
+  /**
+   * Holds blocks until [open]. A held block doesn't count as running, and counts again from the
+   * moment [open] is called, before it wakes, so the dispatcher never looks idle while it resumes.
+   */
+  inner class Gate {
+    private val lock = ReentrantLock()
+    private val opening = lock.newCondition()
+    private var opened = false
+    private var held = 0
+
+    fun pass(timeoutMillis: Long) {
+      lock.withLock {
+        if (opened) return
+        held++
+        running.decrementAndGet()
+        var left = TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
+        while (!opened) {
+          if (left <= 0) {
+            held--
+            running.incrementAndGet()
+            return
+          }
+          left = opening.awaitNanos(left)
+        }
+      }
+    }
+
+    fun open() {
+      lock.withLock {
+        if (opened) return
+        opened = true
+        running.addAndGet(held)
+        held = 0
+        opening.signalAll()
+      }
     }
   }
 
