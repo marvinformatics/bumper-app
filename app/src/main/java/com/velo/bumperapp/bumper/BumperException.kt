@@ -20,5 +20,11 @@ class BumperException(val reason: Reason, cause: Throwable? = null) :
 
     /** The robot refused or did not answer the command. */
     data class Robot(val command: String, val detail: String) : Reason
+
+    /** The robot has no map yet, so it can't store a schedule. */
+    data object NoMap : Reason
+
+    /** The schedule was deleted since the app read it. */
+    data object ScheduleGone : Reason
   }
 }

@@ -98,10 +98,23 @@
     <string name="settings_reset_detail">Only do this after replacing the part.</string>
     <string name="settings_totals">Lifetime</string>
     <string name="settings_totals_line">%1$d m² · %2$d h · %3$d cleanings</string>
-    <string name="settings_schedules">Schedules (read only)</string>
+    <string name="settings_schedules">Schedules</string>
     <string name="settings_no_schedules">No schedules.</string>
-    <string name="settings_schedule_off">off</string>
     <string name="settings_every_day">Every day</string>
+    <string name="schedule_add">Add schedule</string>
+    <string name="schedule_new">New schedule</string>
+    <string name="schedule_edit">Edit schedule</string>
+    <string name="schedule_on">On</string>
+    <string name="schedule_time">Time</string>
+    <string name="schedule_what">What to clean</string>
+    <string name="schedule_other_type">Cleans %1$s; pick one to change it.</string>
+    <string name="schedule_save">Save</string>
+    <string name="schedule_delete">Delete</string>
+    <string name="schedule_delete_title">Delete this schedule?</string>
+    <string name="schedule_delete_detail">The robot stops running it.</string>
+    <string name="schedule_other_map">These rooms are on another map, so here you can only switch to the whole home.</string>
+    <string name="schedule_other_map_whole">This schedule belongs to another map, so its rooms can\'t be picked here.</string>
+    <string name="schedule_switch">Schedule at %1$s, %2$s</string>
     <string name="settings_network">Network</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
 
@@ -116,6 +129,8 @@
     <string name="error_http">The server answered HTTP %1$d.</string>
     <string name="error_bad_response">Unexpected answer from the server: %1$s</string>
     <string name="error_robot">The robot did not accept %1$s: %2$s</string>
+    <string name="error_no_map">The robot has no map yet, so it can\'t store a schedule.</string>
+    <string name="error_schedule_gone">This schedule is no longer on the robot.</string>
 
     <string name="done_started">Cleaning started.</string>
     <string name="done_locate">The robot is playing a sound.</string>

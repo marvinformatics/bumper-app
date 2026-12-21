@@ -12,6 +12,7 @@ import com.velo.bumperapp.model.ConsumableType
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.Dnd
 import com.velo.bumperapp.model.Overview
+import com.velo.bumperapp.model.Schedule
 import com.velo.bumperapp.model.Server
 import com.velo.bumperapp.model.Settings
 import com.velo.bumperapp.model.Status
@@ -68,6 +69,7 @@ data class UiState(
     val mapEmpty: Boolean = false,
     val mapError: BumperException.Reason? = null,
     val roomNames: Map<String, String> = emptyMap(),
+    val schedulesSaving: Set<String> = emptySet(),
     val message: Message? = null,
 )
 
@@ -100,6 +102,8 @@ class Session(
   private var robotJob: Job? = null
   private var poller: Job? = null
   private var foreground = false
+  private var overviewGeneration = 0
+  private var switching = emptyMap<String, Boolean>()
 
   /** Reconnects to the saved server and robot, if any. */
   fun start() {
@@ -171,8 +175,17 @@ class Session(
   }
 
   private suspend fun loadOverview() {
+    val generation = ++overviewGeneration
     val overview = robot?.overview() ?: return
-    _state.update { it.copy(overview = overview) }
+    if (generation != overviewGeneration) return
+    _state.update { it.copy(overview = overview.withSwitches(switching)) }
+  }
+
+  private fun Overview.withSwitches(on: Map<String, Boolean>) =
+      copy(schedules = schedules.map { s -> on[s.sid]?.let { s.copy(enabled = it) } ?: s })
+
+  private fun showSwitch(sid: String, on: Boolean) = _state.update { s ->
+    s.copy(overview = s.overview?.withSwitches(mapOf(sid to on)))
   }
 
   fun refreshOverview() = launchForRobot { loadOverview() }
@@ -269,6 +282,63 @@ class Session(
   fun resetConsumable(type: ConsumableType) = launchForRobot {
     robot?.resetConsumable(type) ?: return@launchForRobot
     loadOverview()
+  }
+
+  /** Adds or changes a schedule; `onSaved` runs only when the robot took it. */
+  fun saveSchedule(original: Schedule, edited: Schedule, onSaved: () -> Unit = {}) =
+      scheduleWrite(original.sid, onEnd = { if (it) onSaved() }) {
+        if (original.sid.isEmpty()) addSchedule(edited) else editSchedule(original, edited)
+      }
+
+  /** Turns a schedule on or off, showing the change before the robot confirms it. */
+  fun switchSchedule(schedule: Schedule, on: Boolean) {
+    val sid = schedule.sid
+    if (sid.isEmpty()) return
+    scheduleWrite(
+        sid,
+        onStart = {
+          switching = switching + (sid to on)
+          showSwitch(sid, on)
+        },
+        onEnd = { written ->
+          switching = switching - sid
+          if (!written) showSwitch(sid, schedule.enabled)
+        },
+    ) {
+      editSchedule(schedule, schedule.copy(enabled = on))
+    }
+  }
+
+  fun deleteSchedule(sid: String, onDeleted: () -> Unit = {}) {
+    if (sid.isEmpty()) return
+    scheduleWrite(sid, onEnd = { if (it) onDeleted() }) { deleteSchedule(sid) }
+  }
+
+  private fun scheduleWrite(
+      sid: String,
+      onStart: () -> Unit = {},
+      onEnd: (written: Boolean) -> Unit,
+      write: suspend Robot.() -> Unit,
+  ) {
+    val robot = robot ?: return
+    if (sid in _state.value.schedulesSaving) return
+    _state.update { it.copy(schedulesSaving = it.schedulesSaving + sid) }
+    onStart()
+    launchForRobot {
+      var written = false
+      try {
+        robot.write()
+        written = true
+      } catch (e: BumperException) {
+        fail(e.reason)
+      } finally {
+        onEnd(written)
+        _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
+      }
+      try {
+        loadOverview()
+      } catch (_: BumperException) {}
+    }
   }
 
   fun messageShown() = _state.update { it.copy(message = null) }

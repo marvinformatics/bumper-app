@@ -15,11 +15,13 @@ import com.velo.bumperapp.model.ConsumableType
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.Dnd
 import com.velo.bumperapp.model.Overview
+import com.velo.bumperapp.model.Schedule
 import com.velo.bumperapp.model.Status
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Water
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,7 @@ class Robot(
     val device: Device,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
+    private val newSid: () -> String = { "${System.currentTimeMillis()}${Random.nextInt(10)}" },
 ) {
   private val inFlight = Semaphore(PARALLEL_CALLS)
 
@@ -105,7 +108,7 @@ class Robot(
             .map { async { readIfSupported(it) } }
     val life = async { callIfSupported("getLifeSpan", ConsumableType.entries.map { it.key }) }
     val totals = async { readIfSupported("getTotalStats") }
-    val schedules = async { callIfSupported("getSched_V2", mapOf("type" to 1)) }
+    val schedules = async { callIfSupported(GET_SCHEDULES, SCHEDULES_QUERY) }
     val net = async { readIfSupported("getNetInfo") }
     val s = reads.awaitAll()
     Overview(
@@ -119,16 +122,75 @@ class Robot(
 
   /** The map in use, or null when the robot has not built one yet. */
   suspend fun map(): RobotMap? = parsed {
-    val current =
-        read("getCachedMapInfo")
-            .getAsJsonArray("info")
-            ?.map { it.asJsonObject }
-            ?.firstOrNull { it.int("using") == 1 } ?: return@parsed null
-    val mid = current.text("mid")
+    val mid = mapInUse() ?: return@parsed null
     val rooms = async { rooms(mid) }
     val zones = async { zones(mid) }
     val positions = async { positions(mid) }
     RobotMap(mid, grid(mid), rooms.await(), zones.await(), positions.await())
+  }
+
+  private suspend fun mapInUse(): String? =
+      read("getCachedMapInfo")
+          .getAsJsonArray("info")
+          ?.map { it.asJsonObject }
+          ?.firstOrNull { it.int("using") == 1 }
+          ?.text("mid")
+
+  /** Stores a new schedule on the robot, for its rooms' map or else the map in use. */
+  suspend fun addSchedule(schedule: Schedule) {
+    val mid =
+        schedule.mid.ifEmpty { null }
+            ?: parsed { mapInUse() }
+            ?: throw BumperException(Reason.NoMap)
+    val data =
+        JsonObject().apply {
+          addProperty("act", "add")
+          addProperty("sid", newSid())
+          addProperty("mid", mid)
+          addProperty("trigger", "app")
+          addProperty("state", 0)
+          add("content", JsonObject().apply { addProperty("name", "clean") })
+        }
+    call(SET_SCHEDULE, edited(data, null, schedule))
+  }
+
+  /** Writes the fields that differ from `original` to `edited` over the robot's current copy. */
+  suspend fun editSchedule(original: Schedule, edited: Schedule) {
+    val current =
+        parsed { schedulesAsStored().firstOrNull { it.text("sid") == original.sid } }
+            ?: throw BumperException(Reason.ScheduleGone)
+    val data = current.deepCopy().apply { addProperty("act", "mod") }
+    call(SET_SCHEDULE, edited(data, original, edited))
+  }
+
+  suspend fun deleteSchedule(sid: String) = call(SET_SCHEDULE, mapOf("act" to "del", "sid" to sid))
+
+  private suspend fun schedulesAsStored(): List<JsonObject> =
+      call(GET_SCHEDULES, SCHEDULES_QUERY)
+          ?.takeIf { it.isJsonArray }
+          ?.asJsonArray
+          ?.mapNotNull {
+            it.takeIf { it.isJsonObject }?.asJsonObject
+          } ?: throw BumperException(Reason.Robot(GET_SCHEDULES, "no schedules"))
+
+  /** `data` with the fields of `after` that differ from `before`; a new schedule sets them all. */
+  private fun edited(data: JsonObject, before: Schedule?, after: Schedule): JsonObject {
+    if (before?.enabled != after.enabled) data.addProperty("enable", after.enabled.bit)
+    if (before?.repeat != after.repeat) data.addProperty("repeat", after.repeat)
+    if (before?.time != after.time) {
+      data.addProperty("hour", after.time.hour)
+      data.addProperty("minute", after.time.minute)
+    }
+    if (before == null || before.type != after.type || before.rooms != after.rooms) {
+      val content =
+          data.obj("content")
+              ?: JsonObject().also {
+                it.addProperty("name", "clean")
+                data.add("content", it)
+              }
+      content.addProperty("jsonStr", ScheduleJson.plan(Responses.plan(data), after).toString())
+    }
+    return data
   }
 
   private suspend fun grid(mid: String): MapGrid = coroutineScope {
@@ -250,5 +312,8 @@ class Robot(
     const val EMPTY_PIECE = "1295764014"
     private const val PARALLEL_CALLS = 4
     private const val ROOM_BYTES = 1 shl 20
+    private const val GET_SCHEDULES = "getSched_V2"
+    private const val SET_SCHEDULE = "setSched_V2"
+    private val SCHEDULES_QUERY = mapOf("type" to 1)
   }
 }

@@ -66,5 +66,7 @@ object Labels {
         is Reason.Http -> context.getString(R.string.error_http, reason.status)
         is Reason.BadResponse -> context.getString(R.string.error_bad_response, reason.detail)
         is Reason.Robot -> context.getString(R.string.error_robot, reason.command, reason.detail)
+        Reason.NoMap -> context.getString(R.string.error_no_map)
+        Reason.ScheduleGone -> context.getString(R.string.error_schedule_gone)
       }
 }

@@ -9,6 +9,7 @@ import com.velo.bumperapp.bumper.Robot
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.model.Activity
+import com.velo.bumperapp.model.ClockTime
 import com.velo.bumperapp.model.Server
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -77,6 +78,69 @@ class SessionTest {
     fun releaseAllButOldest() {
       while (held.size > 1) held.removeAt(1).run()
     }
+
+    fun releaseFrom(index: Int) {
+      while (held.size > index) held.removeAt(index).run()
+    }
+  }
+
+  private class ScheduleRobot {
+    var minute = 15
+    var enabled = true
+    var sid = SCHEDULE
+    var writesFail = false
+    var refusalBreaksReads = true
+    var callsPerOverview = 0
+    private var readsFail = false
+
+    val fake = FakeBumper { name, data ->
+      when {
+        name == "getSched_V2" && !readsFail ->
+            FakeBumper.ok(
+                """[{${if (sid.isEmpty()) "" else "\"sid\":\"$sid\","}
+                  "enable":${if (enabled) 1 else 0},"repeat":"1111111","hour":3,"minute":$minute,
+                  "mid":"mid-1","content":{"name":"clean",
+                  "jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}}]"""
+            )
+        name == "setSched_V2" && !writesFail -> FakeBumper.ok("{}")
+        name == "setSched_V2" -> REFUSED.also { readsFail = refusalBreaksReads }
+        name == "getSched_V2" -> 502 to "Bad Gateway"
+        else -> FakeBumper.map(name, data)?.let { FakeBumper.ok(it) } ?: REFUSED
+      }
+    }
+
+    fun writes() = fake.commands.count { it.get("cmdName").asString == "setSched_V2" }
+  }
+
+  private fun UiState.schedule() = overview?.schedules?.single()
+
+  private fun TestScope.scheduleSession(robot: ScheduleRobot, network: HeldDispatcher): Session {
+    val session = session(backgroundScope, robot.fake, network) { null }
+    session.select(deviceA)
+    settle(network)
+    val before = robot.fake.commands.size
+    session.refreshOverview()
+    settle(network)
+    robot.callsPerOverview = robot.fake.commands.size - before
+    return session
+  }
+
+  private fun TestScope.answerAndHold(network: HeldDispatcher, robot: ScheduleRobot, calls: Int) {
+    val target = robot.fake.commands.size + calls
+    repeat(500) {
+      if (network.size > 0) network.releaseOne() else runCurrent()
+      if (robot.fake.commands.size >= target) return
+    }
+    error("never answered")
+  }
+
+  private fun TestScope.settleNewerThan(network: HeldDispatcher, kept: Int, done: () -> Boolean) {
+    repeat(50) {
+      runCurrent()
+      if (done()) return
+      network.releaseFrom(kept)
+    }
+    error("never settled")
   }
 
   /** A robot cleaning on a map whose id is `mid`; its zones and position depend on the map. */
@@ -283,6 +347,166 @@ class SessionTest {
   }
 
   @Test
+  fun givenTwoReloads_whenTheOlderAnswersLast_thenTheNewerStays() = runTest {
+    val robot = ScheduleRobot()
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    underTest.refreshOverview()
+    answerAndHold(network, robot, robot.callsPerOverview - 1)
+    runCurrent()
+    val older = network.size
+    assertThat(older).isEqualTo(1)
+
+    underTest.refreshOverview()
+    robot.minute = 20
+    settleNewerThan(network, older) { underTest.state.value.schedule()?.time?.minute == 20 }
+    robot.minute = 15
+    settle(network)
+
+    assertThat(underTest.state.value.schedule()?.time).isEqualTo(ClockTime(3, 20))
+  }
+
+  @Test
+  fun givenASwitchBeingWritten_whenTheListIsReloaded_thenItKeepsShowingTheNewValue() = runTest {
+    val robot = ScheduleRobot()
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+    runCurrent()
+    val writing = network.size
+    val reloaded = robot.fake.commands.size + robot.callsPerOverview
+
+    underTest.refreshOverview()
+    settleNewerThan(network, writing) {
+      robot.fake.commands.size >= reloaded && network.size == writing
+    }
+
+    assertThat(robot.writes()).isZero()
+    assertThat(underTest.state.value.schedule()?.enabled).isFalse()
+    settle(network)
+  }
+
+  @Test
+  fun givenASwitchTheRobotRefuses_whenTheListCannotBeReloaded_thenTheOldValueComesBack() = runTest {
+    val robot = ScheduleRobot()
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    robot.writesFail = true
+
+    underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+    runCurrent()
+    assertThat(underTest.state.value.schedule()?.enabled).isFalse()
+    settle(network)
+
+    assertThat(robot.writes()).isEqualTo(1)
+    assertThat(underTest.state.value.schedule()?.enabled).isTrue()
+  }
+
+  @Test
+  fun givenASwitchTheRobotRefuses_whenTheListIsReloaded_thenItShowsTheRobotsValue() = runTest {
+    val robot = ScheduleRobot()
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    robot.writesFail = true
+    robot.refusalBreaksReads = false
+
+    underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+    settle(network)
+
+    assertThat(robot.writes()).isEqualTo(1)
+    assertThat(underTest.state.value.schedule()?.enabled).isTrue()
+  }
+
+  @Test
+  fun givenASwitchTheRobotRefuses_whenTheListIsStillReloading_thenTheFailureAlreadyShows() =
+      runTest {
+        val robot = ScheduleRobot()
+        val network = HeldDispatcher()
+        val underTest = scheduleSession(robot, network)
+        robot.writesFail = true
+        robot.refusalBreaksReads = false
+
+        underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+        answerAndHold(network, robot, 2)
+        runCurrent()
+
+        assertThat(robot.writes()).isEqualTo(1)
+        assertThat(network.size).isGreaterThan(0)
+        assertThat(underTest.state.value.message).isInstanceOf(Message.Failure::class.java)
+      }
+
+  @Test
+  fun givenASwitchTheRobotTook_whenTheRobotChangesItLater_thenARefreshShowsTheRobotsValue() =
+      runTest {
+        val robot = ScheduleRobot()
+        val network = HeldDispatcher()
+        val underTest = scheduleSession(robot, network)
+        underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+        robot.enabled = false
+        settle(network)
+        assertThat(underTest.state.value.schedule()?.enabled).isFalse()
+
+        robot.enabled = true
+        underTest.refreshOverview()
+        settle(network)
+
+        assertThat(underTest.state.value.schedule()?.enabled).isTrue()
+      }
+
+  @Test
+  fun givenAReloadStartedBeforeASwitch_whenItAnswersMidWrite_thenTheNewValueStays() = runTest {
+    val robot = ScheduleRobot()
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    underTest.refreshOverview()
+    answerAndHold(network, robot, robot.callsPerOverview - 1)
+    runCurrent()
+    assertThat(network.size).isEqualTo(1)
+    val reloaded = robot.fake.commands.size + 1
+
+    underTest.switchSchedule(underTest.state.value.schedule()!!, false)
+    runCurrent()
+    network.releaseOne()
+    runCurrent()
+
+    assertThat(robot.fake.commands.size).isEqualTo(reloaded)
+    assertThat(robot.writes()).isZero()
+    assertThat(underTest.state.value.schedule()?.enabled).isFalse()
+    settle(network)
+  }
+
+  @Test
+  fun givenAScheduleWithoutASid_whenSwitchedOrDeleted_thenNothingIsSent() = runTest {
+    val robot = ScheduleRobot()
+    robot.sid = ""
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    val schedule = underTest.state.value.schedule()!!
+    assertThat(schedule.sid).isEmpty()
+
+    underTest.switchSchedule(schedule, false)
+    underTest.deleteSchedule(schedule.sid)
+    settle(network)
+
+    assertThat(robot.writes()).isZero()
+    assertThat(underTest.state.value.schedule()?.enabled).isTrue()
+  }
+
+  @Test
+  fun givenTwoSwitchesOfOneSchedule_whenTheFirstIsStillBeingWritten_thenOneWriteIsSent() = runTest {
+    val robot = ScheduleRobot()
+    val network = HeldDispatcher()
+    val underTest = scheduleSession(robot, network)
+    val schedule = underTest.state.value.schedule()!!
+
+    underTest.switchSchedule(schedule, false)
+    underTest.switchSchedule(schedule, true)
+    settle(network)
+
+    assertThat(robot.writes()).isEqualTo(1)
+  }
+
+  @Test
   fun givenAGestureDroppedByAReload_whenNoticed_thenTheMessageSaysTheMapChanged() = runTest {
     val underTest = session(backgroundScope) { null }
 
@@ -390,5 +614,10 @@ class SessionTest {
     assertThat(state.message).isInstanceOf(Message.Failure::class.java)
     assertThat(state.mapError).isNull()
     assertThat(state.mapLoading).isFalse()
+  }
+
+  private companion object {
+    const val SCHEDULE = "17000000000010"
+    val REFUSED = 200 to """{"ret":"fail","debug":"refused"}"""
   }
 }

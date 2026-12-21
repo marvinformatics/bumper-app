@@ -183,6 +183,22 @@ class ResponsesTest {
   }
 
   @Test
+  fun givenARoomSchedule_whenMapped_thenReadsItsSidAndRooms() {
+    val sched =
+        JsonParser.parseString(
+            """[{"enable":0,"sid":"17000000000010","repeat":"1000001","hour":3,"minute":15,
+              "content":{"name":"clean","jsonStr":"{\"router\":\"plan\",\"content\":{\"type\":\"spotArea\",\"value\":\"5,7\"}}"}}]"""
+        )
+
+    val underTest = Responses.schedules(sched).single()
+
+    assertThat(underTest.sid).isEqualTo("17000000000010")
+    assertThat(underTest.type).isEqualTo("spotArea")
+    assertThat(underTest.rooms).containsExactly("5", "7")
+    assertThat(underTest.enabled).isFalse()
+  }
+
+  @Test
   fun givenRobotPositionInvalid_whenMapped_thenOnlyTheDockIsKnown() {
     val pos =
         json(

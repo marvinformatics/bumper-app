@@ -1,5 +1,6 @@
 package com.velo.bumperapp.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,12 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.ClockTime
 import com.velo.bumperapp.model.Consumable
 import com.velo.bumperapp.model.Schedule
-import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -46,6 +48,7 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
   val overview = state.overview
   var resetting by remember { mutableStateOf<Consumable?>(null) }
   var editingTime by remember { mutableStateOf<Boolean?>(null) }
+  var editingSchedule by remember { mutableStateOf<Schedule?>(null) }
 
   Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
     if (overview == null) {
@@ -153,21 +156,42 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
     }
     overview.schedules.forEach { schedule ->
       val context = LocalContext.current
+      val days = days(schedule)
+      val switchLabel = stringResource(R.string.schedule_switch, schedule.time.toString(), days)
+      val editable = schedule.sid.isNotEmpty() && schedule.sid !in state.schedulesSaving
       ListItem(
           headlineContent = {
             Text(
                 listOfNotNull(
                         schedule.time.toString(),
                         Labels.cleanType(context, schedule.type).ifBlank { null },
-                        stringResource(R.string.settings_schedule_off).takeUnless {
-                          schedule.enabled
-                        },
                     )
                     .joinToString(" · ")
             )
           },
-          supportingContent = { Text(days(schedule)) },
+          supportingContent = { Text(days) },
+          trailingContent = {
+            Switch(
+                checked = schedule.enabled,
+                onCheckedChange = { session.switchSchedule(schedule, it) },
+                enabled = editable,
+                modifier = Modifier.semantics { contentDescription = switchLabel },
+            )
+          },
+          modifier =
+              Modifier.clickable(
+                  enabled = editable,
+                  onClickLabel = stringResource(R.string.schedule_edit),
+              ) {
+                editingSchedule = schedule
+              },
       )
+    }
+    TextButton(
+        onClick = { editingSchedule = Schedule.new(ClockTime(NEW_SCHEDULE_HOUR, 0)) },
+        modifier = Modifier.padding(horizontal = 8.dp),
+    ) {
+      Text(stringResource(R.string.schedule_add))
     }
 
     overview.net?.let {
@@ -203,6 +227,15 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
     )
   }
 
+  editingSchedule?.let { schedule ->
+    ScheduleDialog(
+        schedule = schedule,
+        state = state,
+        session = session,
+        onDismiss = { if (editingSchedule === schedule) editingSchedule = null },
+    )
+  }
+
   val dnd = overview?.settings?.dnd
   val start = editingTime
   if (dnd != null && start != null) {
@@ -217,14 +250,14 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
   }
 }
 
+private const val NEW_SCHEDULE_HOUR = 9
+
 @Composable
 private fun days(schedule: Schedule): String {
   if (schedule.repeat.all { it == '1' }) return stringResource(R.string.settings_every_day)
-  val week = listOf(DayOfWeek.SUNDAY) + DayOfWeek.entries.filter { it != DayOfWeek.SUNDAY }
   return schedule.repeat
       .mapIndexedNotNull { index, flag ->
-        week
-            .getOrNull(index)
+        WEEK.getOrNull(index)
             ?.takeIf { flag == '1' }
             ?.getDisplayName(TextStyle.SHORT, Locale.getDefault())
       }
@@ -253,7 +286,7 @@ private fun Toggle(title: String, detail: String?, checked: Boolean, onChange: (
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(initial: ClockTime, onDismiss: () -> Unit, onConfirm: (ClockTime) -> Unit) {
+internal fun TimeDialog(initial: ClockTime, onDismiss: () -> Unit, onConfirm: (ClockTime) -> Unit) {
   val picker = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
   AlertDialog(
       onDismissRequest = onDismiss,
