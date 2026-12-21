@@ -237,11 +237,12 @@ recorded here. Nothing was written to the robot.
 
 ## Applied
 
-Feasibility check done 2026-12-21. The design is in review as a doc PR,
-[#17](https://github.com/marvinformatics/bumper-app/pull/17). Its review at
-`b61f3d2` asked for changes on ROIDMI robustness: unknown outcomes, the no-go
-seed, firmware gating, NTP paths and job boundaries. They are folded into
-the rework for the [hub](single-gateway.md); the design merged as `3700ae5`.
+Feasibility check done 2026-12-21. The design doc PR,
+[#17](https://github.com/marvinformatics/bumper-app/pull/17), merged as
+`3700ae5`. Its first review, at `b61f3d2`, asked for changes on ROIDMI
+robustness: unknown outcomes, the no-go seed, firmware gating, NTP paths and
+job boundaries; they were folded into the rework for the
+[hub](single-gateway.md).
 
 The hub's ROIDMI driver, basic set, merged as `aa8cb57`
 ([#21](https://github.com/marvinformatics/bumper-app/pull/21)) after two
