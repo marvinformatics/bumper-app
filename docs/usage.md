@@ -30,7 +30,7 @@ Pinch to zoom; drag with one finger to pan in **Rooms** and **Delete no-go** mod
 - **No-go:** drag a rectangle, then **Add no-go zone**.
 - **Delete no-go:** tap a no-go zone and confirm.
 
-If the map reloads or the screen resizes while you draw or tap, the gesture is dropped, nothing is sent, and a message says the map changed; try again.
+If the map changes, or the screen resizes, while you draw or tap, the gesture is dropped, nothing is sent, and a message says the map changed; try again.
 
 The dock is the green dot and the robot the blue one; the robot's position refreshes while it cleans.
 
