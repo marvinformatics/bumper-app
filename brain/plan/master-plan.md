@@ -43,9 +43,10 @@ phone through Obtainium
 | Test pre-release `v0.1.0-rc.1`, cut by the release workflow from `0863a33` ([decision](../decisions/test-prerelease.md)) | done 2026-12-21: published, installed on the owner's phone through Obtainium | [release](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.1) |
 | Android Back goes to the previous screen instead of closing the app (owner's bug report on rc.1) | in review: approved, with fixes being made first (Compose back tests, per-mode drafts); before the integration tests | [#10](https://github.com/marvinformatics/bumper-app/pull/10) |
 | No-go zones that reach halfway under the two tables with chairs, where the robot gets stuck ([decision](../decisions/no-go-under-tables.md)) | done 2026-12-21: T1 and T2 written to the robot as two zones and read back | |
-| Schedule editing: create and change the robot's schedules in the app ([decision](../decisions/schedules-and-notifications.md)) | planned, waiting on the owner's design answers | |
-| A notification when a cleaning finishes ([decision](../decisions/schedules-and-notifications.md)) | planned, waiting on the owner's design answers | |
-| Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the Back fix | |
+| Schedule editing, full: add, edit, delete; on/off, time, days, whole house or chosen rooms ([decision](../decisions/schedules-and-notifications.md)) | planned, next after the Back fix | |
+| Register the app in the owner's existing Firebase project ([decision](../decisions/push-notifications.md)) | planned: an agent tries with the existing FCM key, else the owner gets the console clicks | |
+| Cleaning-finished push: a watcher next to Bumper sends FCM, the app shows "Cleaning finished" with area and time; Firebase config kept out of the repo ([decision](../decisions/push-notifications.md), [calls](../decisions/push-calls.md)) | planned, after schedule editing; the watcher's tests come with it | |
+| Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the watcher and push | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |
 
