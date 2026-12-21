@@ -23,7 +23,7 @@ The status refreshes every few seconds while the app is open.
 
 ## Map
 
-Pinch to zoom; drag with one finger to pan in **Rooms** and **Delete no-go** modes; double-tap to fit the whole map again. **Reload map** fetches it again. When the map cannot be loaded, the screen shows why, with a **Retry** button.
+Pinch to zoom; drag with one finger to pan in **Rooms** and **Delete no-go** modes; double-tap to fit the whole map again. **Reload map** fetches it again. When the map cannot be loaded, the screen shows why, with a **Retry** button; when a reload fails, the map on screen stays and a message at the bottom says why.
 
 - **Rooms:** tap rooms to select them, then **Clean selected**. With one room selected, **Rename** gives it a name; names are kept on the phone, per map.
 - **Zone:** drag a rectangle, then **Clean zone**.

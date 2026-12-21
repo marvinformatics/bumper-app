@@ -38,4 +38,10 @@ GRADLE_USER_HOME="$(mktemp -d)" JAVA_HOME=<jdk21> ./gradlew --write-verification
 - `test` runs `gradlew test`; `assemble` builds the debug APK and uploads it.
 - `ci` is the required check. It passes only when the jobs above did, and on a pull request it fails while `main`'s tests are red.
 
-The Gradle cache keys start with `GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` at the top of the workflow. Bumping its number (`bumper-1-` to `bumper-2-`) starts the cache fresh: no older entry matches the new prefix, so `warm-up` downloads everything again.
+The Gradle home cache key starts with `GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` at the top of the workflow. Bumping its number (`bumper-1-` to `bumper-2-`) resets only that Gradle home entry: no older one matches the new prefix, so the next `warm-up` starts from an empty home. The extracted entries (`gradle-dependencies-v2-…`, `gradle-transforms-v2-…`, `gradle-build-cache-v2-…`) are keyed by their content without the prefix, so they stay, and a new home entry that ends up with the same content points at them again. To drop those too:
+
+```sh
+for key in gradle-dependencies-v2 gradle-transforms-v2 gradle-build-cache-v2; do
+  gh cache list --key "$key" --limit 100 --json id --jq '.[].id' | xargs -r -n1 gh cache delete
+done
+```

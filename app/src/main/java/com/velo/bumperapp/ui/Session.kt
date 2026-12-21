@@ -188,13 +188,17 @@ class Session(
       } catch (e: CancellationException) {
         throw e
       } catch (e: BumperException) {
-        _state.update { it.copy(mapError = e.reason) }
+        mapFailed(e.reason)
       } catch (e: RuntimeException) {
-        _state.update { it.copy(mapError = BumperException.Reason.BadResponse(e.toString())) }
+        mapFailed(BumperException.Reason.BadResponse(e.toString()))
       } finally {
         if (currentCoroutineContext().isActive) _state.update { it.copy(mapLoading = false) }
       }
     }
+  }
+
+  private fun mapFailed(reason: BumperException.Reason) = _state.update {
+    if (it.map != null) it.copy(message = Message.Failure(reason)) else it.copy(mapError = reason)
   }
 
   fun renameRoom(mssid: String, name: String) {

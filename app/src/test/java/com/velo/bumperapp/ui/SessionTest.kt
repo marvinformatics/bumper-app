@@ -342,4 +342,27 @@ class SessionTest {
     assertThat(state.mapLoading).isFalse()
     assertThat(state.map).isNull()
   }
+
+  @Test
+  fun givenMapShown_whenReloadFails_thenTheFailureShows() = runTest {
+    var renders = 0
+    val underTest =
+        session(backgroundScope, MapRobot().fake) { map ->
+          renders++
+          if (renders > 1) error("cannot draw") else drawn(map)
+        }
+    underTest.select(deviceA)
+    underTest.loadMap()
+    runCurrent()
+    assertThat(underTest.state.value.map?.map?.mid).isEqualTo("mid-1")
+
+    underTest.loadMap(force = true)
+    runCurrent()
+
+    val state = underTest.state.value
+    assertThat(state.map?.map?.mid).isEqualTo("mid-1")
+    assertThat(state.message).isInstanceOf(Message.Failure::class.java)
+    assertThat(state.mapError).isNull()
+    assertThat(state.mapLoading).isFalse()
+  }
 }
