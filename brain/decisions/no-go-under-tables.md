@@ -39,7 +39,8 @@ answer ([conflicts.md](../conflicts.md)).
 the home].
 
 I want it to align with the middle of [a piece of furniture]". The side and
-the furniture are left out, since they place the table in the home.
+the furniture are left out, since they place the table in the home. Asked
+which zone, the owner answered on 2026-12-21: "T2".
 
 ## Reason
 
@@ -70,7 +71,7 @@ Nothing.
 - 2026-12-21: T1 and T2 were written to the robot as two separate no-go
   zones and read back; the robot now has five no-go zones
   ([master plan](../plan/master-plan.md)).
-- 2026-12-21: the owner asked to move one of the two table zones so it lines
-  up with the middle of a piece of furniture. The manager is proposing the new
-  position on the map image, the same flow as before; nothing is written to
-  the robot until the owner confirms it.
+- 2026-12-21: the owner asked to move T2 so it lines up with the middle of a
+  piece of furniture. The manager is proposing the new position on the map
+  image, the same flow as before; nothing is written to the robot until the
+  owner confirms it.
