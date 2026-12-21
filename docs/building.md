@@ -54,7 +54,7 @@ The APK is signed with schemes v2 and v3. Releases are built only by the release
 
 - `changes` decides whether a pull request touches only Markdown; then only `brain` runs.
 - `brain` checks `brain/` with `scripts/check-brain.main.kts`.
-- `warm-up` downloads every dependency once and is the only job that writes the Gradle cache.
+- `warm-up` downloads every dependency once and is the only job that writes the Gradle cache. From an empty cache that is a burst of requests, and Maven Central answers bursts from CI runners with `429 Too Many Requests`. By default Gradle makes 3 attempts per file, waiting 1 s and then 2 s between them. `gradle.properties` raises that to 6 attempts, with waits of 2, 4, 8, 16 and 32 s, about a minute per file. `org.gradle.internal.repository.max.tentatives` and `org.gradle.internal.repository.initial.backoff` are internal Gradle property names: recheck them in Gradle's `ErrorHandlingModuleComponentRepository` on every Gradle upgrade. The Kotlin Gradle plugins sit on the root `buildscript` classpath rather than in `plugins {}` with a version, because a failed plugin lookup drops its cause, while a failed classpath resolution prints it.
 - `format` runs `spotlessCheck`; when it fails, it posts the fix as review suggestions.
 - `test` runs `gradlew test`; `assemble` builds the debug APK and uploads it.
 - `ci` is the required check. It passes only when the jobs above did, and on a pull request it fails while `main`'s tests are red.

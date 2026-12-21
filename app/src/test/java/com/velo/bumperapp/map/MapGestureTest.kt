@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test
 class MapGestureTest {
   private val first = MapFrame(300, 399, 350, 399)
   private val reloaded = MapFrame(320, 419, 370, 419)
-  private val tap = Touch(120f, 80f, 120f, 80f, moved = false, multiTouch = false)
+  private val tap = Touch(120f, 80f, 123f, 82f, moved = false, multiTouch = false)
   private val drag = Touch(120f, 80f, 220f, 180f, moved = true, multiTouch = false)
   private val notATap: () -> Boolean = { error("only a tap can be a double-tap") }
 
@@ -111,6 +111,15 @@ class MapGestureTest {
     val underTest = MapGesture(MapCamera(), first, 400f, 400f)
 
     val release = underTest.release(reloaded, 400f, 400f, drag, false, notATap)
+
+    assertThat(release).isEqualTo(Release.None)
+  }
+
+  @Test
+  fun givenNoReload_whenAPinchIsReleasedInARectangleMode_thenNothingIsReported() {
+    val underTest = MapGesture(MapCamera(), first, 400f, 400f)
+
+    val release = underTest.release(first, 400f, 400f, drag.copy(multiTouch = true), true, notATap)
 
     assertThat(release).isEqualTo(Release.None)
   }
