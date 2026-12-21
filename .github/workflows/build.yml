@@ -258,14 +258,16 @@ jobs:
             [[ -n "${tests}" ]] || continue
             seen_test=true
             warm_up="$(awk -F '\t' '$1 == "warm-up" {print $2}' <<<"${jobs}")"
+            changes="$(awk -F '\t' '$1 == "changes" {print $2}' <<<"${jobs}")"
             if [[ "${tests}" == success ]]; then
               echo "main's tests are green: ${url}"
               exit 0
             fi
-            if [[ "${warm_up}" == skipped && "${tests}" == skipped ]] || [[ "${tests}" == cancelled ]]; then
+            if [[ "${changes}" == success ]] \
+              && { [[ "${warm_up}" == skipped && "${tests}" == skipped ]] || [[ "${tests}" == cancelled ]]; }; then
               continue
             fi
-            echo "::error::main's tests are '${tests}' (warm-up ${warm_up:-missing}) in its latest finished push run (${url}). Only the pull request that fixes them merges, with admin bypass."
+            echo "::error::main's tests are '${tests}' (changes ${changes:-missing}, warm-up ${warm_up:-missing}) in its latest finished push run (${url}). Only the pull request that fixes them merges, with admin bypass."
             exit 1
           done <<<"${runs}"
           if [[ "${seen_test}" == true ]]; then

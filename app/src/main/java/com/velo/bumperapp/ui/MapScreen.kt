@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -87,8 +88,8 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
   var picked by rememberSaveable(mid) { mutableStateOf(setOf<String>()) }
   val selected = ui?.map?.rooms.orEmpty().map { it.mssid }.filterTo(mutableSetOf()) { it in picked }
   var rectangle by remember(mid) { mutableStateOf<Pair<PointMm, PointMm>?>(null) }
-  var renaming by remember { mutableStateOf<String?>(null) }
-  var deleting by remember { mutableStateOf<String?>(null) }
+  var renaming by remember(mid) { mutableStateOf<String?>(null) }
+  var deleting by remember(mid) { mutableStateOf<String?>(null) }
 
   Column(modifier.fillMaxSize()) {
     FlowRow(
@@ -152,6 +153,18 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
               CircularProgressIndicator()
               Text(stringResource(R.string.map_loading))
+            }
+        state.mapError != null ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              Text(
+                  stringResource(
+                      R.string.map_error,
+                      Labels.of(LocalContext.current, state.mapError),
+                  )
+              )
+              Button(onClick = { session.loadMap(force = true) }) {
+                Text(stringResource(R.string.retry))
+              }
             }
         state.mapEmpty -> Text(stringResource(R.string.map_empty))
       }
@@ -267,7 +280,8 @@ private fun MapCanvas(
   Canvas(
       Modifier.fillMaxSize().clipToBounds().pointerInput(mode) {
         awaitEachGesture {
-          val start = awaitFirstDown().position
+          val down = awaitFirstDown()
+          val start = down.position
           var last = start
           var multiTouch = false
           var moved = false
@@ -301,6 +315,14 @@ private fun MapCanvas(
           val b = camera.toMm(last.x, last.y) ?: return@awaitEachGesture
           when {
             multiTouch -> {}
+            !moved &&
+                camera.doubleTapped(
+                    start.x,
+                    start.y,
+                    down.uptimeMillis,
+                    viewConfiguration.doubleTapTimeoutMillis,
+                    viewConfiguration.touchSlop * 4,
+                ) -> {}
             !moved -> currentOnTap(a)
             mode.drawsRectangle -> currentOnRectangle(a, b)
           }

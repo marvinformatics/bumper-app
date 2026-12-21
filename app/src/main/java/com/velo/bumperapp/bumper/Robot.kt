@@ -35,6 +35,7 @@ class Robot(
     private val client: BumperClient,
     val device: Device,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) {
   private val inFlight = Semaphore(PARALLEL_CALLS)
 
@@ -62,10 +63,13 @@ class Robot(
         if (e.reason is Reason.Robot) null else throw e
       }
 
-  /** Runs a read; a response the parsers cannot handle becomes a [Reason.BadResponse]. */
+  /**
+   * Runs a read, parsing and decoding on `compute`; a response the parsers cannot handle becomes a
+   * [Reason.BadResponse].
+   */
   private suspend fun <T> parsed(block: suspend CoroutineScope.() -> T): T =
       try {
-        coroutineScope(block)
+        withContext(compute, block)
       } catch (e: BumperException) {
         throw e
       } catch (e: CancellationException) {

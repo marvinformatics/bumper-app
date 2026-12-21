@@ -63,6 +63,7 @@ data class UiState(
     val map: MapUi? = null,
     val mapLoading: Boolean = false,
     val mapEmpty: Boolean = false,
+    val mapError: BumperException.Reason? = null,
     val roomNames: Map<String, String> = emptyMap(),
     val message: Message? = null,
 )
@@ -182,18 +183,16 @@ class Session(
     val current = _state.value
     if (current.mapLoading || (!force && (current.map != null || current.mapEmpty))) return
     val robot = robot ?: return
-    _state.update { it.copy(mapLoading = true) }
+    _state.update { it.copy(mapLoading = true, mapError = null) }
     launchForRobot {
       try {
         val map = robot.map()
         val ui = map?.let { render(it) }
-        _state.update {
-          it.copy(
-              map = ui,
-              mapEmpty = ui == null,
-              roomNames = map?.let { m -> store.roomNames(m.mid) }.orEmpty(),
-          )
-        }
+        val names = map?.let { store.roomNames(it.mid) }.orEmpty()
+        _state.update { it.copy(map = ui, mapEmpty = ui == null, roomNames = names) }
+      } catch (e: BumperException) {
+        _state.update { it.copy(mapError = e.reason) }
+        throw e
       } finally {
         if (currentCoroutineContext().isActive) _state.update { it.copy(mapLoading = false) }
       }
@@ -203,7 +202,8 @@ class Session(
   fun renameRoom(mssid: String, name: String) {
     val mid = _state.value.map?.map?.mid ?: return
     store.renameRoom(mid, mssid, name)
-    _state.update { it.copy(roomNames = store.roomNames(mid)) }
+    val names = store.roomNames(mid)
+    _state.update { it.copy(roomNames = names) }
   }
 
   fun cleanAll() = command(R.string.done_started) { cleanAll() }
@@ -279,7 +279,13 @@ class Session(
     launchForRobot {
       robot.block()
       if (done != null) _state.update { it.copy(message = Message.Done(done)) }
-      _state.update { it.copy(status = robot.status()) }
+      val status =
+          try {
+            robot.status()
+          } catch (_: BumperException) {
+            return@launchForRobot
+          }
+      _state.update { it.copy(status = status, statusError = null) }
     }
   }
 

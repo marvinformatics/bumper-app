@@ -1,10 +1,13 @@
 package com.velo.bumperapp.ui
 
+import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
 import com.velo.bumperapp.bumper.Robot
 import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.Server
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -27,6 +30,7 @@ class SessionTest {
   private fun robot(state: String) = FakeBumper { name, data ->
     when (name) {
       "getCleanInfo_V2" -> FakeBumper.ok("""{"state":"$state"}""")
+      "clean_V2" -> FakeBumper.ok("{}")
       else ->
           FakeBumper.map(name, data)?.let { FakeBumper.ok(it) }
               ?: (200 to """{"ret":"fail","debug":"unsupported"}""")
@@ -49,12 +53,27 @@ class SessionTest {
     override fun renameRoom(mid: String, mssid: String, name: String) {}
   }
 
+  /** Holds every dispatched block until [release]: a network call that has not returned yet. */
+  private class HeldDispatcher : CoroutineDispatcher() {
+    private val held = ArrayDeque<Runnable>()
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+      held += block
+    }
+
+    fun release() {
+      while (held.isNotEmpty()) held.removeFirst().run()
+    }
+  }
+
   private fun TestScope.session(
       scope: CoroutineScope,
+      fakeA: FakeBumper = robotA,
+      ioOfA: CoroutineDispatcher? = null,
       render: suspend (RobotMap) -> MapUi?,
   ): Session {
     val io = StandardTestDispatcher(testScheduler)
-    val fakes = mapOf(deviceA.did to robotA, deviceB.did to robotB)
+    val fakes = mapOf(deviceA.did to fakeA, deviceB.did to robotB)
     val session =
         Session(
             scope = scope,
@@ -62,7 +81,8 @@ class SessionTest {
             store = MemoryStore(),
             devices = { listOf(deviceA, deviceB) },
             robotFor = { server, device ->
-              Robot(fakes.getValue(device.did).client(server), device, io)
+              val robotIo = if (device == deviceA) ioOfA ?: io else io
+              Robot(fakes.getValue(device.did).client(server), device, robotIo, io)
             },
             render = render,
         )
@@ -125,6 +145,46 @@ class SessionTest {
       assertThat(it.mapEmpty).isFalse()
       assertThat(it.mapLoading).isFalse()
     }
+  }
+
+  @Test
+  fun givenPollAndCommandOfAInFlight_whenBSelected_thenTheirAnswersNeverLand() = runTest {
+    val network = HeldDispatcher()
+    val underTest = session(backgroundScope, ioOfA = network) { null }
+    underTest.select(deviceA)
+    underTest.setForeground(true)
+    underTest.cleanAll()
+    runCurrent()
+    val history = mutableListOf<UiState>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+      underTest.state.collect { history += it }
+    }
+
+    underTest.select(deviceB)
+    runCurrent()
+    network.release()
+    advanceTimeBy(10_000)
+
+    assertThat(history.map { it.status?.activity }).doesNotContain(Activity.IDLE)
+    assertThat(history.map { it.message }).containsOnlyNulls()
+    assertThat(underTest.state.value.status?.activity).isEqualTo(Activity.RETURNING)
+  }
+
+  @Test
+  fun givenCommandAccepted_whenFollowUpStatusFails_thenTheDoneMessageStays() = runTest {
+    val fake = FakeBumper { name, _ ->
+      if (name == "getCleanInfo_V2") 502 to "Bad Gateway" else FakeBumper.ok("{}")
+    }
+    val underTest = session(backgroundScope, fakeA = fake) { null }
+    underTest.select(deviceA)
+    runCurrent()
+    underTest.messageShown()
+
+    underTest.cleanAll()
+    runCurrent()
+
+    assertThat(underTest.state.value.message).isEqualTo(Message.Done(R.string.done_started))
+    assertThat(fake.polls()).isEqualTo(1)
   }
 
   @Test
