@@ -13,9 +13,6 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: cold-3-
-
 jobs:
   changes:
     runs-on: ubuntu-24.04
@@ -89,7 +86,7 @@ jobs:
           cache-cleanup: never
 
       - name: Download every dependency once, for the jobs that read this cache
-        run: ./gradlew --info resolveDependencies
+        run: ./gradlew resolveDependencies
 
       - name: Download the formatter
         run: ./gradlew spotlessApply
