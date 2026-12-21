@@ -228,6 +228,9 @@ recorded here. Nothing was written to the robot.
 ## Applied
 
 Feasibility check done 2026-12-21. The design is in review as a doc PR,
-[#17](https://github.com/marvinformatics/bumper-app/pull/17); then the hub
+[#17](https://github.com/marvinformatics/bumper-app/pull/17). Its review at
+`b61f3d2` asked for changes on ROIDMI robustness: unknown outcomes, the no-go
+seed, firmware gating, NTP paths and job boundaries. They are folded into
+the rework for the [hub](single-gateway.md). Then the hub
 with both drivers and the app support, verified, then the internet block
 ([master plan](../plan/master-plan.md)).
