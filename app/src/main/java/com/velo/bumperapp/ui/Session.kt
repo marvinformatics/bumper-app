@@ -44,6 +44,9 @@ sealed interface Message {
 
   /** A command was accepted. */
   data class Done(@param:StringRes val text: Int) : Message
+
+  /** A tap or rectangle was dropped because the map changed before it ended. */
+  data object MapChangedMidGesture : Message
 }
 
 /** A server just connected to, not saved until one of its robots is selected. */
@@ -269,6 +272,8 @@ class Session(
   }
 
   fun messageShown() = _state.update { it.copy(message = null) }
+
+  fun gestureDropped() = _state.update { it.copy(message = Message.MapChangedMidGesture) }
 
   private fun setting(change: Settings.() -> Settings, block: suspend Robot.() -> Unit) {
     val robot = robot ?: return

@@ -59,8 +59,16 @@ The APK is signed with schemes v2 and v3. Releases are built only by the release
 - `test` runs `gradlew test`; `assemble` builds the debug APK and uploads it.
 - `ci` is the required check. It passes only when the jobs above did, and on a pull request it fails while `main`'s tests are red.
 
-The Gradle home cache key starts with `GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` at the top of the workflow. Bumping its number (`bumper-1-` to `bumper-2-`) resets only that Gradle home entry: no older one matches the new prefix, so the next `warm-up` starts from an empty home. The entries extracted from the home (every key starting with `gradle-`: dependencies, transforms, build cache, compiled scripts, wrapper and the rest) are keyed by their content without the prefix, so they stay, and a new home entry that ends up with the same content points at them again. To drop them all:
+The Gradle home cache key starts with `GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` at the top of the workflow. Bumping its number (`bumper-1-` to `bumper-2-`) resets only that Gradle home entry: no older one matches the new prefix, so the next `warm-up` starts from an empty home. The entries extracted from the home (every key starting with `gradle-`: dependencies, transforms, build cache, compiled scripts, wrapper and the rest) are keyed by their content without the prefix, so they stay, and a new home entry that ends up with the same content points at them again. To drop them all, on every branch, delete until none is left; the subshell exits non-zero if listing or deleting fails, without closing your terminal:
 
 ```sh
-gh cache list --key gradle- --limit 100 --json id --jq '.[].id' | xargs -r -n1 gh cache delete
+(
+  while :; do
+    ids="$(gh cache list --key gradle- --json id --jq '.[].id')" || exit 1
+    [ -n "$ids" ] || exit 0
+    printf '%s\n' "$ids" | xargs -n1 gh cache delete || exit 1
+  done
+)
 ```
+
+The prefix stays even so: bumping it in a pull request resets only that branch's Gradle home entry and deletes nothing the other branches use, while the sweep above empties the shared entries everywhere.

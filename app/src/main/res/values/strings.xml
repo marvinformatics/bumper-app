@@ -62,6 +62,7 @@
     <string name="map_loading">Loading the map…</string>
     <string name="map_empty">The robot has no map yet.</string>
     <string name="map_reload">Reload map</string>
+    <string name="map_changed">Map changed; try again</string>
     <string name="map_error">Could not load the map: %1$s</string>
     <string name="retry">Retry</string>
     <string name="map_mode_rooms">Rooms</string>

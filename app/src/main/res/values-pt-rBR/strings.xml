@@ -60,6 +60,7 @@
     <string name="map_loading">Carregando o mapa…</string>
     <string name="map_empty">O robô ainda não tem mapa.</string>
     <string name="map_reload">Recarregar mapa</string>
+    <string name="map_changed">O mapa mudou; tente de novo</string>
     <string name="map_error">Não foi possível carregar o mapa: %1$s</string>
     <string name="retry">Tentar de novo</string>
     <string name="map_mode_rooms">Cômodos</string>
