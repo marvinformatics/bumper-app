@@ -1,6 +1,6 @@
 pluginManagement {
   repositories {
-    google()
+    google { content { includeGroupByRegex("(androidx|com\\.android|com\\.google)(\\..*)?") } }
     mavenCentral()
     gradlePluginPortal { content { excludeGroupByRegex("org\\.jetbrains\\.kotlin.*") } }
   }
@@ -9,7 +9,7 @@ pluginManagement {
 dependencyResolutionManagement {
   repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
   repositories {
-    google()
+    google { content { includeGroupByRegex("(androidx|com\\.android|com\\.google)(\\..*)?") } }
     mavenCentral()
   }
 }

@@ -21,6 +21,15 @@ class MapCameraTest {
   }
 
   @Test
+  fun givenReloadNotLaidOutYet_whenDrawing_thenNothingIsDrawnForTheNewFrame() {
+    val underTest = MapCamera()
+    val fit = underTest.layout(first, 400f, 400f)
+
+    assertThat(underTest.viewportFor(first)).isEqualTo(fit)
+    assertThat(underTest.viewportFor(reloaded)).isNull()
+  }
+
+  @Test
   fun givenReloadedMap_whenPanned_thenTheDrawnViewportMoves() {
     val underTest = MapCamera()
     underTest.layout(first, 400f, 400f)

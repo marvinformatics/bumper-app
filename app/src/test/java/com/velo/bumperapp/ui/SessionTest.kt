@@ -1,8 +1,12 @@
 package com.velo.bumperapp.ui
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
 import com.velo.bumperapp.bumper.Robot
+import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.Server
@@ -64,6 +68,80 @@ class SessionTest {
     fun release() {
       while (held.isNotEmpty()) held.removeFirst().run()
     }
+
+    val size: Int
+      get() = held.size
+
+    fun releaseOne() = held.removeFirst().run()
+
+    fun releaseAllButOldest() {
+      while (held.size > 1) held.removeAt(1).run()
+    }
+  }
+
+  /** A robot cleaning on a map whose id is `mid`; its zones and position depend on the map. */
+  private class MapRobot {
+    var mid = "mid-1"
+
+    private fun offset(mid: String) = if (mid == "mid-1") 0 else 5_000
+
+    val fake = FakeBumper { name, data ->
+      val asked = data.get("mid")?.asString ?: mid
+      val o = offset(asked)
+      when {
+        name == "getCleanInfo_V2" -> FakeBumper.ok("""{"state":"clean"}""")
+        name == "setMapSubSet" -> FakeBumper.ok("{}")
+        name == "getCachedMapInfo" -> FakeBumper.ok("""{"info":[{"mid":"$mid","using":1}]}""")
+        name == "getMapSubSet" && data.get("type").asString == "vw" ->
+            FakeBumper.ok("""{"value":"[$o,0,$o,100,${o + 100},100,${o + 100},0]"}""")
+        name == "getPos_V2" ->
+            FakeBumper.ok("""{"deebotPos":{"x":$o,"y":0,"invalid":0},"chargePos":[]}""")
+        else ->
+            FakeBumper.map(name, data)?.let { FakeBumper.ok(it) }
+                ?: (200 to """{"ret":"fail","debug":"unsupported"}""")
+      }
+    }
+  }
+
+  private object BlankImage : ImageBitmap {
+    override val width = 1
+    override val height = 1
+    override val colorSpace = ColorSpaces.Srgb
+    override val hasAlpha = false
+    override val config = ImageBitmapConfig.Argb8888
+
+    override fun readPixels(
+        buffer: IntArray,
+        startX: Int,
+        startY: Int,
+        width: Int,
+        height: Int,
+        bufferOffset: Int,
+        stride: Int,
+    ) {}
+
+    override fun prepareToDraw() {}
+  }
+
+  private val drawn: suspend (RobotMap) -> MapUi? = { map ->
+    map.grid.frame()?.let { MapUi(map, it, BlankImage) }
+  }
+
+  private fun TestScope.settleKeepingOldestInFlight(network: HeldDispatcher, done: () -> Boolean) {
+    repeat(50) {
+      runCurrent()
+      if (done()) return
+      network.releaseAllButOldest()
+    }
+    error("never settled")
+  }
+
+  private fun TestScope.settle(network: HeldDispatcher) {
+    repeat(50) {
+      runCurrent()
+      network.release()
+    }
+    runCurrent()
   }
 
   private fun TestScope.session(
@@ -206,5 +284,62 @@ class SessionTest {
 
     assertThat(underTest.state.value.candidate?.devices).containsExactly(deviceA)
     assertThat(store.server).isNull()
+  }
+
+  @Test
+  fun givenZonesRequestedForAMap_whenAnotherMapLoadsFirst_thenTheLateZonesAreDropped() = runTest {
+    val robot = MapRobot()
+    val network = HeldDispatcher()
+    val underTest = session(backgroundScope, robot.fake, network, drawn)
+    underTest.select(deviceA)
+    underTest.loadMap()
+    settle(network)
+    assertThat(underTest.state.value.map?.map?.mid).isEqualTo("mid-1")
+
+    underTest.deleteNoGoZone("1")
+    runCurrent()
+    robot.mid = "mid-2"
+    underTest.loadMap(force = true)
+    settleKeepingOldestInFlight(network) { underTest.state.value.map?.map?.mid == "mid-2" }
+    settle(network)
+
+    val zones = underTest.state.value.map!!.map.zones
+    assertThat(zones.single().polygon.first()).isEqualTo(PointMm(5_000, 0))
+  }
+
+  @Test
+  fun givenPositionsRequestedForAMap_whenAnotherMapLoadsFirst_thenTheyAreDropped() = runTest {
+    val robot = MapRobot()
+    val network = HeldDispatcher()
+    val underTest = session(backgroundScope, robot.fake, network, drawn)
+    underTest.select(deviceA)
+    underTest.loadMap()
+    settle(network)
+
+    underTest.setForeground(true)
+    runCurrent()
+    while (underTest.state.value.status == null || network.size != 1) {
+      network.releaseOne()
+      runCurrent()
+    }
+    robot.mid = "mid-2"
+    underTest.loadMap(force = true)
+    settleKeepingOldestInFlight(network) { underTest.state.value.map?.map?.mid == "mid-2" }
+    settle(network)
+
+    assertThat(underTest.state.value.map!!.map.positions.robot).isEqualTo(PointMm(5_000, 0))
+  }
+
+  @Test
+  fun givenRenderingFails_whenMapLoaded_thenTheErrorAndRetryShow() = runTest {
+    val underTest = session(backgroundScope) { error("cannot draw") }
+    underTest.select(deviceA)
+    underTest.loadMap()
+    runCurrent()
+
+    val state = underTest.state.value
+    assertThat(state.mapError).isNotNull()
+    assertThat(state.mapLoading).isFalse()
+    assertThat(state.map).isNull()
   }
 }

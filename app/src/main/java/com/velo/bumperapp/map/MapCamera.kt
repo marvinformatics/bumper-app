@@ -19,7 +19,9 @@ class MapCamera {
   var viewport by mutableStateOf<Viewport?>(null)
     private set
 
-  /** The viewport to draw `frame` with; refits when the frame or the canvas size changes. */
+  fun viewportFor(frame: MapFrame): Viewport? = viewport?.takeIf { frame == this.frame }
+
+  /** Refits when the frame or the canvas size changes. */
   fun layout(frame: MapFrame, width: Float, height: Float): Viewport {
     val current = viewport
     if (current != null && frame == this.frame && width == this.width && height == this.height) {

@@ -42,10 +42,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.velo.bumperapp.R
@@ -271,65 +273,75 @@ private fun MapCanvas(
   val labelStyle =
       MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, color = Color(0xFF1D1D1F))
   val camera = remember { MapCamera() }
+  var canvasSize by remember { mutableStateOf(IntSize.Zero) }
   var dragging by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
   val currentOnTap by rememberUpdatedState(onTap)
   val currentOnRectangle by rememberUpdatedState(onRectangle)
 
+  LaunchedEffect(frame, canvasSize) {
+    if (canvasSize != IntSize.Zero) {
+      camera.layout(frame, canvasSize.width.toFloat(), canvasSize.height.toFloat())
+    }
+  }
+
   fun Viewport.toScreen(p: PointMm) = toScreen(frame, p).let { Offset(it.x, it.y) }
 
   Canvas(
-      Modifier.fillMaxSize().clipToBounds().pointerInput(mode) {
-        awaitEachGesture {
-          val down = awaitFirstDown()
-          val start = down.position
-          var last = start
-          var multiTouch = false
-          var moved = false
-          while (true) {
-            val event = awaitPointerEvent()
-            val pressed = event.changes.filter { it.pressed }
-            if (pressed.isEmpty()) break
-            if (pressed.size > 1) {
-              multiTouch = true
-              dragging = null
-              val centroid = event.calculateCentroid()
-              val pan = event.calculatePan()
-              camera.pinch(event.calculateZoom(), centroid.x, centroid.y, pan.x, pan.y)
-            } else if (!multiTouch) {
-              val position = pressed.first().position
-              if ((position - start).getDistance() > viewConfiguration.touchSlop) moved = true
-              if (moved) {
-                if (mode.drawsRectangle) {
-                  dragging = start to position
-                } else {
-                  val delta = position - last
-                  camera.pan(delta.x, delta.y)
+      Modifier.fillMaxSize()
+          .clipToBounds()
+          .onSizeChanged { canvasSize = it }
+          .pointerInput(mode) {
+            awaitEachGesture {
+              val down = awaitFirstDown()
+              val start = down.position
+              var last = start
+              var multiTouch = false
+              var moved = false
+              while (true) {
+                val event = awaitPointerEvent()
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.isEmpty()) break
+                if (pressed.size > 1) {
+                  multiTouch = true
+                  dragging = null
+                  val centroid = event.calculateCentroid()
+                  val pan = event.calculatePan()
+                  camera.pinch(event.calculateZoom(), centroid.x, centroid.y, pan.x, pan.y)
+                } else if (!multiTouch) {
+                  val position = pressed.first().position
+                  if ((position - start).getDistance() > viewConfiguration.touchSlop) moved = true
+                  if (moved) {
+                    if (mode.drawsRectangle) {
+                      dragging = start to position
+                    } else {
+                      val delta = position - last
+                      camera.pan(delta.x, delta.y)
+                    }
+                  }
+                  last = position
                 }
+                event.changes.forEach { it.consume() }
               }
-              last = position
+              dragging = null
+              val a = camera.toMm(start.x, start.y) ?: return@awaitEachGesture
+              val b = camera.toMm(last.x, last.y) ?: return@awaitEachGesture
+              when {
+                multiTouch -> {}
+                !moved &&
+                    camera.doubleTapped(
+                        start.x,
+                        start.y,
+                        down.uptimeMillis,
+                        viewConfiguration.doubleTapTimeoutMillis,
+                        viewConfiguration.touchSlop * 4,
+                    ) -> {}
+                !moved -> currentOnTap(a)
+                mode.drawsRectangle -> currentOnRectangle(a, b)
+              }
             }
-            event.changes.forEach { it.consume() }
           }
-          dragging = null
-          val a = camera.toMm(start.x, start.y) ?: return@awaitEachGesture
-          val b = camera.toMm(last.x, last.y) ?: return@awaitEachGesture
-          when {
-            multiTouch -> {}
-            !moved &&
-                camera.doubleTapped(
-                    start.x,
-                    start.y,
-                    down.uptimeMillis,
-                    viewConfiguration.doubleTapTimeoutMillis,
-                    viewConfiguration.touchSlop * 4,
-                ) -> {}
-            !moved -> currentOnTap(a)
-            mode.drawsRectangle -> currentOnRectangle(a, b)
-          }
-        }
-      }
   ) {
-    val viewport = camera.layout(frame, size.width, size.height)
+    val viewport = camera.viewportFor(frame) ?: return@Canvas
     fun toScreen(p: PointMm) = viewport.toScreen(p)
     withTransform({
       translate(viewport.offsetX, viewport.offsetY)

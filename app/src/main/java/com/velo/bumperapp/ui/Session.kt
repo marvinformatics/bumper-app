@@ -17,9 +17,9 @@ import com.velo.bumperapp.model.Settings
 import com.velo.bumperapp.model.Status
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Water
-import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -154,15 +154,10 @@ class Session(
             try {
               val status = robot.status()
               _state.update { it.copy(status = status, statusError = null) }
-              val map = _state.value.map
-              if (map != null && status.activity.busy) {
-                val positions = robot.positions(map.map.mid)
-                _state.update { s ->
-                  s.copy(
-                      map =
-                          s.map?.let { MapUi(it.map.withPositions(positions), it.frame, it.image) }
-                  )
-                }
+              val mid = _state.value.map?.map?.mid
+              if (mid != null && status.activity.busy) {
+                val positions = robot.positions(mid)
+                updateMapIfStillShowing(mid) { it.withPositions(positions) }
               }
             } catch (e: BumperException) {
               _state.update { it.copy(statusError = e.reason) }
@@ -190,9 +185,12 @@ class Session(
         val ui = map?.let { render(it) }
         val names = map?.let { store.roomNames(it.mid) }.orEmpty()
         _state.update { it.copy(map = ui, mapEmpty = ui == null, roomNames = names) }
+      } catch (e: CancellationException) {
+        throw e
       } catch (e: BumperException) {
         _state.update { it.copy(mapError = e.reason) }
-        throw e
+      } catch (e: RuntimeException) {
+        _state.update { it.copy(mapError = BumperException.Reason.BadResponse(e.toString())) }
       } finally {
         if (currentCoroutineContext().isActive) _state.update { it.copy(mapLoading = false) }
       }
@@ -232,11 +230,15 @@ class Session(
     launchForRobot {
       robot.block(mid)
       val zones = robot.zones(mid)
-      _state.update { s ->
-        s.copy(map = s.map?.let { MapUi(it.map.withZones(zones), it.frame, it.image) })
-      }
+      updateMapIfStillShowing(mid) { it.withZones(zones) }
     }
   }
+
+  private fun updateMapIfStillShowing(mid: String, change: (RobotMap) -> RobotMap) =
+      _state.update { s ->
+        val ui = s.map?.takeIf { it.map.mid == mid } ?: return@update s
+        s.copy(map = MapUi(change(ui.map), ui.frame, ui.image))
+      }
 
   fun setSuction(value: Suction) = setting({ copy(suction = value) }) { setSuction(value) }
 
@@ -303,8 +305,6 @@ class Session(
           block()
         } catch (e: BumperException) {
           fail(e.reason)
-        } catch (e: IOException) {
-          fail(BumperException.Reason.BadResponse(e.toString()))
         } catch (e: IllegalArgumentException) {
           fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
         }

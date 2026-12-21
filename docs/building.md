@@ -37,3 +37,5 @@ GRADLE_USER_HOME="$(mktemp -d)" JAVA_HOME=<jdk21> ./gradlew --write-verification
 - `format` runs `spotlessCheck`; when it fails, it posts the fix as review suggestions.
 - `test` runs `gradlew test`; `assemble` builds the debug APK and uploads it.
 - `ci` is the required check. It passes only when the jobs above did, and on a pull request it fails while `main`'s tests are red.
+
+The Gradle cache keys start with `GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX` at the top of the workflow. Bumping its number (`bumper-1-` to `bumper-2-`) starts the cache fresh: no older entry matches the new prefix, so `warm-up` downloads everything again.
