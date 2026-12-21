@@ -13,6 +13,9 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: cold-1-
+
 jobs:
   changes:
     runs-on: ubuntu-24.04
