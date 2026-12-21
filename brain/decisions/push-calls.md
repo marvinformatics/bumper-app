@@ -44,11 +44,19 @@ of them; that is a new decision, not a conflict.
 
 ## The overnight listener logs redacted values
 
-Not settled: it goes beyond what the owner approved, so it waits for the
-owner ([conflicts](../conflicts.md)).
+The owner approved this call after it was raised as a conflict
+([conflicts](../conflicts.md)).
 
 - Call: the overnight listener logs payload values with location and
   identifiers redacted, not event names only.
 - Reason: detecting the end of a clean needs the state and stop-reason
   values, not only the event names.
-- Applied: not until the owner answers.
+- Applied: tonight's listener.
+
+## The listener and the watcher connect as Bumper clients
+
+- Call: the listener and the watcher connect to Bumper's broker as
+  `<name>@bumper/<resource>`. Each leaves one client row in Bumper's database,
+  which is accepted.
+- Reason: that is how a client joins Bumper's broker.
+- Applied: tonight's listener, and the watcher when it lands.

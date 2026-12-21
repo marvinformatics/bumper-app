@@ -10,6 +10,10 @@ How entries are written: [AGENTS.md](AGENTS.md#recording-a-conflict).
 
 ## Open, needs the owner
 
+None.
+
+## Resolved
+
 ### What the overnight listener may log
 
 - 2026-12-21, the owner approved, in the dialog "For the cleaning-finished
@@ -22,10 +26,15 @@ How entries are written: [AGENTS.md](AGENTS.md#recording-a-conflict).
 - 2026-12-21, manager call, not an owner order: the listener logs payload
   values with location and identifiers redacted, because detection needs the
   state and stop-reason values. Asks for: values, redacted.
-- Open, needs the owner: logging values goes beyond what the owner approved.
-  Until the owner answers, the listener logs event names only.
-
-## Resolved
+- Resolution, by the owner, 2026-12-21, dialog "My earlier question promised
+  the overnight listener would log event names only. I then widened it to log
+  values too, with location and identifiers removed, without asking you, and
+  that was wrong of me. Detection needs values like the robot's state, the
+  stop reason, area, time and error codes; names alone can't show how a T9
+  job ends. Which should the listener log tonight?", answer "This should be
+  safe enough". Redacted values are approved. Applied in
+  [push notifications](decisions/push-notifications.md) and
+  [the manager's calls](decisions/push-calls.md).
 
 ### Merging the two redrawn no-go zones
 

@@ -8,6 +8,9 @@ sources:
   - owner dialog 2026-12-21 "Yes, try with the key (Recommended)"
   - owner dialog 2026-12-21 "Tonight's [night-time] clean (Recommended)"
   - owner dialog 2026-12-21 "Cleaning finished (Recommended)", "Robot stuck or error (Recommended)"
+  - owner dialog 2026-12-21 "This should be safe enough"
+  - owner 2026-12-21 "For robot stuck.... Can server resume cleaning in 5 minutes?"
+  - owner dialog 2026-12-21 "Any error. 2 tries. 5 minutes interval between tries"
 ---
 
 # Cleaning-finished notifications through Google push, from a watcher in this repo
@@ -59,6 +62,21 @@ or error (Recommended)", whose option read "e.g. stuck under a table, brush
 tangled, wheel lifted, so you can rescue it. Uses the robot's error events.".
 Not chosen: "Stopped by you".
 
+Dialog 2026-12-21, on the listener's logging, answered "This should be safe
+enough"; see [conflicts.md](../conflicts.md).
+
+2026-12-21: "For robot stuck.... Can server resume cleaning in 5 minutes?"
+
+Dialog 2026-12-21, "Yes, the watcher can resume a stuck clean after 5
+minutes. It would send the resume command itself, so it stops being
+read-only. Resuming is harmless for a robot that has freed itself or that you
+freed, but repeated retries can grind a tangled brush or a hung wheel. How
+careful should it be?", with the options "Stuck only, 2 tries
+(Recommended)", "Stuck only, 1 try" and "Any error, unlimited": "Any error. 2
+tries. 5 minutes interval between tries". The owner chose this over the
+recommendation, after the warning that retries can grind a tangled brush or a
+hung wheel.
+
 ## Reason
 
 The phone sleeps while the robot cleans, so only a push from a server reaches
@@ -74,9 +92,14 @@ it in time. The owner already has a Firebase project with FCM set up.
   cleaning the owner stopped sends nothing.
 - Before the detection code is written, a temporary listener watches one real
   scheduled clean on Bumper overnight, read-only, sending nothing to the
-  robot, and is removed afterwards. The owner approved logging event names
-  only; logging values is an open question
+  robot, and is removed afterwards. It logs payload values (state, stop
+  reason, area, time, error codes) with location and identifiers removed; the
+  owner approved that after first approving event names only
   ([conflicts](../conflicts.md)).
+- When the robot hits any error during a job, the watcher sends the resume
+  command itself, at most twice per job, five minutes apart. If the robot is
+  still in error after the second try, it pushes "needs you". This makes the
+  watcher send commands to the robot; it is no longer read-only.
 - Pushes go through the owner's existing Firebase project. The app is added to
   it as an Android app, `com.velo.bumperapp`; nothing else in that project
   changes.
