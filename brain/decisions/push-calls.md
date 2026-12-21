@@ -104,21 +104,32 @@ The owner approved this call after it was raised as a conflict
 ## A give-up ends the retries for its whole stick
 
 - Call: a `gave_up` ends the retries for every code that came in with the
-  same stick, not only the code that gave up.
+  same stick, not only the code that gave up. Codes that arrive while the
+  robot is still paused after both tries belong to that same stick.
 - Reason: codes that arrive together describe one stuck robot; once it has
   had its two tries, more resumes for the other codes would only repeat them.
+  A robot still paused has not moved since, so it is still the same stick.
 - Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
-  after its sixth review.
+  after its sixth and seventh reviews.
 
 ## A given-up code that comes back is pushed, not resumed
 
 - Call: when a given-up code clears and comes back later in the same job, the
   watcher sends its error push again and runs a `not_resumed` check, with no
-  resume.
+  resume. It pushes such a code again at most once per check cycle.
 - Reason: the owner still hears about the new stick, while the robot gets no
-  more than the two tries the owner set for that code.
+  more than the two tries the owner set for that code; the once-per-cycle cap
+  keeps a flapping code quiet.
 - Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
-  after its sixth review.
+  after its sixth and seventh reviews.
+
+## No resume after a not_resumed, until the job ends
+
+- Call: once the watcher sends a `not_resumed`, its no-resume latch stays on
+  until the job ends.
+- Reason: fewer commands to the robot.
+- Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
+  after its seventh review.
 
 ## Each error report is the robot's current set of codes
 
@@ -134,10 +145,16 @@ The owner approved this call after it was raised as a conflict
 - Call: the watcher reads the charge state over REST at each check; when the
   robot is charging, it never sends a resume or a "return to dock", it pushes
   the error only.
+- Call: a transport failure on that read counts as unread; a robot refusal
+  or a malformed answer counts as not charging. Re-reads after an unread are
+  capped at 30 minutes, then the watcher sends `not_resumed`.
 - Reason: a charging robot is already on the dock, and a command would pull
-  it off its charge; the push still lets the owner step in.
+  it off its charge; the push still lets the owner step in. A transport
+  failure says nothing about the robot, while a refusal or a bad answer is a
+  reply that does not show charging; the cap keeps a lost link from holding
+  the job open.
 - Applied: [#12](https://github.com/marvinformatics/bumper-app/pull/12),
-  after its fifth and sixth reviews.
+  after its fifth, sixth and seventh reviews.
 
 ## The watcher uses the owner's time zone
 

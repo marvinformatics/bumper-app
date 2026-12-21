@@ -123,10 +123,15 @@ it in time. The owner already has a Firebase project with FCM set up.
   error code within a job, two tries each, five minutes apart
   ([manager call](push-calls.md)).
 - Manager decision, not an owner order: a `gave_up` ends the retries for every
-  code that came in with the same stick ([manager call](push-calls.md)).
+  code that came in with the same stick; codes that arrive while the robot is
+  still paused after both tries belong to that stick
+  ([manager call](push-calls.md)).
 - Manager decision, not an owner order: a given-up code that clears and comes
-  back later in the same job gets its error push again and a `not_resumed`
-  check, with no resume ([manager call](push-calls.md)).
+  back later in the same job gets its error push again, at most once per
+  check cycle, and a `not_resumed` check, with no resume
+  ([manager call](push-calls.md)).
+- Manager decision, not an owner order: after a `not_resumed`, the no-resume
+  latch stays on until the job ends ([manager call](push-calls.md)).
 - Manager decision, not an owner order: each `onError` report is taken as the
   robot's current set of codes; this is not yet confirmed on the T9
   ([manager call](push-calls.md)).
@@ -134,7 +139,9 @@ it in time. The owner already has a Firebase project with FCM set up.
   only a push; the robot normally heads to the dock on its own.
 - Manager decision, not an owner order: the watcher reads the charge state
   over REST at each check, and a charging robot gets its push only, with no
-  resume or "return to dock" ([manager call](push-calls.md)).
+  resume or "return to dock". A transport failure counts as unread, a robot
+  refusal or a malformed answer as not charging; re-reads after an unread are
+  capped at 30 minutes, then `not_resumed` ([manager call](push-calls.md)).
 - The watcher pushes on the first error, on each resume, and on the give-up
   ("needs you") ([manager call](push-calls.md)).
 - Pushes go through the owner's existing Firebase project. The app is added to
@@ -185,4 +192,8 @@ Nothing; it designs the notification part of
   codes from the same stick, the push and `not_resumed` check for a given-up
   code that comes back, codes read from each `onError` report, and the charge
   state read over REST at each check ([manager calls](push-calls.md)).
+- Its seventh review asked for changes: a returning given-up code pushed at
+  most once per check cycle, the rules for an unread or refused charge read,
+  codes during a paused robot joining the same stick, and the no-resume latch
+  kept until the job ends ([manager calls](push-calls.md)).
 - At deploy, the watcher gets the owner's time zone through its ConfigMap.
