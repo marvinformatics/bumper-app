@@ -15,6 +15,7 @@ sources:
   - owner dialog 2026-12-21 "Deploy as you go. Do not wait on me"
   - owner dialog 2026-12-21, the second public hostname "(Recommended)"
   - owner dialog 2026-12-21, the home-only pairing name "(Recommended)"
+  - owner dialog 2026-12-21 "Add the hub adapter to same git repo as hub app"
 ---
 
 # One hub service is the app's only API and the only service reachable from the internet
@@ -76,6 +77,11 @@ Which name?": "[second hostname] (Recommended)". The option read: "Ingress +
 Dialog 2026-12-21, "And the home-only pairing address?": "[LAN name]
 (Recommended)". The names are left out.
 
+Dialog 2026-12-21, "The hub's deploy files are in [the owner's cluster
+repo]/hub/ (overlay, Ingress, TLS patch, plus a copy of the hub code from the
+app repo), untracked. What should happen with them?": the owner typed "Add
+the hub adapter to same git repo as hub app.  That way we can share it".
+
 ## Reason
 
 The app talks one protocol for both robots, and the only thing reachable from
@@ -118,6 +124,9 @@ Pushes, auto-resume and the app API sit in one place.
   merges, without asking. Releases still need the owner's word.
 - The step 1 deploy replaces the separate push watcher, with the same pushes
   and the same auto-resume.
+- A shareable kustomize overlay example, with placeholders and no domain,
+  lives in this repo under `hub/deploy/example`. The owner's real overlay
+  references this repo remotely instead of copying the hub code.
 - The hub is built with both drivers at once.
 - The app no longer talks to Bumper directly
   ([scope](scope-ecovacs-via-bumper.md)).
