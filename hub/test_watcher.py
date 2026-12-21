@@ -2,11 +2,13 @@ import json
 import threading
 import time
 import unittest
+import urllib.error
+import urllib.request
 from unittest import mock
 
 from detector import RESUME_DELAY, Detector, Push
 from test_detector import MemoryStore, rest_clean_info
-from watcher import STALE_SECONDS, Bumper, Health, Refused, Reports, Runner, check_in_background, listen
+from watcher import STALE_SECONDS, Bumper, Health, Refused, Reports, Runner, check_in_background, listen, serve_health
 
 
 class BumperTest(unittest.TestCase):
@@ -397,30 +399,32 @@ class HealthTest(unittest.TestCase):
         self.now = 0.0
         self.underTest = Health(clock=lambda: self.now)
 
-    def test_given_a_fresh_start_when_not_connected_within_a_minute_then_unhealthy(self):
+    def test_given_a_fresh_start_when_not_connected_within_a_minute_then_the_broker_reads_down_but_alive(self):
         self.now = STALE_SECONDS - 1
-        self.assertTrue(self.underTest.ok())
+        self.assertEqual(self.underTest.status(), {"alive": True, "broker": "connecting"})
         self.now = STALE_SECONDS
-        self.assertFalse(self.underTest.ok())
+        self.assertEqual(self.underTest.status(), {"alive": True, "broker": "down"})
 
-    def test_given_a_lost_connection_when_a_minute_passes_then_unhealthy_until_reconnected(self):
+    def test_given_a_lost_connection_when_a_minute_passes_then_down_until_reconnected_and_alive_throughout(self):
         self.underTest.connected()
         self.now = 500
         self.underTest.disconnected()
         self.now = 500 + STALE_SECONDS
-        self.assertFalse(self.underTest.ok())
+        self.assertEqual(self.underTest.status(), {"alive": True, "broker": "down"})
 
         self.underTest.connected()
-        self.assertTrue(self.underTest.ok())
+        self.assertEqual(self.underTest.status(), {"alive": True, "broker": "connected"})
 
-    def test_given_a_broker_refusing_every_try_when_a_minute_passes_then_unhealthy(self):
-        for at in (0, 20, 40, STALE_SECONDS):
+    def test_given_a_broker_refusing_every_try_for_an_hour_when_checked_then_still_alive(self):
+        for at in range(0, 3600, 20):
             self.now = at
+            self.underTest.beat("mqtt", 60)
             self.underTest.disconnected()
 
-        self.assertFalse(self.underTest.ok())
+        self.assertTrue(self.underTest.ok())
+        self.assertEqual(self.underTest.status()["broker"], "down")
 
-    def test_given_a_lost_connection_and_refused_retries_when_a_minute_passes_then_unhealthy(self):
+    def test_given_a_lost_connection_and_refused_retries_when_a_minute_passes_then_down_from_the_loss(self):
         self.underTest.connected()
         self.now = 500
         self.underTest.disconnected()
@@ -429,7 +433,10 @@ class HealthTest(unittest.TestCase):
 
         self.now = 500 + STALE_SECONDS
 
-        self.assertFalse(self.underTest.ok())
+        self.assertEqual(self.underTest.status()["broker"], "down")
+
+    def test_given_no_broker_to_follow_when_checked_then_the_status_names_none(self):
+        self.assertEqual(Health(clock=lambda: 1e6, follows_broker=False).status(), {"alive": True})
 
     def test_given_a_thread_that_stopped_beating_when_its_limit_passes_then_unhealthy(self):
         self.underTest.connected()
@@ -444,35 +451,123 @@ class HealthTest(unittest.TestCase):
         self.assertFalse(self.underTest.ok())
 
 
-class BrokerDownClient:
-    """An MQTT client whose broker is down: connecting right away raises, as paho's does."""
+class ServeHealthTest(unittest.TestCase):
+    def setUp(self):
+        self.now = 0.0
+        self.health = Health(clock=lambda: self.now)
+        self.server = serve_health(self.health, 0)
 
-    def __init__(self):
-        self.calls = []
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
 
-    def reconnect_delay_set(self, min_delay, max_delay):
-        self.calls.append(("reconnect_delay_set", min_delay, max_delay))
+    def get(self, path="/healthz"):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.server.server_address[1]}{path}", timeout=5) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as e:
+            body = e.read()
+            return e.code, json.loads(body) if body else None
 
-    def connect(self, host, port):
-        raise ConnectionRefusedError(host)
+    def test_given_the_broker_down_for_long_when_probed_then_200_with_the_broker_in_the_body(self):
+        self.health.beat("mqtt", 60)
+        self.now = 50
+        self.health.beat("mqtt", 60)
+        self.now = 100
+
+        self.assertEqual(self.get(), (200, {"alive": True, "broker": "down"}))
+
+    def test_given_the_mqtt_thread_stopped_beating_when_probed_then_503(self):
+        self.health.connected()
+        self.health.beat("mqtt", 60)
+        self.now = 60
+
+        self.assertEqual(self.get(), (503, {"alive": False, "broker": "connected"}))
+
+    def test_given_another_path_when_probed_then_404(self):
+        self.assertEqual(self.get("/"), (404, None))
+
+
+class ScriptedClient:
+    """An MQTT client that plays a script: each connection try raises or gives a number of good loop rounds."""
+
+    def __init__(self, script, calls):
+        self.script = list(script)
+        self.calls = calls
+        self.rounds = 0
 
     def connect_async(self, host, port):
         self.calls.append(("connect_async", host, port))
 
-    def loop_forever(self, retry_first_connection=False):
-        self.calls.append(("loop_forever", retry_first_connection))
+    def reconnect(self):
+        self.calls.append("reconnect")
+        step = self.script.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        self.rounds = step
+
+    def loop(self, timeout):
+        if self.rounds == 0:
+            return 7
+        self.rounds -= 1
+        return 0
+
+    def is_connected(self):
+        return self.rounds > 0
+
+
+class Stopping:
+    def __init__(self, calls, after):
+        self.calls = calls
+        self.after = after
+
+    def is_set(self):
+        return False
+
+    def wait(self, delay):
+        self.calls.append(("wait", delay))
+        self.after -= 1
+        return self.after == 0
 
 
 class ListenTest(unittest.TestCase):
-    def test_given_the_broker_down_at_start_when_listening_then_the_loop_keeps_retrying_instead_of_raising(self):
-        underTest = BrokerDownClient()
+    def listen(self, script, waits):
+        calls = []
+        listen(ScriptedClient(script, calls), "broker.test", 8883, lambda: calls.append("beat"), Stopping(calls, waits))
+        return calls
 
-        listen(underTest, "broker.test", 8883)
+    def test_given_the_broker_down_when_listening_then_retries_doubling_to_thirty_seconds_and_beats_each_try(self):
+        with self.assertLogs("watcher", "WARNING"):
+            calls = self.listen([ConnectionRefusedError("broker.test")] * 7, 7)
+
+        self.assertEqual(calls[0], ("connect_async", "broker.test", 8883))
+        self.assertEqual([c[1] for c in calls if c[0] == "wait"], [1, 2, 4, 8, 16, 30, 30])
+        self.assertEqual(calls[1:4], ["beat", "reconnect", ("wait", 1)])
+
+    def test_given_a_connection_when_the_loop_runs_then_it_beats_every_round_and_a_loss_retries_from_one_second(self):
+        with self.assertLogs("watcher", "WARNING"):
+            calls = self.listen([OSError("down"), OSError("down"), 3, 2], 4)
 
         self.assertEqual(
-            underTest.calls,
-            [("reconnect_delay_set", 1, 30), ("connect_async", "broker.test", 8883), ("loop_forever", True)],
+            calls[1:],
+            [
+                "beat", "reconnect", ("wait", 1),
+                "beat", "reconnect", ("wait", 2),
+                "beat", "reconnect", "beat", "beat", "beat", ("wait", 1),
+                "beat", "reconnect", "beat", "beat", ("wait", 1),
+            ],
         )
+
+    def test_given_stopping_set_when_listening_then_no_connection_is_tried(self):
+        calls = []
+
+        class Stopped(Stopping):
+            def is_set(self):
+                return True
+
+        listen(ScriptedClient([], calls), "broker.test", 8883, lambda: calls.append("beat"), Stopped(calls, 1))
+
+        self.assertEqual(calls, [("connect_async", "broker.test", 8883)])
 
 
 if __name__ == "__main__":

@@ -66,7 +66,7 @@ The [watcher](watcher.md) sends the pushes, with a service account of the same F
 
 - `changes` decides whether a pull request touches only Markdown; then only `brain` runs.
 - `brain` checks `brain/` with `scripts/check-brain.main.kts`.
-- `watcher` runs the watcher's Python tests with the runner's Python 3.12, the version of the watcher's image. They include the push contract in `contract/push/`, which the app's tests read too.
+- `hub` runs the hub's Python tests with the runner's Python 3.12, the version of the hub's image, after installing `hub/requirements.txt` with every hash checked. They include the push contract in `contract/push/`, which the app's tests read too.
 - `warm-up` downloads every dependency once and is the only job that writes the Gradle cache. From an empty cache that is a burst of requests, and Maven Central answers bursts from CI runners with `429 Too Many Requests`. By default Gradle makes 3 attempts per file, waiting 1 s and then 2 s between them. `gradle.properties` raises that to 6 attempts, with waits of 2, 4, 8, 16 and 32 s, about a minute per file. `org.gradle.internal.repository.max.tentatives` and `org.gradle.internal.repository.initial.backoff` are internal Gradle property names: recheck them in Gradle's `ErrorHandlingModuleComponentRepository` on every Gradle upgrade. The Kotlin Gradle plugins sit on the root `buildscript` classpath rather than in `plugins {}` with a version, because a failed plugin lookup drops its cause, while a failed classpath resolution prints it.
 - `format` runs `spotlessCheck`; when it fails, it posts the fix as review suggestions.
 - `test` runs `gradlew test`; `assemble` builds the debug APK and uploads it.

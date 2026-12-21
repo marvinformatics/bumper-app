@@ -12,7 +12,8 @@ Bumper replaces the Ecovacs cloud on your local network. Once the robots are cut
 - [Using the app](usage.md): connecting, the home controls, the map and the settings.
 - [Building](building.md): the toolchain, the Gradle commands, versions, release signing and CI.
 - [Releasing](releasing.md): the signing secrets and how to cut a release.
-- [Watcher](watcher.md): the service that sends push notifications and resumes a stuck job.
+- [Watcher](watcher.md): the hub's part that sends push notifications and resumes a stuck job.
+- [Hub service](hub-service.md): what the hub runs today, pairing, its deploy and its tests.
 - [Hub (design)](hub.md): the planned single service and API in front of every robot, with LAN-only pairing.
 - [ROIDMI driver (design)](roidmi.md): the hub's planned driver for a ROIDMI EVE, and cutting it off the internet.
 

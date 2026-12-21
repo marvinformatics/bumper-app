@@ -5,7 +5,7 @@ nav_order: 5
 
 # Watcher
 
-The watcher is a small Python service in `watcher/`, run next to Bumper in Kubernetes. It listens to the robot's reports on Bumper's MQTT broker and sends the app's push notifications through Firebase Cloud Messaging, to the topic `bumper-cleaning`.
+The watcher is the part of the [hub](hub-service.md) that follows the Ecovacs robots: `hub/watcher.py`, run in the hub's `api` container next to Bumper in Kubernetes. It listens to the robot's reports on Bumper's MQTT broker and sends the app's push notifications through Firebase Cloud Messaging, to the topic `bumper-cleaning`.
 
 ## What it sends
 
@@ -41,30 +41,12 @@ The 30-minute limit applies only to retries. A job the robot hasn't reported on 
 
 Pushes and REST calls run on a worker thread, away from the MQTT client's thread. A push is sent once more after a `401` with a new token, or after a five-second pause on a `5xx` or a network error such as a timeout or a reset connection. A REST call that keeps failing logs a traceback the first time and one line each time after, until it works again. Commands carry the pod's time-zone offset in minutes (`tzm`), from the host's local time. The worker and the five-second tick both beat a heartbeat. `/healthz` also fails when the worker hasn't beaten for 3 minutes or the tick for 1 minute. On `SIGTERM` the watcher stops listening and waits up to 20 seconds for queued pushes to go out.
 
-## Deploying
+## Broker and health
 
-```sh
-kubectl apply -n <namespace> -k watcher
-```
-
-The manifests hold no addresses or credentials. Create these first, out-of-band:
-
-- ConfigMap `bumper-watcher-config`:
-  - `MQTT_HOST` and `MQTT_PORT`: Bumper's MQTT broker, usually its Service name and `8883`;
-  - `BUMPER_API`: Bumper's REST API, for example `http://<bumper service>:8007`;
-  - `TZ`, optional: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` the commands carry. Without it the pod runs on UTC.
-- Secret `bumper-watcher-secret`:
-  - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;
-  - `bumper-ca.pem`: Bumper's CA certificate, its `ca.crt`, which holds that single certificate. Never `ca.pem`, which is a bundle, and never a `*.key` file. The broker's certificate is checked against it, but not its name.
-
-The pod runs as a non-root user with a read-only root filesystem, no capabilities and the runtime's default seccomp profile. It mounts no service account token and gets no service environment variables. A headless Service gives the StatefulSet its `serviceName`. The broker accepts the watcher as `bumper-watcher@bumper/watcher` while Bumper's own authentication is off. `GET :8080/healthz` answers 503 once the broker connection has been down for a minute, counted from the moment it was lost (or from the start, if the broker never accepted the watcher), however often the reconnects are refused. A broker that is down when the watcher starts is retried like a lost one; the process doesn't exit. The liveness probe restarts the pod after that.
+Its deploy and configuration are the hub's: see [Hub service](hub-service.md#deploying). The broker accepts the watcher as `bumper-watcher@bumper/watcher` while Bumper's own authentication is off; the hub keeps that client id, which is why the watcher and the hub never run together. A broker that is down, at the start or later, is retried after 1 s, doubling up to 30 s, and from 1 s again after a connection that worked; the process doesn't exit. The MQTT loop beats before each try and after each network round, so a broker that stays down never restarts the hub. The `api` container's `GET :8081/healthz` reports the broker as `down` once it has been unreachable for a minute, counted from the moment it was lost (or from the start, if the broker never accepted the watcher), however often the reconnects are refused; see [Hub service](hub-service.md#containers).
 
 At start the watcher logs the broker's host and port and `BUMPER_API`, then asks the REST API for Bumper's device list once, on a thread of its own, so a slow answer never delays the broker connection or a stop. It logs how many robots answer, or a warning when the API doesn't answer; either way it goes on, since a robot read that fails later is retried anyway.
 
 ## Tests
 
-```sh
-python3 -m unittest discover -s watcher -t watcher
-```
-
-They need only the standard library. `watcher/fixtures/finished_clean.json` replays a captured T9 clean with made-up ids and times. The service account sign-in uses RS256, the only algorithm Google accepts for service account JWTs.
+They run with the hub's: see [Hub service](hub-service.md#tests). `hub/fixtures/finished_clean.json` replays a captured T9 clean with made-up ids and times. The service account sign-in uses RS256, the only algorithm Google accepts for service account JWTs.

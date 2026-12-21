@@ -4,10 +4,14 @@ resources:
   - service.yaml
   - statefulset.yaml
 configMapGenerator:
-  - name: bumper-watcher-script
+  - name: hub-script
     files:
+      - hub.py
       - watcher.py
       - detector.py
       - fcm.py
       - push.py
+      - phones.py
+      - public.py
+      - lan.py
       - requirements.txt
