@@ -7,13 +7,18 @@ import ipaddress
 import json
 import logging
 import os
+import socket
 import ssl
 import threading
 import time
 
+from public import body_length
+
 log = logging.getLogger("hub.lan")
 
 BODY_LIMIT = 4 * 1024
+CONNECTIONS = 16
+CONNECTION_SECONDS = 20
 FREE_FAILURES = 2
 LONGEST_WAIT = 15 * 60
 CHECKERS = 2
@@ -120,7 +125,7 @@ class Certificate:
         self._lock = threading.Lock()
 
     def context(self):
-        seen = tuple(os.stat(p).st_mtime_ns for p in (self._cert, self._key))
+        seen = tuple((s.st_ino, s.st_mtime_ns) for s in map(os.stat, (self._cert, self._key)))
         with self._lock:
             if seen != self._seen:
                 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -194,35 +199,65 @@ class Lan:
         return 404, {"error": "unsupported"}, {}
 
 
+def _cut(request):
+    try:
+        request.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
 def serve(lan, sources, certificate, port, beat=lambda: None):
+    limit = CONNECTIONS
+    slots = threading.BoundedSemaphore(limit)
+
     class Server(http.server.ThreadingHTTPServer):
         daemon_threads = True
 
         def verify_request(self, request, client_address):
-            if sources.allows(client_address[0]):
-                return True
-            log.warning("refused %s, outside the home network", client_address[0])
-            return False
+            if not sources.allows(client_address[0]):
+                log.warning("refused %s, outside the home network", client_address[0])
+                return False
+            if not slots.acquire(blocking=False):
+                log.warning("refused %s, %d connections already open", client_address[0], limit)
+                return False
+            return True
+
+        def process_request_thread(self, request, client_address):
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                slots.release()
 
         def finish_request(self, request, client_address):
-            request.settimeout(HANDSHAKE_SECONDS)
+            guard = request.dup()
+            deadline = threading.Timer(CONNECTION_SECONDS, _cut, (guard,))
+            deadline.start()
             try:
-                wrapped = certificate.context().wrap_socket(request, server_side=True)
-            except (ssl.SSLError, OSError) as e:
-                log.info("TLS with %s failed: %s", client_address[0], e)
-                return
-            try:
-                self.RequestHandlerClass(wrapped, client_address, self)
+                request.settimeout(HANDSHAKE_SECONDS)
+                try:
+                    wrapped = certificate.context().wrap_socket(request, server_side=True)
+                except (ssl.SSLError, OSError) as e:
+                    log.info("TLS with %s failed: %s", client_address[0], e)
+                    return
+                try:
+                    self.RequestHandlerClass(wrapped, client_address, self)
+                finally:
+                    wrapped.close()
             finally:
-                wrapped.close()
+                deadline.cancel()
+                guard.close()
 
         def service_actions(self):
             beat()
 
     class Handler(http.server.BaseHTTPRequestHandler):
+        timeout = HANDSHAKE_SECONDS
+
         def _answer(self, method):
-            length = int(self.headers.get("Content-Length") or 0)
-            if length > BODY_LIMIT:
+            length = body_length(self.headers)
+            if length is None:
+                status, body, headers = 400, {"error": "bad_request"}, {}
+            elif length > BODY_LIMIT:
                 status, body, headers = 413, {"error": "too_large"}, {}
             else:
                 data = self.rfile.read(length) if length else b""

@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import secrets
+import threading
 import time
 from contextlib import contextmanager
 
@@ -51,6 +52,7 @@ class Phones:
         self._seen = None
         self._phones = []
         self._used = _read(self._usage_path, {})
+        self._checking = threading.Lock()
 
     @contextmanager
     def _locked(self):
@@ -88,14 +90,15 @@ class Phones:
         ]
 
     def check(self, token):
-        self._refresh()
         digest = _digest(token)
-        found = None
-        for phone in self._phones:
-            if hmac.compare_digest(phone["token_sha256"], digest):
-                found = phone["id"]
-        if found:
-            self._record_use(found)
+        with self._checking:
+            self._refresh()
+            found = None
+            for phone in self._phones:
+                if hmac.compare_digest(phone["token_sha256"], digest):
+                    found = phone["id"]
+            if found:
+                self._record_use(found)
         return found
 
     def _refresh(self):

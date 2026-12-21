@@ -2,6 +2,7 @@ import base64
 import http.client
 import ipaddress
 import json
+import logging
 import os
 import socket
 import ssl
@@ -309,28 +310,84 @@ def make_certificate(directory, name):
     )
 
 
+def publish_like_kubelet(tls, version):
+    """Lays the files out as the kubelet does for a Secret volume, and swaps `..data` atomically."""
+    target = f"..{version}"
+    os.mkdir(os.path.join(tls, target))
+    make_certificate(os.path.join(tls, target), "lan.example.test")
+    os.symlink(target, os.path.join(tls, "..data_tmp"))
+    os.replace(os.path.join(tls, "..data_tmp"), os.path.join(tls, "..data"))
+    for name in ("tls.crt", "tls.key"):
+        if not os.path.islink(os.path.join(tls, name)):
+            os.symlink(os.path.join("..data", name), os.path.join(tls, name))
+
+
+def read_to_end(connection):
+    data = b""
+    try:
+        while chunk := connection.recv(4096):
+            data += chunk
+    except (ConnectionResetError, ssl.SSLEOFError):
+        pass
+    return data
+
+
+class Records(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.messages = []
+        self.changed = threading.Condition()
+
+    def emit(self, record):
+        with self.changed:
+            self.messages.append(record.getMessage())
+            self.changed.notify_all()
+
+    def wait_for(self, text, count=1, seconds=5):
+        with self.changed:
+            return self.changed.wait_for(lambda: sum(text in m for m in self.messages) >= count, seconds)
+
+
 class ServeTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.tls = os.path.join(self.directory.name, "tls")
         os.mkdir(self.tls)
-        make_certificate(self.tls, "lan.example.test")
+        publish_like_kubelet(self.tls, 1)
         self.phones = Phones(self.directory.name)
-        handler = lan.Lan(self.phones, lan.Login(USER, "hash", fake_check), lan.Limiter(), "https://hub.example.test")
+        self.checked = []
+        self.records = Records()
+        logger = logging.getLogger("hub.lan")
+        logger.addHandler(self.records)
+        self.addCleanup(logger.setLevel, logger.level)
+        logger.setLevel(logging.INFO)
+        self.server = self.serve()
+
+    def serve(self):
+        def check(password, password_hash):
+            self.checked.append(password)
+            return fake_check(password, password_hash)
+
+        handler = lan.Lan(self.phones, lan.Login(USER, "hash", check), lan.Limiter(), "https://hub.example.test")
         sources = lan.Sources([ipaddress.ip_network("127.0.0.0/8")], [ipaddress.ip_network("127.0.0.2/32")])
-        self.server = lan.serve(handler, sources, lan.Certificate(self.tls), 0)
-        self.port = self.server.server_address[1]
+        server = lan.serve(handler, sources, lan.Certificate(self.tls), 0)
+        self.port = server.server_address[1]
+        return server
 
     def tearDown(self):
+        logging.getLogger("hub.lan").removeHandler(self.records)
         self.server.shutdown()
         self.server.server_close()
         self.directory.cleanup()
 
-    def request(self, method, path, body=None, source="127.0.0.1"):
+    def tls_connection(self, source="127.0.0.1", timeout=5):
         context = ssl.create_default_context(cafile=os.path.join(self.tls, "tls.crt"))
-        raw = socket.create_connection(("127.0.0.1", self.port), timeout=5, source_address=(source, 0))
+        raw = socket.create_connection(("127.0.0.1", self.port), timeout=timeout, source_address=(source, 0))
+        return context.wrap_socket(raw, server_hostname="lan.example.test")
+
+    def request(self, method, path, body=None):
         connection = http.client.HTTPConnection("lan.example.test", self.port)
-        connection.sock = context.wrap_socket(raw, server_hostname="lan.example.test")
+        connection.sock = self.tls_connection()
         try:
             connection.request(method, path, body=body, headers={"Authorization": basic()})
             response = connection.getresponse()
@@ -345,31 +402,70 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(status, 201)
         self.assertIsNotNone(self.phones.check(body["token"]))
 
-    def test_given_a_refused_source_when_it_connects_then_the_connection_is_closed_unanswered(self):
-        with self.assertLogs("hub.lan", "WARNING"), self.assertRaises((ConnectionError, ssl.SSLError, OSError)):
-            self.request("GET", "/lan/v1/phones", source="127.0.0.2")
+    def test_given_a_refused_source_when_it_connects_then_it_is_closed_before_any_byte(self):
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5, source_address=("127.0.0.2", 0)) as raw:
+            self.assertEqual(read_to_end(raw), b"")
 
-    def test_given_a_renewed_certificate_when_the_next_client_connects_then_the_new_one_is_served(self):
+        self.assertTrue(self.records.wait_for("refused 127.0.0.2, outside the home network"))
+
+    def test_given_kubelet_swaps_in_a_renewed_certificate_when_the_next_client_connects_then_the_new_one_is_served(self):
         self.assertEqual(self.request("GET", "/lan/v1/phones")[0], 200)
-        first = (Path(self.tls) / "tls.crt").read_bytes()
-        time.sleep(0.01)
 
-        with self.assertLogs("hub.lan", "INFO") as logs:
-            make_certificate(self.tls, "lan.example.test")
-            self.assertEqual(self.request("GET", "/lan/v1/phones")[0], 200)
+        publish_like_kubelet(self.tls, 2)
 
-        self.assertNotEqual((Path(self.tls) / "tls.crt").read_bytes(), first)
-        self.assertIn("certificate reloaded", "\n".join(logs.output))
+        with self.tls_connection() as connection:
+            served = connection.getpeercert(binary_form=True)
+        renewed = ssl.PEM_cert_to_DER_cert(Path(self.tls, "..2", "tls.crt").read_text())
+        self.assertEqual(served, renewed)
+        self.assertIn("certificate reloaded", self.records.messages)
 
     def test_given_a_plain_http_client_when_it_connects_then_nothing_is_served(self):
-        with self.assertLogs("hub.lan", "INFO"):
-            with socket.create_connection(("127.0.0.1", self.port), timeout=5) as raw:
-                raw.sendall(b"GET /lan/v1/phones HTTP/1.0\r\n\r\n")
-                try:
-                    answer = raw.recv(1024)
-                except ConnectionResetError:
-                    answer = b""
-                self.assertNotIn(b"phones", answer)
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as raw:
+            raw.sendall(b"GET /lan/v1/phones HTTP/1.0\r\n\r\n")
+            answer = read_to_end(raw)
+
+        self.assertNotIn(b"phones", answer)
+        self.assertTrue(self.records.wait_for("TLS with 127.0.0.1 failed"))
+
+    def test_given_a_negative_or_malformed_length_when_sent_then_400_before_reading_or_checking(self):
+        for length in ("-1", "abc", "1e3", "+5", "0x10"):
+            with self.subTest(length=length), self.tls_connection() as connection:
+                connection.sendall(
+                    f"POST /lan/v1/pair HTTP/1.0\r\nAuthorization: {basic()}\r\nContent-Length: {length}\r\n\r\n".encode()
+                )
+                answer = read_to_end(connection)
+                self.assertTrue(answer.startswith(b"HTTP/1.0 400 "), answer[:40])
+        self.assertEqual(self.checked, [])
+
+    def test_given_every_connection_slot_taken_when_another_client_comes_then_it_is_closed_until_one_frees(self):
+        self.server.shutdown()
+        self.server.server_close()
+        with mock.patch.object(lan, "CONNECTIONS", 2):
+            self.server = self.serve()
+        idle = [socket.create_connection(("127.0.0.1", self.port), timeout=5) for _ in range(2)]
+        try:
+            with socket.create_connection(("127.0.0.1", self.port), timeout=5) as third:
+                self.assertEqual(read_to_end(third), b"")
+            self.assertTrue(self.records.wait_for("2 connections already open"))
+        finally:
+            for connection in idle:
+                connection.close()
+
+        self.assertTrue(self.records.wait_for("TLS with 127.0.0.1 failed", count=2))
+        self.assertEqual(self.request("GET", "/lan/v1/phones")[0], 200)
+
+    def test_given_a_client_that_never_finishes_its_request_when_the_deadline_passes_then_it_is_cut(self):
+        self.server.shutdown()
+        self.server.server_close()
+        with mock.patch.object(lan, "CONNECTION_SECONDS", 1):
+            self.server = self.serve()
+            with self.tls_connection(timeout=4) as connection:
+                started = time.monotonic()
+                connection.sendall(b"GET /lan/v1/phones HTTP/1.1\r\n")
+
+                self.assertEqual(read_to_end(connection), b"")
+
+        self.assertLess(time.monotonic() - started, lan.HANDSHAKE_SECONDS)
 
 
 if __name__ == "__main__":

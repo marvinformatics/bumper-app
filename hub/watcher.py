@@ -29,6 +29,10 @@ TICK_LIMIT = 60
 WORKER_LIMIT = 180
 DRAIN_SECONDS = 20
 HEALTH_PORT = 8081
+MQTT_LIMIT = 60
+MQTT_SUCCESS = 0
+LOOP_SECONDS = 1.0
+RECONNECT_LIMIT = 30
 
 log = logging.getLogger("watcher")
 
@@ -51,13 +55,14 @@ class Reports:
 
 
 class Health:
-    """Healthy while the broker connection is up, or was lost less than a minute ago, and every
-    thread that beats has beaten within its limit."""
+    """Alive while every thread that beats has beaten within its limit. The broker's state is
+    reported, never a reason to restart: a Bumper restart must not take the hub down with it."""
 
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, clock=time.monotonic, follows_broker=True):
         self._clock = clock
         self._down_since = clock()
         self._connected = False
+        self._follows_broker = follows_broker
         self._beats = {}
 
     def connected(self):
@@ -73,8 +78,16 @@ class Health:
 
     def ok(self):
         now = self._clock()
-        broker = self._connected or now - self._down_since < STALE_SECONDS
-        return broker and all(now - at < limit for at, limit in self._beats.values())
+        return all(now - at < limit for at, limit in self._beats.values())
+
+    def status(self):
+        status = {"alive": self.ok()}
+        if self._follows_broker:
+            if self._connected:
+                status["broker"] = "connected"
+            else:
+                status["broker"] = "down" if self._clock() - self._down_since >= STALE_SECONDS else "connecting"
+        return status
 
 
 class Refused(RuntimeError):
@@ -276,15 +289,24 @@ class Runner:
 def serve_health(health, port=HEALTH_PORT):
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            status = 200 if self.path == "/healthz" and health.ok() else 503
-            self.send_response(status if self.path == "/healthz" else 404)
+            if self.path != "/healthz":
+                self.send_response(404)
+                self.end_headers()
+                return
+            status = health.status()
+            body = json.dumps(status).encode()
+            self.send_response(200 if status["alive"] else 503)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
+            self.wfile.write(body)
 
         def log_message(self, *args):
             pass
 
     server = http.server.ThreadingHTTPServer(("", port), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
 
 
 def check_in_background(bumper):
@@ -303,11 +325,25 @@ def tick_forever(runner, beat):
             log.exception("tick failed")
 
 
-def listen(client, host, port):
-    """Runs the MQTT client until it is told to stop, retrying the first connection too."""
-    client.reconnect_delay_set(min_delay=1, max_delay=30)
+def listen(client, host, port, beat, stopping):
+    """Runs the MQTT client until `stopping` is set, retrying every failed or lost connection, and beats
+    between network rounds and before each try."""
     client.connect_async(host, port)
-    client.loop_forever(retry_first_connection=True)
+    delay = 1
+    while not stopping.is_set():
+        beat()
+        try:
+            client.reconnect()
+        except OSError as e:
+            log.warning("broker unreachable: %s", e)
+        else:
+            while client.loop(LOOP_SECONDS) == MQTT_SUCCESS:
+                beat()
+                if client.is_connected():
+                    delay = 1
+        if stopping.wait(delay):
+            break
+        delay = min(delay * 2, RECONNECT_LIMIT)
 
 
 def main(start=lambda health, bumper: None):
@@ -363,12 +399,15 @@ def main(start=lambda health, bumper: None):
     client.on_disconnect = on_disconnect
     client.on_message = on_message
 
+    stopping = threading.Event()
+
     def stop(signum, frame):
         log.info("stopping; queued pushes go out first")
+        stopping.set()
         client.disconnect()
 
     signal.signal(signal.SIGTERM, stop)
-    listen(client, host, port)
+    listen(client, host, port, lambda: health.beat("mqtt", MQTT_LIMIT), stopping)
     if not runner.wait_idle(DRAIN_SECONDS):
         log.warning("stopped with actions still queued")
 

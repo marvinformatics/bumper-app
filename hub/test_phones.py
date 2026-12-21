@@ -2,9 +2,17 @@ import json
 import os
 import stat
 import tempfile
+import threading
 import unittest
+from unittest import mock
 
+import phones
 from phones import Phones
+
+
+def _read_usage(directory):
+    with open(os.path.join(directory, "usage.json")) as f:
+        return json.load(f)
 
 
 class Clock:
@@ -115,6 +123,28 @@ class PhonesTest(unittest.TestCase):
 
         used = {p["id"]: p["last_used"] for p in self.underTest.listed()}
         self.assertEqual(used, {first: 1766316000, second: 1766316120})
+
+    def test_given_one_check_writing_usage_when_another_check_comes_then_it_waits_for_the_write(self):
+        _, first = self.underTest.pair("Phone 1")
+        _, second = self.underTest.pair("Phone 2")
+        reader = Phones(self.directory.name, clock=self.clock)
+        write = phones._write_atomically
+        other = threading.Thread(target=reader.check, args=(second,))
+        overlapped = []
+
+        def slow_write(path, data):
+            if not other.is_alive() and not overlapped:
+                other.start()
+                other.join(0.3)
+                overlapped.append(other.is_alive())
+            write(path, data)
+
+        with mock.patch.object(phones, "_write_atomically", slow_write):
+            reader.check(first)
+        other.join(5)
+
+        self.assertEqual(overlapped, [True])
+        self.assertEqual(len(_read_usage(self.directory.name)), 2)
 
     def test_given_an_unreadable_file_when_checked_then_no_token_works(self):
         with open(os.path.join(self.directory.name, "phones.json"), "w") as f:

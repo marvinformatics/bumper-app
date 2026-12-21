@@ -1,9 +1,12 @@
 import json
+import socket
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 import public
 from phones import Phones
@@ -107,6 +110,30 @@ class ServeTest(unittest.TestCase):
 
     def test_given_the_listener_when_an_unknown_token_asks_then_401(self):
         self.assertEqual(self.request("/api/v1/hub", "nope"), (401, fixture("unauthorized")))
+
+    def raw(self, data, timeout=5):
+        with socket.create_connection(("127.0.0.1", self.server.server_address[1]), timeout=timeout) as connection:
+            connection.sendall(data)
+            answer = b""
+            while chunk := connection.recv(4096):
+                answer += chunk
+            return answer
+
+    def test_given_a_negative_or_malformed_length_when_sent_then_400(self):
+        for length in ("-1", "abc", "1e3"):
+            with self.subTest(length=length):
+                answer = self.raw(f"GET /api/v1/hub HTTP/1.0\r\nContent-Length: {length}\r\n\r\n".encode())
+                self.assertTrue(answer.startswith(b"HTTP/1.0 400 "), answer[:40])
+
+    def test_given_a_client_that_sends_nothing_when_the_timeout_passes_then_it_is_closed(self):
+        self.server.shutdown()
+        self.server.server_close()
+        with mock.patch.object(public, "REQUEST_SECONDS", 0.5):
+            self.server = public.serve(public.Api(Phones(self.directory.name), FakeBumper(), "x"), 0)
+        started = time.monotonic()
+
+        self.assertEqual(self.raw(b"", timeout=3), b"")
+        self.assertLess(time.monotonic() - started, 3)
 
     def test_given_a_body_over_the_limit_when_sent_then_413_without_reading_it(self):
         status, body = self.request("/api/v1/hub", self.token, data=b"{}", headers={"Content-Length": str(public.BODY_LIMIT + 1)})

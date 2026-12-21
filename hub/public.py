@@ -8,6 +8,7 @@ import threading
 log = logging.getLogger("hub.public")
 
 BODY_LIMIT = 64 * 1024
+REQUEST_SECONDS = 10
 
 
 def robot(device):
@@ -45,6 +46,11 @@ class Api:
         return 404, {"error": "unsupported"}
 
 
+def body_length(headers):
+    text = (headers.get("Content-Length") or "0").strip()
+    return int(text) if text.isascii() and text.isdigit() else None
+
+
 def serve(api, port, beat=lambda: None):
     class Server(http.server.ThreadingHTTPServer):
         daemon_threads = True
@@ -53,8 +59,13 @@ def serve(api, port, beat=lambda: None):
             beat()
 
     class Handler(http.server.BaseHTTPRequestHandler):
+        timeout = REQUEST_SECONDS
+
         def _answer(self, method):
-            if int(self.headers.get("Content-Length") or 0) > BODY_LIMIT:
+            length = body_length(self.headers)
+            if length is None:
+                status, body = 400, {"error": "bad_request"}
+            elif length > BODY_LIMIT:
                 status, body = 413, {"error": "too_large"}
             else:
                 status, body = api.handle(method, self.path, self.headers.get("Authorization", ""))
