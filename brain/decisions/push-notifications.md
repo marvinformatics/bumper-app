@@ -159,7 +159,9 @@ Nothing; it designs the notification part of
 - Its fourth review asked for changes, with two must-fix bugs: a successful
   resume could lose its push, and finding another job running at the REST
   check sent nothing.
-- A mid-job recharge counts as healthy: no push and no retry
-  ([manager call](push-calls.md)). Whether that also drops the push the owner
-  asked for on a low-battery stop is open ([conflicts](../conflicts.md)).
+- The low-battery push goes out when the error arrives: codes 101 and 115 get
+  it at once, and errors under 20% charge get `low_battery` at the check.
+- At the 5-minute check after a non-battery error, a robot recharging
+  mid-clean counts as healthy: no extra "needs you" push and no retry
+  ([manager call](push-calls.md), [conflicts](../conflicts.md)).
 - At deploy, the watcher gets the owner's time zone through its ConfigMap.

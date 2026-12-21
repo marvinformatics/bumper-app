@@ -10,6 +10,10 @@ How entries are written: [AGENTS.md](AGENTS.md#recording-a-conflict).
 
 ## Open, needs the owner
 
+None.
+
+## Resolved
+
 ### A push for a low-battery recharge mid-clean
 
 - 2026-12-21, owner, dialog answer "Skip low battery (Recommended)", option
@@ -18,12 +22,15 @@ How entries are written: [AGENTS.md](AGENTS.md#recording-a-conflict).
   dock to recharge on its own." Asks for: a push on a low-battery stop.
 - 2026-12-21, manager call, not an owner order: a mid-job recharge, with the
   robot reporting motion `goCharging` while cleaning, counts as healthy; the
-  error is cleared with no push and no retry. Asks for: no push.
-- Open, needs the owner: when the recharge follows a low-battery error, the
-  two disagree on the push. Until the owner answers, a low-battery error
-  still gets its push.
-
-## Resolved
+  error is cleared with no push and no retry. Read as: no push.
+- Resolution, by the manager, the same day: no clash. The low-battery push is
+  sent when the error arrives: codes 101 and 115 get it at once, and errors
+  under 20% charge get `low_battery` at the check. The recharge call only
+  covers the 5-minute check after a non-battery error, when the REST reading
+  shows the robot recharging mid-clean; then no extra "needs you" push and no
+  retry. Nothing the owner asked for is dropped. Applied in
+  [push notifications](decisions/push-notifications.md) and
+  [push calls](decisions/push-calls.md).
 
 ### Auto-resume on a low-battery stop
 

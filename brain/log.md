@@ -84,3 +84,4 @@ Append-only. Dates are the owner's local dates.
 - PR #12's fourth review asked for changes, with two must-fix bugs: a successful resume could lose its push, and another job at the REST check sent nothing.
 - Recorded two manager calls: a mid-job recharge (motion `goCharging` while cleaning) is healthy, with no push and no retry; and the watcher gets the owner's time zone through its ConfigMap ([calls](decisions/push-calls.md)).
 - Conflict raised: on a low-battery stop the owner asked for "just a push"; the recharge call sends none. Open, needs the owner ([conflicts](conflicts.md)).
+- Conflict resolved by the manager, no clash: the low-battery push goes out when the error arrives (codes 101 and 115 at once, under 20% charge as `low_battery` at the check); the recharge call only covers the 5-minute check after a non-battery error, with no extra "needs you" push and no retry. Nothing the owner asked for is dropped ([conflicts](conflicts.md)).
