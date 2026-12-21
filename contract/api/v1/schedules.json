@@ -1,0 +1,7 @@
+{
+  "schedules": [
+    {"id": "17000000000010", "enabled": true, "days": "1111111", "time": "03:15", "mode": "auto", "rooms": [], "map": "mid-1"},
+    {"id": "17000000000020", "enabled": false, "days": "1000001", "time": "09:30", "mode": "rooms", "rooms": ["5"], "map": "mid-1"}
+  ],
+  "etag": "37eb918a5bdd9025"
+}

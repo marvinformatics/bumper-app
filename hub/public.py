@@ -3,7 +3,11 @@
 import http.server
 import json
 import logging
+import re
 import threading
+
+import ecovacs
+import errors
 
 log = logging.getLogger("hub.public")
 
@@ -11,39 +15,133 @@ BODY_LIMIT = 64 * 1024
 REQUEST_SECONDS = 10
 
 
-def robot(device):
-    return {
-        "id": device.get("did", ""),
-        "kind": "ecovacs",
-        "name": device.get("nick") or device.get("deviceName", ""),
-        "model": device.get("deviceName", ""),
-        "online": device.get("status") == 1,
-        "capabilities": [],
-    }
+ROBOT = re.compile(r"/api/v1/robots/([^/]+)/(.+)")
+
+
+def _json(body):
+    try:
+        value = json.loads(body or b"{}")
+    except ValueError as e:
+        raise errors.bad_request(f"the body is not JSON: {e}") from e
+    if not isinstance(value, dict):
+        raise errors.bad_request("the body is a JSON object")
+    return value
+
+
+def _names_request(request):
+    mid, names = request.get("map"), request.get("names")
+    if not isinstance(mid, str) or not mid or not isinstance(names, dict):
+        raise errors.bad_request("room names need a map id and a names object")
+    return mid, names
+
+
+class Robots:
+    """Every robot the drivers know, by id; Bumper's list is read again when an id is missing."""
+
+    def __init__(self, link, make):
+        self._link = link
+        self._make = make
+        self._lock = threading.Lock()
+        self._known = {}
+
+    def list(self):
+        devices = [d for d in self._link.devices() if isinstance(d.get("did"), str) and d["did"]]
+        with self._lock:
+            known = {}
+            for device in devices:
+                robot = known[device["did"]] = self._known.get(device["did"]) or self._make(device)
+                robot.device = device
+            self._known = known
+            return list(known.values())
+
+    def get(self, robot_id):
+        with self._lock:
+            found = self._known.get(robot_id)
+        if found is None:
+            found = next((r for r in self.list() if r.id == robot_id), None)
+        if found is None:
+            raise errors.unknown_robot(robot_id)
+        return found
 
 
 class Api:
     """Answers `/api/v1/` for a phone that holds a token."""
 
-    def __init__(self, phones, bumper, public_url):
+    def __init__(self, phones, robots, names, public_url):
         self._phones = phones
-        self._bumper = bumper
+        self._robots = robots
+        self._names = names
         self._public_url = public_url
 
-    def handle(self, method, path, authorization):
+    def handle(self, method, path, authorization, body=b""):
         token = authorization[len("Bearer ") :] if authorization.startswith("Bearer ") else ""
         if not token or not self._phones.check(token):
             return 401, {"error": "unauthorized"}
+        try:
+            return 200, self._route(method, path, body)
+        except errors.ApiError as e:
+            if e.status >= 500:
+                log.warning("%s %s: %s", method, path, e)
+            return e.status, e.body()
+        except Exception:
+            log.exception("%s %s failed", method, path)
+            return 500, {"error": "internal", "detail": None}
+
+    def _route(self, method, path, body):
         if method == "GET" and path == "/api/v1/hub":
-            return 200, {"public_url": self._public_url}
+            return {"public_url": self._public_url}
         if method == "GET" and path == "/api/v1/robots":
-            try:
-                devices = self._bumper.devices()
-            except Exception as e:
-                log.warning("Bumper's device list failed: %s", e)
-                return 502, {"error": "unreachable", "detail": "Bumper didn't answer"}
-            return 200, {"robots": [robot(d) for d in devices]}
-        return 404, {"error": "unsupported"}
+            return {"robots": [r.summary() for r in self._robots.list()]}
+        match = ROBOT.fullmatch(path)
+        if not match:
+            raise errors.unsupported()
+        robot_id, rest = match.groups()
+        call = (method, rest)
+        if call == ("GET", "status"):
+            return self._robots.get(robot_id).status()
+        if call == ("POST", "clean"):
+            return self._robots.get(robot_id).clean(_json(body))
+        if method == "POST" and rest in ecovacs.CONTROLS:
+            return self._robots.get(robot_id).control(rest)
+        if call == ("GET", "settings"):
+            return self._robots.get(robot_id).settings()
+        if call == ("PATCH", "settings"):
+            return self._robots.get(robot_id).patch_settings(_json(body))
+        if call == ("GET", "consumables"):
+            return self._robots.get(robot_id).consumables()
+        reset = re.fullmatch(r"consumables/([^/]+)/reset", rest)
+        if method == "POST" and reset:
+            return self._robots.get(robot_id).reset_consumable(reset.group(1))
+        if call == ("GET", "map"):
+            found = self._robots.get(robot_id).map()
+            if found is None:
+                raise errors.ApiError(404, "no_map", "the robot hasn't built a map yet")
+            return found
+        if call == ("GET", "positions"):
+            return self._robots.get(robot_id).positions()
+        if call == ("GET", "zones"):
+            return self._robots.get(robot_id).zones()
+        if call == ("PUT", "zones"):
+            return self._robots.get(robot_id).put_zones(_json(body))
+        if call == ("GET", "schedules"):
+            return self._robots.get(robot_id).schedules()
+        if call == ("PUT", "schedules"):
+            return self._robots.get(robot_id).put_schedules(_json(body))
+        room = re.fullmatch(r"rooms/([^/]+)", rest)
+        if method == "PUT" and room:
+            request = _json(body)
+            return self._name_rooms(robot_id, {"map": request.get("map"), "names": {room.group(1): request.get("name")}})
+        if call == ("POST", "room-names"):
+            return self._name_rooms(robot_id, _json(body), only_missing=True)
+        raise errors.unsupported()
+
+    def _name_rooms(self, robot_id, request, only_missing=False):
+        robot = self._robots.get(robot_id)
+        mid, names = _names_request(request)
+        try:
+            return {"map": mid, "names": self._names.set(robot.id, mid, names, only_missing)}
+        except ValueError as e:
+            raise errors.bad_request(str(e)) from e
 
 
 def body_length(headers):
@@ -68,7 +166,8 @@ def serve(api, port, beat=lambda: None):
             elif length > BODY_LIMIT:
                 status, body = 413, {"error": "too_large"}
             else:
-                status, body = api.handle(method, self.path, self.headers.get("Authorization", ""))
+                sent = self.rfile.read(length) if length else b""
+                status, body = api.handle(method, self.path, self.headers.get("Authorization", ""), sent)
             data = json.dumps(body).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")

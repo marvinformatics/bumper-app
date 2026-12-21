@@ -1,0 +1,15 @@
+{
+  "getCachedMapInfo": {"info": [{"mid": "9", "using": 0}, {"mid": "mid-1", "using": 1}]},
+  "getMapSet": {
+    "ar": {"msid": "77", "subsets": [{"mssid": "1"}]},
+    "vw": {"subsets": [{"mssid": "0"}, {"mssid": "2"}]}
+  },
+  "getMapSubSet": {
+    "ar": {"1": {"compress": 0, "center": "75,75", "value": "0,0;150,0;150,150;0,150"}},
+    "vw": {
+      "0": {"value": "[0,0,0,100,100,100,100,0]"},
+      "2": {"value": "[0,0,50,100,100,0]"}
+    }
+  },
+  "getPos_V2": {"deebotPos": {"x": 10, "y": 20, "a": -37, "invalid": 0}, "chargePos": [{"x": 0, "y": 0, "a": 0, "t": 1, "invalid": 0}]}
+}

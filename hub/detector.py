@@ -161,7 +161,7 @@ class Detector:
             return []
         code = job["resume_code"]
         build = push.docking if job["mode"] == DOCKING else push.resumed
-        return [Push(build(key, code, self._tries(job, code), MAX_TRIES, self._at()))]
+        return [Push(build(job["robot"][0], key, code, self._tries(job, code), MAX_TRIES, self._at()))]
 
     def _decide(self, job, info, battery, charging):
         code = self._retried_code(job)
@@ -212,7 +212,7 @@ class Detector:
         if battery < MIN_BATTERY:
             log.info("job %s: battery too low to retry (%s)", job["key"], reading)
             job["no_resume"] = True
-            return [Push(push.low_battery(job["key"], code, battery, self._at()))]
+            return [Push(push.low_battery(job["robot"][0], job["key"], code, battery, self._at()))]
         job["tries"][str(code)] = tries + 1
         job["busy"] = True
         job["resume_code"] = code
@@ -222,7 +222,7 @@ class Detector:
         log.info("job %s: %s, no resume (%s)", job["key"], why, reading)
         job["no_resume"] = True
         job["repushed"] = [c for c in job["repushed"] if c not in job["errors"]]
-        return [Push(push.not_resumed(job["key"], code, self._at()))]
+        return [Push(push.not_resumed(job["robot"][0], job["key"], code, self._at()))]
 
     def _check(self, job):
         if job["no_resume"]:
@@ -300,7 +300,7 @@ class Detector:
         if any(k in self._done for k in keys):
             return []
         self._done = (self._done + list(dict.fromkeys(keys)))[-KEPT_JOBS:]
-        return [Push(push.finished(job["key"], job["area"], job["seconds"], self._at()))]
+        return [Push(push.finished(job["robot"][0], job["key"], job["area"], job["seconds"], self._at()))]
 
     def _stats(self, robot, data):
         start = data.get("start")
@@ -332,7 +332,7 @@ class Detector:
         codes = [c for c in (raw if isinstance(raw, list) else [raw]) if c not in NO_ERROR]
         job = self._job
         if job is None:
-            return self._loose_error(codes)
+            return self._loose_error(robot[0], codes)
         if not codes:
             self._clear_errors(job)
             return []
@@ -346,7 +346,7 @@ class Detector:
         repush = [c for c in back if c not in job["repushed"]]
         job["pushed"] = job["pushed"] + fresh
         job["repushed"] = job["repushed"] + repush
-        actions = [Push(push.error(job["key"], code, self._at())) for code in fresh + repush]
+        actions = [Push(push.error(job["robot"][0], job["key"], code, self._at())) for code in fresh + repush]
         code = self._retried_code(job)
         resumable = not (LOW_BATTERY & set(job["errors"])) and not self._silent(job)
         if resumable and not waiting and (code is not None or back):
@@ -354,7 +354,7 @@ class Detector:
             job["resume_at"] = self._now() + (0 if stuck_again else RESUME_DELAY)
         return actions
 
-    def _loose_error(self, codes):
+    def _loose_error(self, robot, codes):
         if not codes:
             self._loose_errors = []
             return []
@@ -362,11 +362,11 @@ class Detector:
         self._loose_errors = sorted(set(self._loose_errors) | set(codes))
         if new:
             log.info("error %s with no job running, pushed without a resume", new)
-        return [Push(push.error(self._last_key, code, self._at())) for code in new]
+        return [Push(push.error(robot, self._last_key, code, self._at())) for code in new]
 
     def _give_up(self, job, code):
         job["gave_up"] = job["gave_up"] + [c for c in job["errors"] if c not in job["gave_up"]]
-        return [Push(push.gave_up(job["key"], code, self._tries(job, code), self._at()))]
+        return [Push(push.gave_up(job["robot"][0], job["key"], code, self._tries(job, code), self._at()))]
 
     @staticmethod
     def _retried_code(job):

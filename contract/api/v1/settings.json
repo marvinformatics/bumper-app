@@ -1,0 +1,10 @@
+{
+  "fan": "quiet",
+  "water": "medium",
+  "mop_attached": false,
+  "passes": 2,
+  "dnd": {"enabled": false, "start": "22:00", "end": "08:00"},
+  "volume": 5,
+  "volume_max": 10,
+  "switches": {"continuous_cleaning": true, "true_detect": false, "auto_empty": true}
+}

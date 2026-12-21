@@ -1,0 +1,7 @@
+{
+  "getCleanInfo_V2": {"state": "clean", "cleanState": {"motionState": "working", "content": {"type": "spotArea"}}},
+  "getChargeState": {"isCharging": 0},
+  "getBattery": {"value": 64, "isLow": 0},
+  "getError": {"code": [0, 102]},
+  "getStats": {"area": 12, "time": 600, "type": "spotArea"}
+}

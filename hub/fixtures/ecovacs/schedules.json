@@ -1,0 +1,30 @@
+{
+  "getSched_V2": [
+    {
+      "enable": 1,
+      "trigger": "app",
+      "sid": "17000000000010",
+      "state": 0,
+      "repeat": "1111111",
+      "hour": 3,
+      "minute": 15,
+      "mid": "mid-1",
+      "mapNickName": "Map1",
+      "index": 1,
+      "content": {"name": "clean", "jsonStr": "{\"router\":\"plan\",\"content\":{\"type\":\"auto\"}}"}
+    },
+    {
+      "enable": 0,
+      "trigger": "app",
+      "sid": "17000000000020",
+      "state": 0,
+      "repeat": "1000001",
+      "hour": 9,
+      "minute": 30,
+      "mid": "mid-1",
+      "mapNickName": "Map1",
+      "index": 2,
+      "content": {"name": "clean", "jsonStr": "{\"router\":\"plan\",\"bdTaskID\":\"7\",\"content\":{\"type\":\"spotArea\",\"value\":\"5\",\"subtype\":\"1\",\"areaName\":\"Den\"}}"}
+    }
+  ]
+}

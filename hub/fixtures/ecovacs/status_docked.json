@@ -1,0 +1,7 @@
+{
+  "getCleanInfo_V2": {"trigger": "workComplete", "state": "idle"},
+  "getChargeState": {"isCharging": 1, "mode": "slot"},
+  "getBattery": {"value": 100, "isLow": 0},
+  "getError": {"code": [0]},
+  "getStats": {"area": 12, "time": 600, "type": "auto"}
+}
