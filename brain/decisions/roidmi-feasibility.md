@@ -16,6 +16,7 @@ sources:
   - owner dialog 2026-12-21 "Also try intercepting uploads"
   - owner 2026-12-21 "phone is connected, xiaomi app open of vacuum, use this opportunity to experiment"
   - owner 2026-12-21 "get an agent to experiment with the app as well, see what we can capture from it"
+  - owner 2026-12-21 "nothing to learn from android app?"
 ---
 
 # The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
@@ -145,6 +146,10 @@ to experiment with the app as well, see what we can capture from it".
   while the owner uses the app, a miot spec dump, decoding the map format, the
   cloud reads the app makes, the proxy result, and any LAN traffic between the
   app and the robot.
+- 2026-12-21: "nothing to learn from android app?" A second read-only research
+  agent fetches the ROIDMI's Mi Home device plugin, the per-model JS bundle,
+  through the cloud session, and studies it for miot calls, schedules, the map
+  format, rooms and zones. The bundle is stored privately, never in git.
 
 ## Feasibility result
 
