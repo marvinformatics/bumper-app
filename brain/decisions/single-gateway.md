@@ -139,5 +139,12 @@ its second review at `10a0296`. The certificate was reissued as ECDSA P-256
 the same day, still issued by Let's Encrypt. Step 1, the hub skeleton and
 auth, merged as `7430a28`
 ([#18](https://github.com/marvinformatics/bumper-app/pull/18)) with `main`
-green, after two reviews and a per-address connection cap; its deploy is
-starting ([master plan](../plan/master-plan.md)).
+green, after two reviews and a per-address connection cap.
+
+Step 1 was deployed on 2026-12-21. The separate watcher was stopped and its
+deployment removed, with its manifests kept for rollback; pushes were down
+for about 35 s. The hub is healthy and connected to the broker. The second
+public hostname answers 401 on every path, including through the DNS
+provider's edge. The LAN listener refuses node and pod addresses and serves
+the ECDSA certificate. The push path is fully proven only at the next T9
+clean, tonight ([master plan](../plan/master-plan.md)).
