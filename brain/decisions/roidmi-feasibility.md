@@ -13,6 +13,7 @@ sources:
   - owner 2026-12-21 "Done", approving the Xiaomi sign-in
   - owner dialog 2026-12-21 "Also cut it off the internet"
   - owner 2026-12-21 "Can you capture map work to learn about it?"
+  - owner dialog 2026-12-21 "Also try intercepting uploads"
 ---
 
 # The ROIDMI EVE joins the app through a local bridge, then is cut off the internet
@@ -49,6 +50,14 @@ ROIDMI; the app gets a second robot with status, start/pause/dock, fan/mode,
 plus the same push watcher (finished/stuck). Keeps the Xiaomi cloud on, so Mi
 Home and its map still work."
 
+Dialog 2026-12-21, "ROIDMI map: before cutting it off the internet, grab its
+map from Xiaomi's cloud once (you approve the sign-in on your phone again) to
+learn the format and keep a static floor-plan image for the app?": "Also try
+intercepting uploads". The option read, with the cluster name left out: "Plus
+a short test redirecting the map-upload host to a proxy in [the owner's
+cluster]; likely fails like the control channel did, Mi Home may miss a map
+update during the test." It includes the one-time download.
+
 ## Reason
 
 The robot is not Ecovacs, so Bumper cannot host it; a local miio bridge can.
@@ -66,7 +75,14 @@ Home, its map and cloud schedules.
   the same push watcher (finished, stuck).
 - Its cloud traffic is then blocked with REJECT rules, as researched. Mi Home,
   its map and its cloud schedules stop working.
-- No map and no room cleaning for it: the map lives only in Xiaomi's cloud.
+- No live map and no room cleaning for it: the map lives only in Xiaomi's
+  cloud.
+- Before the block, the map is downloaded once from Xiaomi's cloud, with the
+  owner approving the sign-in on the phone again, to learn its format and keep
+  a static floor-plan image for the app.
+- A short test also redirects the map-upload host to a proxy in the owner's
+  cluster, to see whether uploads can be intercepted. It will likely fail like
+  the control channel did, and Mi Home may miss a map update during it.
 - Manager decision, not an owner order: the bridge and the app support are
   built and verified first, and the internet block goes on only after local
   control is proven, so the owner is never left without control. The design
@@ -99,14 +115,17 @@ must be a season with this information)"
   could be switched off, to learn whether the robot checks the server's
   certificate. It does: the channel uses TLS with a device pre-shared key and
   checks the certificate against Xiaomi's private root, and a forged ECDSA
-  certificate was rejected with "unknown ca". The cloud traffic, map
-  included, cannot be intercepted.
+  certificate was rejected with "unknown ca". The control channel cannot be
+  intercepted; the map-upload test checks the uploads separately.
 - The temporary proxy and redirect are being removed. The robot was offline
   for about a minute and reconnected on its own.
 - Local control through the device token is the only path.
-- 2026-12-21: "Can you capture map work to learn about it?" The manager is
-  analysing today's passive capture of the scheduled run, read-only, for the
-  map upload channel.
+- 2026-12-21: "Can you capture map work to learn about it?" The manager
+  analysed today's passive capture of the scheduled run, read-only. During a
+  clean the robot uploads a map snapshot about every 6 s, each over a fresh
+  HTTPS connection to Xiaomi's file storage, at roughly 7–8 KB per
+  connection, most of it handshake. It gets the signed upload URLs over its
+  pinned control channel.
 
 ## Feasibility result
 
