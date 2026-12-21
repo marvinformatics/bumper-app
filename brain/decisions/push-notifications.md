@@ -149,7 +149,8 @@ it in time. The owner already has a Firebase project with FCM set up.
   changes.
 - An agent registers the app with the owner's existing FCM service-account
   key through the Firebase Management API. If the key lacks the permission,
-  the owner gets the four console clicks instead.
+  the owner gets the four console clicks instead. Done 2026-12-21: the app is
+  registered and its config file is saved privately, outside the repo.
 - The watcher's source and its kustomization live in this repo, public, with
   no secrets, deployed with `kubectl apply -k`. The Secret with the FCM key is
   created out-of-band.

@@ -95,3 +95,4 @@ Append-only. Dates are the owner's local dates.
 - PR #13 (idle-aware UI test waits, the openMap flake fix) is in its first review ([master plan](plan/master-plan.md)).
 - PR #12 (push watcher) merged as `92a711b`; main is green.
 - Ingested three dialog answers: "Deploy now (Recommended)", "Set it for me (Recommended)" and "Publish after both (Recommended)". Approved: deploying the watcher with its config and Secret out-of-band, setting the app's Firebase release secret straight from the local file, and publishing rc.2 once the deploy is healthy and the secret is in. Dropped the zone, the key-file paths and the clean's hour ([push rollout](decisions/push-rollout.md)).
+- The app is registered in the owner's existing Firebase project; its config file is saved privately, outside the repo ([push notifications](decisions/push-notifications.md)).
