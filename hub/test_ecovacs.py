@@ -124,6 +124,12 @@ class CleanTest(unittest.TestCase):
             [{"act": "start", "content": {"type": "customArea", "value": "-300,200,100,600;"}}],
         )
 
+    def test_given_a_small_area_when_started_then_sent_as_it_is(self):
+        self.assertEqual(
+            self.clean({"mode": "area", "area_mm": [[-20000, 20000], [-19975, 19990]]}),
+            [{"act": "start", "content": {"type": "customArea", "value": "-20000,19990,-19975,20000;"}}],
+        )
+
     def test_given_spot_when_started_then_unsupported(self):
         with self.assertRaises(errors.ApiError) as raised:
             self.clean({"mode": "spot"})
@@ -140,8 +146,8 @@ class CleanTest(unittest.TestCase):
             {"mode": "area", "area_mm": [[1, 2]]},
             {"mode": "area", "area_mm": [[1, 2], [3, "4"]]},
             {"mode": "area", "area_mm": [[1, 2], [3, True]]},
-            {"mode": "area", "area_mm": [[0, 0], [250, 300]]},
-            {"mode": "area", "area_mm": [[0, 0], [300, 299]]},
+            {"mode": "area", "area_mm": [[5, 0], [5, 300]]},
+            {"mode": "area", "area_mm": [[0, 7], [300, 7]]},
             {"mode": "area", "area_mm": [[0, 0], [300, 20050]]},
         ):
             with self.subTest(request=request):
@@ -554,13 +560,54 @@ class ZonesTest(unittest.TestCase):
             {"etag": etag, "zones": [{"id": "", "polygon_mm": square}]},
             {"etag": etag, "zones": [{"id": "0", "polygon_mm": square}, {"id": "0", "polygon_mm": square}]},
             {"etag": etag, "zones": [good, {"polygon_mm": [[0, 0], [0, 250], [300, 250], [300, 0]]}]},
-            {"etag": etag, "zones": [good, {"polygon_mm": [[0, 10], [0, 310], [300, 310], [300, 10]]}]},
+            {"etag": etag, "zones": [good, {"id": "0", "polygon_mm": [[0, 0], [0, 100], [90, 100], [90, 0]]}]},
+            {"etag": etag, "zones": [good, {"polygon_mm": [[0, 0], [0, 300], [299, 300], [299, 0]]}]},
             {"etag": etag, "zones": [good, {"polygon_mm": [[19800, 0], [19800, 300], [20050, 300], [20050, 0]]}]},
             {"etag": etag, "zones": [{"polygon_mm": [[x, 0], [x, 300], [x + 300, 300], [x + 300, 0]]} for x in range(0, 21 * 400, 400)]},
         ):
             with self.subTest(request=request):
                 self.assertEqual(self.raised(request).status, 400)
         self.assertEqual(self.writes(), [])
+
+
+class OffsetZonesTest(unittest.TestCase):
+    def setUp(self):
+        self.stored = {"0": "[-1625,-875,-1625,-375,-1125,-375,-1125,-875]", "1": "[-2025,100,-2025,325,-1825,325,-1825,100]"}
+        self.next_id = 10
+        self.fake = FakeBumper(map_answers())
+        self.fake.answers["getMapSet"] = lambda d: {"subsets": [{"mssid": m} for m in self.stored]} if d["type"] == "vw" else {"subsets": []}
+        self.fake.answers["getMapSubSet"] = lambda d: {"value": self.stored[d["mssid"]]}
+        self.fake.answers["setMapSubSet"] = self.set_subset
+        self.underTest = robot(self.fake)
+
+    def set_subset(self, data):
+        if data["act"] == "add":
+            mssid = str(self.next_id)
+            self.next_id += 1
+            self.stored[mssid] = data["value"]
+            return {"mssid": mssid}
+        del self.stored[data["mssid"]]
+        return {}
+
+    def edit(self, index, left, bottom, right, top):
+        current = self.underTest.zones()
+        current["zones"][index]["polygon_mm"] = [[left, bottom], [left, top], [right, top], [right, bottom]]
+        self.underTest.put_zones(current)
+        return self.stored
+
+    def test_given_a_zone_on_25_mm_offsets_when_moved_by_a_snapped_237_then_stored(self):
+        self.assertIn("10", self.edit(0, -1625 + 250, -875, -1125 + 250, -375))
+        self.assertEqual(self.stored["10"], "[-1375,-875,-1375,-375,-875,-375,-875,-875]")
+        self.assertNotIn("0", self.stored)
+
+    def test_given_a_zone_on_25_mm_offsets_when_its_corner_is_resized_then_stored(self):
+        self.assertEqual(self.edit(0, -1625, -875, -1000, -300)["10"], "[-1625,-875,-1625,-300,-1000,-300,-1000,-875]")
+
+    def test_given_a_zone_on_25_mm_offsets_when_grown_by_50_then_stored(self):
+        self.assertEqual(self.edit(0, -1675, -925, -1075, -325)["10"], "[-1675,-925,-1675,-325,-1075,-325,-1075,-925]")
+
+    def test_given_an_existing_200_mm_wide_zone_when_moved_then_stored(self):
+        self.assertEqual(self.edit(1, -1925, 100, -1725, 325)["10"], "[-1925,100,-1925,325,-1725,325,-1725,100]")
 
 
 class SchedulesTest(unittest.TestCase):

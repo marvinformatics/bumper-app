@@ -53,8 +53,9 @@ Each call below is under `/api/v1/robots/{id}/`, and the hub makes the same Bump
   - A changed zone is added first and read back. Only then is the old one deleted, if it is still there; zones left out are deleted last.
   - A zone that isn't stored gets `409` `refused` with `zone_not_stored`. A write with an unknown outcome gets `502` with `zones_unknown`.
   - Every zone error carries the list read back and its new `etag`.
-  - Only rectangles can be added or changed, with corners on 50 mm lines and at least 300 mm on each side, as the app's editor makes them; other shapes can be kept or deleted.
-  - A list holds at most 20 zones, and every coordinate is within 20000 mm of the origin. An area to clean is also at least 300 mm on each side. Each request is checked whole before the first write.
+  - Only rectangles can be added or changed; other shapes can be kept or deleted. Corners can sit anywhere, since the robot's own zones aren't on the 50 mm cell lines.
+  - A new zone is at least 300 mm on each side. A changed zone may keep a side under 300 mm, so a small zone can still move, but no side may shrink below it.
+  - A list holds at most 20 zones, and every coordinate is within 20000 mm of the origin. An area to clean has a width and a height, within the same bounds. Each request is checked whole before the first write.
 - **Schedules.** The list is sent whole, with the `etag` it was read with, and a stale `etag` gets `409` `changed` with `schedules_changed`.
   - A changed schedule is sent as the robot's own copy with only the changed fields, so the keys the hub doesn't know stay.
   - A new one goes on the map in use, and with no map it gets `409` `refused` with `no_map`.

@@ -47,7 +47,6 @@ PARALLEL_CALLS = 4
 DAYS = 7
 REACH_MM = 20000
 MIN_MM = 300
-SNAP_MM = ecovacs_map.CELL_MM
 ZONE_LIMIT = 20
 
 
@@ -343,8 +342,8 @@ class Ecovacs:
             if not _points(corners, 2):
                 raise errors.bad_request("area_mm needs two corners, [[x, y], [x, y]]")
             (x1, y1), (x2, y2) = corners
-            if abs(x1 - x2) < MIN_MM or abs(y1 - y2) < MIN_MM:
-                raise errors.bad_request(f"an area is at least {MIN_MM} mm on each side")
+            if x1 == x2 or y1 == y2:
+                raise errors.bad_request("an area has a width and a height")
             content = {"type": "customArea", "value": f"{min(x1, x2)},{min(y1, y2)},{max(x1, x2)},{max(y1, y2)};"}
         elif mode == "spot":
             raise errors.unsupported("this robot has no spot cleaning")
@@ -564,7 +563,7 @@ class Ecovacs:
                     continue
             if rect is None:
                 raise errors.bad_request("a new or changed zone must be an axis-aligned rectangle")
-            writes.append((original, _shaped(rect)))
+            writes.append((original, _sized(rect, original)))
         return writes, [z for z in current if z["id"] not in kept]
 
     def _write_zone(self, mid, original, rect):
@@ -660,10 +659,16 @@ def _optional_text(value, what):
     return value or ""
 
 
-def _shaped(rect):
+def _sides(rect):
     left, bottom, right, top = rect
-    if any(v % SNAP_MM for v in rect) or right - left < MIN_MM or top - bottom < MIN_MM:
-        raise errors.bad_request(f"a zone's corners are on {SNAP_MM} mm lines, and it is at least {MIN_MM} mm on each side")
+    return right - left, top - bottom
+
+
+def _sized(rect, original):
+    before = ecovacs_map.rectangle(original["polygon_mm"]) if original else None
+    was = _sides(before) if before else (MIN_MM, MIN_MM)
+    if any(side < MIN_MM and side < old for side, old in zip(_sides(rect), was)):
+        raise errors.bad_request(f"a new zone is at least {MIN_MM} mm on each side, and a side can't shrink below that")
     return rect
 
 
