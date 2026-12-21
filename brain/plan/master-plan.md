@@ -46,7 +46,11 @@ phone through Obtainium
 | Schedule editing, full: add, edit, delete; on/off, time, days, whole house or chosen rooms ([decision](../decisions/schedules-and-notifications.md)) | planned, next after the Back fix | |
 | Register the app in the owner's existing Firebase project ([decision](../decisions/push-notifications.md)) | planned: an agent tries with the existing FCM key, else the owner gets the console clicks | |
 | Cleaning-finished push: a watcher next to Bumper sends FCM, the app shows "Cleaning finished" with area and time; Firebase config kept out of the repo ([decision](../decisions/push-notifications.md), [calls](../decisions/push-calls.md)) | planned, after schedule editing; the watcher's tests come with it | |
-| Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the watcher and push | |
+| Warnings and error text: consumable warnings on Home with hours left, also sent as a push; readable error messages instead of codes ([decision](../decisions/original-app-gaps.md)) | planned, after the push | |
+| Cleaning log: past cleans with time, m² and minutes, and a detail view with the map and path; the watcher records each finished clean ([decision](../decisions/original-app-gaps.md)) | planned, after warnings | |
+| Map editing on the robot: room names, combining and dividing rooms, renaming the map, virtual wall lines, no-mop zones ([decision](../decisions/original-app-gaps.md)) | planned, after the cleaning log; unconfirmed commands checked against primary sources and tried once on the T9, with the owner's OK before any write | |
+| Cleaning extras: several zones in one custom clean with sizes, the live cleaning path, firmware version, carpet boost ([decision](../decisions/original-app-gaps.md)) | planned, after map editing; carpet boost checked like map editing | |
+| Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the four rows above | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
 | Dependabot ([decision](../decisions/dependabot.md)) | planned | |
 
