@@ -29,18 +29,31 @@ class BackTest {
   }
 
   @Test
-  fun givenADraftOnTheMap_whenBack_thenTheDraftIsCleared() {
-    assertThat(MapBack.of(hasDraft = true, inRoomsMode = true)).isEqualTo(MapBack.CLEAR_DRAFT)
-    assertThat(MapBack.of(hasDraft = true, inRoomsMode = false)).isEqualTo(MapBack.CLEAR_DRAFT)
+  fun givenRoomsModeWithASelection_whenBack_thenTheSelectionIsCleared() {
+    assertThat(MapBack.of(inRoomsMode = true, hasSelection = true, hasRectangle = false))
+        .isEqualTo(MapBack.CLEAR_SELECTION)
   }
 
   @Test
-  fun givenAnotherModeWithNoDraft_whenBack_thenRoomsMode() {
-    assertThat(MapBack.of(hasDraft = false, inRoomsMode = false)).isEqualTo(MapBack.ROOMS_MODE)
+  fun givenADrawnRectangle_whenBack_thenTheRectangleIsCleared() {
+    assertThat(MapBack.of(inRoomsMode = false, hasSelection = false, hasRectangle = true))
+        .isEqualTo(MapBack.CLEAR_RECTANGLE)
   }
 
   @Test
-  fun givenRoomsModeWithNoDraft_whenBack_thenTheMapPassesItOn() {
-    assertThat(MapBack.of(hasDraft = false, inRoomsMode = true)).isNull()
+  fun givenASelectionMadeInRooms_whenBackInAnotherMode_thenRoomsModeAndTheSelectionStays() {
+    assertThat(MapBack.of(inRoomsMode = false, hasSelection = true, hasRectangle = false))
+        .isEqualTo(MapBack.ROOMS_MODE)
+  }
+
+  @Test
+  fun givenAnotherModeWithNoRectangle_whenBack_thenRoomsMode() {
+    assertThat(MapBack.of(inRoomsMode = false, hasSelection = false, hasRectangle = false))
+        .isEqualTo(MapBack.ROOMS_MODE)
+  }
+
+  @Test
+  fun givenRoomsModeWithNoSelection_whenBack_thenTheMapPassesItOn() {
+    assertThat(MapBack.of(inRoomsMode = true, hasSelection = false, hasRectangle = false)).isNull()
   }
 }

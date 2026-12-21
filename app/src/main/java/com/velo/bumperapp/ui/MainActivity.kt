@@ -63,7 +63,7 @@ private enum class Tab(val icon: ImageVector, val label: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun App(session: Session) {
+internal fun App(session: Session) {
   val state by session.state.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val snackbar = remember { SnackbarHostState() }
@@ -87,12 +87,11 @@ private fun App(session: Session) {
   }
 
   val device = state.device
-  val back = AppBack.of(device != null, state.editingConnection, tab == Tab.HOME)
-  BackHandler(enabled = back != null) {
-    when (back) {
+  fun back() = AppBack.of(state.device != null, state.editingConnection, tab == Tab.HOME)
+  BackHandler(enabled = back() != null) {
+    when (back() ?: return@BackHandler) {
       AppBack.CANCEL_EDIT -> session.editConnection(false)
       AppBack.HOME -> tab = Tab.HOME
-      null -> {}
     }
   }
 

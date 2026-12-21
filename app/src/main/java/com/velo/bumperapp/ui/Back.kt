@@ -18,15 +18,16 @@ enum class AppBack {
 
 /** What system Back undoes on the map before the app-level steps; null passes Back on. */
 enum class MapBack {
-  CLEAR_DRAFT,
+  CLEAR_SELECTION,
+  CLEAR_RECTANGLE,
   ROOMS_MODE;
 
   companion object {
-    fun of(hasDraft: Boolean, inRoomsMode: Boolean): MapBack? =
+    fun of(inRoomsMode: Boolean, hasSelection: Boolean, hasRectangle: Boolean): MapBack? =
         when {
-          hasDraft -> CLEAR_DRAFT
-          !inRoomsMode -> ROOMS_MODE
-          else -> null
+          inRoomsMode -> if (hasSelection) CLEAR_SELECTION else null
+          hasRectangle -> CLEAR_RECTANGLE
+          else -> ROOMS_MODE
         }
   }
 }

@@ -40,7 +40,10 @@ android {
 
   packaging { resources.excludes += "META-INF/{AL2.0,LGPL2.1}" }
 
-  testOptions { unitTests.all { it.useJUnitPlatform() } }
+  testOptions {
+    unitTests.isIncludeAndroidResources = true
+    unitTests.all { it.useJUnitPlatform() }
+  }
 }
 
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
@@ -76,15 +79,30 @@ tasks
     }
 
 val brainValidator by configurations.creating
+val robolectricSdk by configurations.creating { isTransitive = false }
+
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdk")
+val syncRobolectricSdk by
+    tasks.registering(Sync::class) {
+      from(robolectricSdk)
+      into(robolectricSdkDir)
+    }
 
 tasks.withType<Test>().configureEach {
   val classpath = brainValidator
   val root = rootDir
+  val sdkDir = robolectricSdkDir
+  dependsOn(syncRobolectricSdk)
   inputs.files(classpath)
+  inputs.files(syncRobolectricSdk)
   inputs.dir(root.resolve("brain"))
   inputs.dir(root.resolve("scripts"))
   jvmArgumentProviders += CommandLineArgumentProvider {
-    listOf("-Dbrain.validator.classpath=${classpath.asPath}", "-Drepo.root=$root")
+    listOf(
+        "-Dbrain.validator.classpath=${classpath.asPath}",
+        "-Drepo.root=$root",
+        "-Drobolectric.dependency.dir=${sdkDir.get().asFile}",
+    )
   }
 }
 
@@ -118,9 +136,15 @@ dependencies {
   implementation(libs.feign.gson)
   implementation(libs.xz)
 
+  robolectricSdk(libs.robolectric.android.all)
+
   testImplementation(platform(libs.junit.bom))
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.assertj)
   testImplementation(libs.coroutines.test)
+  testImplementation(platform(libs.compose.bom))
+  testImplementation(libs.compose.ui.test.junit4)
+  testImplementation(libs.robolectric)
   testRuntimeOnly(libs.junit.launcher)
+  testRuntimeOnly(libs.junit.vintage)
 }

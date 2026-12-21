@@ -5,7 +5,7 @@ nav_order: 2
 
 # Using the app
 
-Back steps out one level at a time: it cancels a connection edit, clears a drawn rectangle or room selection, returns the map to **Rooms**, then goes to **Home**; on **Home** it closes the app.
+Back steps out one level at a time: it cancels a connection edit, clears the drawn rectangle, returns the map to **Rooms** (keeping the rooms you picked there), clears that room selection, then goes to **Home**; on **Home** it closes the app.
 
 ## Connect
 

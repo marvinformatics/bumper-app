@@ -95,15 +95,17 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
   var renaming by remember(mid) { mutableStateOf<String?>(null) }
   var deleting by remember(mid) { mutableStateOf<String?>(null) }
 
-  val back = MapBack.of(rectangle != null || selected.isNotEmpty(), mode == MapMode.ROOMS)
-  BackHandler(enabled = back != null) {
-    when (back) {
-      MapBack.CLEAR_DRAFT -> {
-        rectangle = null
-        picked = emptySet()
-      }
+  fun back() =
+      MapBack.of(
+          mode == MapMode.ROOMS,
+          ui?.map?.rooms.orEmpty().any { it.mssid in picked },
+          rectangle != null,
+      )
+  BackHandler(enabled = back() != null) {
+    when (back() ?: return@BackHandler) {
+      MapBack.CLEAR_SELECTION -> picked = emptySet()
+      MapBack.CLEAR_RECTANGLE -> rectangle = null
       MapBack.ROOMS_MODE -> mode = MapMode.ROOMS
-      null -> {}
     }
   }
 
