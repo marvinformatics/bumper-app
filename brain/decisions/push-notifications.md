@@ -100,6 +100,8 @@ it in time. The owner already has a Firebase project with FCM set up.
   command itself, at most twice per job, five minutes apart. If the robot is
   still in error after the second try, it pushes "needs you". This makes the
   watcher send commands to the robot; it is no longer read-only.
+- The watcher pushes on the first error, on each resume, and on the give-up
+  ("needs you") ([manager call](push-calls.md)).
 - Pushes go through the owner's existing Firebase project. The app is added to
   it as an Android app, `com.velo.bumperapp`; nothing else in that project
   changes.

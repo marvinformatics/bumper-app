@@ -53,6 +53,15 @@ The owner approved this call after it was raised as a conflict
   values, not only the event names.
 - Applied: tonight's listener.
 
+## When the watcher pushes during an error
+
+- Call: the watcher pushes on the first error, on each resume, and on the
+  give-up ("needs you"). The owner was told exactly this.
+- Reason: the owner's "Robot stuck or error" answer asks for the first push,
+  so the owner can rescue the robot; the resume and give-up pushes show what
+  the watcher did on its own.
+- Applied: the watcher, when it lands.
+
 ## The listener and the watcher connect as Bumper clients
 
 - Call: the listener and the watcher connect to Bumper's broker as
