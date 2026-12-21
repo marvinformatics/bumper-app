@@ -24,7 +24,7 @@ sealed interface PushMessage {
   /** The robot is stuck with error [code] at [battery] %, too low to resume; it needs someone. */
   data class LowBattery(override val job: String, val code: Int, val battery: Int) : PushMessage
 
-  /** The robot had stopped cleaning when error [code] was due a resume; it needs someone. */
+  /** The robot wasn't in a state to resume when error [code] was due a retry; it needs someone. */
   data class NotResumed(override val job: String, val code: Int) : PushMessage
 
   /** The robot still had error [code] after [tries] resumes; it needs someone. */

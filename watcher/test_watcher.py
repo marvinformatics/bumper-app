@@ -6,7 +6,7 @@ from unittest import mock
 
 from detector import RESUME_DELAY, Detector, Push
 from test_detector import MemoryStore, rest_clean_info
-from watcher import STALE_SECONDS, Bumper, Health, Reports, Runner
+from watcher import STALE_SECONDS, Bumper, Health, Reports, Runner, listen
 
 
 class BumperTest(unittest.TestCase):
@@ -300,6 +300,37 @@ class HealthTest(unittest.TestCase):
         self.now = 60
 
         self.assertFalse(self.underTest.ok())
+
+
+class BrokerDownClient:
+    """An MQTT client whose broker is down: connecting right away raises, as paho's does."""
+
+    def __init__(self):
+        self.calls = []
+
+    def reconnect_delay_set(self, min_delay, max_delay):
+        self.calls.append(("reconnect_delay_set", min_delay, max_delay))
+
+    def connect(self, host, port):
+        raise ConnectionRefusedError(host)
+
+    def connect_async(self, host, port):
+        self.calls.append(("connect_async", host, port))
+
+    def loop_forever(self, retry_first_connection=False):
+        self.calls.append(("loop_forever", retry_first_connection))
+
+
+class ListenTest(unittest.TestCase):
+    def test_given_the_broker_down_at_start_when_listening_then_the_loop_keeps_retrying_instead_of_raising(self):
+        underTest = BrokerDownClient()
+
+        listen(underTest, "broker.test", 8883)
+
+        self.assertEqual(
+            underTest.calls,
+            [("reconnect_delay_set", 1, 30), ("connect_async", "broker.test", 8883), ("loop_forever", True)],
+        )
 
 
 if __name__ == "__main__":

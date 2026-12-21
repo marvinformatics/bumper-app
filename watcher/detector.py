@@ -176,7 +176,7 @@ class Detector:
         if not ok:
             return []
         build = push.docking if job["mode"] == DOCKING else push.resumed
-        return [Push(build(key, job["errors"][0], job["tries"], MAX_TRIES, self._at()))]
+        return [Push(build(key, job["resume_code"], job["tries"], MAX_TRIES, self._at()))]
 
     def _decide(self, job, info, battery):
         if not job["errors"] or LOW_BATTERY & set(job["errors"]):
@@ -197,10 +197,8 @@ class Detector:
         if not job["id"] and running and running not in self._done:
             job["id"] = running
         if running != job["id"] and (running or job["mode"] == CLEANING):
-            log.info("job %s: robot runs another job, no resume (%s)", job["key"], reading)
-            job["no_resume"] = True
-            return []
-        if motion == "working":
+            return self._not_resumed(job, "robot runs another job", reading)
+        if motion == "working" or (motion == "goCharging" and job["mode"] == CLEANING):
             log.info("job %s: robot is moving again (%s)", job["key"], reading)
             self._clear_errors(job)
             return []
@@ -215,6 +213,7 @@ class Detector:
             return [Push(push.low_battery(job["key"], job["errors"][0], battery, self._at()))]
         job["tries"] += 1
         job["busy"] = True
+        job["resume_code"] = job["errors"][0]
         return [Resume(job["key"], tuple(job["robot"]), dock=job["mode"] == DOCKING)]
 
     def _not_resumed(self, job, why, reading):
@@ -390,6 +389,7 @@ class Detector:
             "seen": self._now(),
             "errors": [],
             "pushed": [],
+            "resume_code": None,
             "tries": 0,
             "resume_at": None,
             "check_at": None,

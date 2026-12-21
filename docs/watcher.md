@@ -20,18 +20,21 @@ A job is followed from its first `clean` report, or from its first `onStats` whe
 - **error**: `onError` reports a code other than `0` or `100`, during a job, on the way back to the dock, or with nothing followed. Each code is sent once per job, even if it clears and comes back, so a flapping error is one push. With nothing followed, a code is sent once until the robot reports no error; it carries the last job's id, or `robot` if there was none, and is never retried.
 - **resumed**: five minutes after an error during a job, the watcher reads `getCleanInfo_V2` and `getBattery` through Bumper's REST API. It sends `clean_V2` `{"act":"resume"}` only when the robot still runs the same job, its state is `clean`, its motion is `pause`, and its battery is at least 20%.
   - A `working` reading means the robot moved on: the error is over. A `working` report over MQTT changes nothing by itself; the reading decides.
-  - Any other motion (`goCharging`, none, or one the watcher doesn't know) gets `not_resumed`.
+  - A `goCharging` motion while the state is still `clean` is a recharge in the middle of the job: the robot moved on by itself, so the error is over too, with no push and no try used. This is the manager's call, not an order from the owner.
+  - Any other motion (none, or one the watcher doesn't know) gets `not_resumed`, and so does a robot running another job than the one that stopped.
   - Asked this way, the T9 names its job `cleanState.id`; its `onCleanInfo_V2` reports call the same value `cleanState.cid`. The watcher reads either.
   - A job first seen in its `onStats` takes the id the robot gives, unless that id belongs to a job that already finished.
   - When the robot can't be read, it is read again on the next tick, and that doesn't count as a try. The battery is read only after the clean state was.
-  - The push goes out once the robot took the resume. Each job gets at most two resumes, five minutes apart.
+  - The push goes out once the robot took the resume, and names the code that was retried, even when the robot reports no error before Bumper answers. Each job gets at most two resumes, five minutes apart.
 - **docking**: the same retry on the way back to the dock. Five minutes after an error there, the robot is read. When its state is `goCharging` and its motion is `pause`, it gets `charge` `{"act":"go"}` instead of a resume, under the same rules: two tries, five minutes apart, the battery at least 20%, and `gave_up` after that.
   - Any other reading gets `not_resumed`, except a `working` motion, which means it is moving home again.
   - No REST answer on the way home was captured. The watcher expects the same shape as the `goCharging` report: `cleanState` with the job's id and its motion.
   - This retry is the manager's reading of the owner's "Any error" answer, not an order from the owner.
 - **low_battery**: the robot is stuck on an error with its battery under 20%, so it isn't retried and needs someone. Errors 101 and 115 (low battery) are never retried either; they get only their error push. A new code after this still gets its error push.
-- **not_resumed**: when a retry was due, the robot wasn't in the state the retry needs (`clean` and paused, or `goCharging` and paused), so it wasn't retried and needs someone. The whole reading (state, trigger, motion, id, battery) is logged, and the job gets no more readings until its error clears.
+- **not_resumed**: when a retry was due, the robot wasn't in the state the retry needs (`clean` and paused, or `goCharging` and paused, on the same job), so it wasn't retried and needs someone. The whole reading (state, trigger, motion, id, battery) is logged, and the job gets no more readings until its error clears.
 - **gave_up**: after both tries, the robot is read once more. When it is still in the same state and paused, `gave_up` goes out. When it is `working`, the error is over; when it is in another state, `not_resumed` goes out instead. A robot that sticks again after both tries is read at once. Each job gets at most one `gave_up`; a new error code after it still gets its error push.
+
+The watcher follows one robot: one job at a time, whichever robot reports it. Following a job per robot is left for when a second Ecovacs robot joins Bumper.
 
 The 30-minute limit applies only to retries. A job the robot hasn't reported on (`onCleanInfo_V2` or `onStats`) for 30 minutes gets no more resumes or reads, so a missed end can't lead to a resume later. The job is still followed, though: its errors are pushed, and its end still gets `finished`. The job being followed, its tries and the last jobs notified are kept in `state.json` on the pod's volume, so a restart neither sends a push twice nor resets the tries. An unreadable `state.json` is logged and replaced with an empty one.
 
@@ -47,12 +50,13 @@ The manifests hold no addresses or credentials. Create these first, out-of-band:
 
 - ConfigMap `bumper-watcher-config`:
   - `MQTT_HOST` and `MQTT_PORT`: Bumper's MQTT broker, usually its Service name and `8883`;
-  - `BUMPER_API`: Bumper's REST API, for example `http://<bumper service>:8007`.
+  - `BUMPER_API`: Bumper's REST API, for example `http://<bumper service>:8007`;
+  - `TZ`, optional: the robot's time zone, such as `America/Sao_Paulo`, for the `tzm` the commands carry. Without it the pod runs on UTC.
 - Secret `bumper-watcher-secret`:
   - `fcm-key.json`: a service account key of the app's Firebase project, allowed to send messages;
   - `bumper-ca.pem`: Bumper's CA certificate. The broker's certificate is checked against it, but not its name.
 
-The pod runs as a non-root user with a read-only root filesystem, no capabilities and the runtime's default seccomp profile. It mounts no service account token and gets no service environment variables. A headless Service gives the StatefulSet its `serviceName`. The broker accepts the watcher as `bumper-watcher@bumper/watcher` while Bumper's own authentication is off. `GET :8080/healthz` answers 503 once the broker connection has been down for a minute, counted from the moment it was lost (or from the start, if the broker never accepted the watcher), however often the reconnects are refused. The liveness probe restarts the pod after that.
+The pod runs as a non-root user with a read-only root filesystem, no capabilities and the runtime's default seccomp profile. It mounts no service account token and gets no service environment variables. A headless Service gives the StatefulSet its `serviceName`. The broker accepts the watcher as `bumper-watcher@bumper/watcher` while Bumper's own authentication is off. `GET :8080/healthz` answers 503 once the broker connection has been down for a minute, counted from the moment it was lost (or from the start, if the broker never accepted the watcher), however often the reconnects are refused. A broker that is down when the watcher starts is retried like a lost one; the process doesn't exit. The liveness probe restarts the pod after that.
 
 ## Tests
 

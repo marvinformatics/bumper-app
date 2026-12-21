@@ -261,6 +261,14 @@ def tick_forever(runner, beat):
             log.exception("tick failed")
 
 
+def listen(client, host, port):
+    """Runs the MQTT client until it is told to stop. The first connection is made by the loop too,
+    so a broker that is down at start is retried like a lost one instead of ending the process."""
+    client.reconnect_delay_set(min_delay=1, max_delay=30)
+    client.connect_async(host, port)
+    client.loop_forever(retry_first_connection=True)
+
+
 def main():
     import paho.mqtt.client as mqtt
 
@@ -308,14 +316,13 @@ def main():
     client.on_connect = on_connect
     client.on_disconnect = on_disconnect
     client.on_message = on_message
+
     def stop(signum, frame):
         log.info("stopping; queued pushes go out first")
         client.disconnect()
 
     signal.signal(signal.SIGTERM, stop)
-    client.reconnect_delay_set(min_delay=1, max_delay=30)
-    client.connect(os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "8883")))
-    client.loop_forever(retry_first_connection=True)
+    listen(client, os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "8883")))
     if not runner.wait_idle(DRAIN_SECONDS):
         log.warning("stopped with actions still queued")
 

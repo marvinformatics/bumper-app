@@ -70,7 +70,7 @@ class NotifierTest {
 
     val underTest = shown().single()
     assertThat(underTest.title()).isEqualTo("Not resumed, needs you")
-    assertThat(underTest.text()).isEqualTo("Stuck. It had stopped cleaning, so it wasn't resumed.")
+    assertThat(underTest.text()).isEqualTo("Stuck. It wasn't in a state to resume.")
     assertThat(underTest.channelId).isEqualTo(Notifier.PROBLEMS)
   }
 
