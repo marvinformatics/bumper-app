@@ -70,5 +70,9 @@ match, it stops and deletes the test schedule."
   fresh review asked for changes: rooms tied to the schedule's map, a fix for
   overwriting a stale schedule, the wire format for room plans, error paths,
   and accessibility.
-- The live test is approved and waits for those fixes
-  ([master plan](../plan/master-plan.md)).
+- The live test ran on 2026-12-21 and passed: a disabled test schedule was
+  added, changed to a single room, re-timed and deleted. The robot accepted
+  every write, and its existing schedule was unchanged after every step; the
+  manager verified the final state
+  ([schedule kept](robot-schedule-kept.md),
+  [master plan](../plan/master-plan.md)).

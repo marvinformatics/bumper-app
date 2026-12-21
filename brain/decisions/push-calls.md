@@ -42,7 +42,8 @@ of them; that is a new decision, not a conflict.
   official library implements them.
 - Applied: the owner gave the OK on 2026-12-21 for a six-step test with
   read-backs, run after the review fixes of
-  [#11](https://github.com/marvinformatics/bumper-app/pull/11)
+  [#11](https://github.com/marvinformatics/bumper-app/pull/11). It ran on
+  2026-12-21 and passed, with the existing schedule unchanged
   ([schedule editing](schedules-and-notifications.md)).
 
 ## The overnight listener logs redacted values
