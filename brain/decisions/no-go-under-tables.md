@@ -7,6 +7,7 @@ sources:
   - owner dialog 2026-12-21 "Claude proposes, I confirm"
   - owner dialog 2026-12-21 "A +B is a single table. Merge in a single area."
   - owner 2026-12-21 "T1 and T2 look correct"
+  - owner 2026-12-21 "I want to move the no go zone under the table"
 ---
 
 # No-go zones halfway under the two tables, proposed by Claude and confirmed by the owner
@@ -33,6 +34,12 @@ Dialog 2026-12-21, on the redrawn zones T1 and T2: "Merge t1 and T2 into a
 single no go zone, then add". The owner then wrote: "Sorry, didn't realized
 there is a new map" and "T1 and T2 look correct", which withdrew the merge
 answer ([conflicts.md](../conflicts.md)).
+
+2026-12-21: "I want to move the no go zone under the table [on one side of
+the home].
+
+I want it to align with the middle of [a piece of furniture]". The side and
+the furniture are left out, since they place the table in the home.
 
 ## Reason
 
@@ -63,3 +70,7 @@ Nothing.
 - 2026-12-21: T1 and T2 were written to the robot as two separate no-go
   zones and read back; the robot now has five no-go zones
   ([master plan](../plan/master-plan.md)).
+- 2026-12-21: the owner asked to move one of the two table zones so it lines
+  up with the middle of a piece of furniture. The manager is proposing the new
+  position on the map image, the same flow as before; nothing is written to
+  the robot until the owner confirms it.
