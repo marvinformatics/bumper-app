@@ -66,15 +66,15 @@
     <string name="map_mode_rooms">Cômodos</string>
     <string name="map_mode_zone">Área</string>
     <string name="map_mode_no_go">Zona proibida</string>
-    <string name="map_mode_delete">Excluir zona</string>
     <string name="map_hint_rooms">Toque nos cômodos para selecioná-los.</string>
     <string name="map_hint_zone">Arraste para desenhar a área a limpar.</string>
-    <string name="map_hint_no_go">Arraste para desenhar uma zona proibida.</string>
-    <string name="map_hint_delete">Toque numa zona proibida para excluí-la.</string>
+    <string name="map_hint_no_go">Arraste uma zona para movê-la; toque nela e arraste os cantos para redimensioná-la. Nada muda no robô até você salvar.</string>
     <string name="map_clean_selected">Limpar selecionados (%1$d)</string>
     <string name="map_rename">Renomear</string>
     <string name="map_clean_zone">Limpar área</string>
-    <string name="map_add_no_go">Criar zona proibida</string>
+    <string name="map_add_no_go">Criar zona</string>
+    <string name="map_delete_zone">Excluir zona</string>
+    <string name="map_zones_saving">Salvando…</string>
     <string name="map_room_default">Cômodo %1$s</string>
     <string name="map_room_name">Nome do cômodo</string>
     <string name="map_delete_no_go">Excluir esta zona proibida?</string>
@@ -129,8 +129,11 @@
     <string name="error_robot">O robô não aceitou %1$s: %2$s</string>
     <string name="error_no_map">O robô ainda não tem mapa, então não pode guardar um agendamento.</string>
     <string name="error_schedule_gone">Este agendamento não está mais no robô.</string>
+    <string name="error_map_changed">O robô está usando outro mapa agora, então nada foi salvo.</string>
+    <string name="error_zone_not_stored">O robô não guardou a nova zona proibida.</string>
 
     <string name="done_started">Limpeza iniciada.</string>
+    <string name="done_zones_saved">Zonas proibidas salvas.</string>
     <string name="done_locate">O robô está tocando um som.</string>
 
     <string name="push_channel_cleaning">Limpeza concluída</string>

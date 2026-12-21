@@ -8,6 +8,7 @@ import com.velo.bumperapp.bumper.FakeBumper
 import com.velo.bumperapp.bumper.Robot
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
+import com.velo.bumperapp.map.ZoneChange
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.ClockTime
 import com.velo.bumperapp.model.Server
@@ -546,8 +547,12 @@ class SessionTest {
     settle(network)
     assertThat(underTest.state.value.map?.map?.mid).isEqualTo("mid-1")
 
-    underTest.deleteNoGoZone("1")
+    underTest.saveZones("mid-1", listOf(ZoneChange.Delete("1")))
     runCurrent()
+    while (robot.fake.commands.none { it.get("cmdName").asString == "setMapSubSet" }) {
+      network.releaseOne()
+      runCurrent()
+    }
     robot.mid = "mid-2"
     underTest.loadMap(force = true)
     settleKeepingOldestInFlight(network) { underTest.state.value.map?.map?.mid == "mid-2" }

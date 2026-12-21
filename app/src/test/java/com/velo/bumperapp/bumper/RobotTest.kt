@@ -1,6 +1,7 @@
 package com.velo.bumperapp.bumper
 
 import com.velo.bumperapp.map.MapGrid
+import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.TestLzma
 import com.velo.bumperapp.model.Activity
@@ -59,16 +60,25 @@ class RobotTest {
       }
 
   @Test
-  fun givenNoGoZone_whenAdded_thenSendsTheFourCorners() =
+  fun givenNoGoZone_whenAdded_thenSendsTheFourCornersAndGivesTheNewId() =
       runBlocking<Unit> {
         val fake = FakeBumper { _, _ -> FakeBumper.ok("""{"mssid":"3"}""") }
 
-        robot(fake).addNoGoZone("mid-1", PointMm(0, 0), PointMm(1000, 500))
+        val underTest = robot(fake).addNoGoZone("mid-1", MmRect(0, 0, 1000, 500))
 
+        assertThat(underTest).isEqualTo("3")
         assertThat(data(fake, "setMapSubSet").toString())
             .isEqualTo(
                 """{"act":"add","mid":"mid-1","type":"vw","value":"[0,0,0,500,1000,500,1000,0]"}"""
             )
+      }
+
+  @Test
+  fun givenAnAddAnsweredWithoutAnId_whenAdded_thenTheIdIsNull() =
+      runBlocking<Unit> {
+        val fake = FakeBumper { _, _ -> FakeBumper.ok("null") }
+
+        assertThat(robot(fake).addNoGoZone("mid-1", MmRect(0, 0, 1000, 500))).isNull()
       }
 
   @Test

@@ -20,13 +20,20 @@ enum class AppBack {
 enum class MapBack {
   CLEAR_SELECTION,
   CLEAR_RECTANGLE,
+  CANCEL_ZONE_EDITS,
   ROOMS_MODE;
 
   companion object {
-    fun of(inRoomsMode: Boolean, hasSelection: Boolean, hasRectangle: Boolean): MapBack? =
+    fun of(
+        inRoomsMode: Boolean,
+        hasSelection: Boolean,
+        hasRectangle: Boolean,
+        hasZoneEdits: Boolean = false,
+    ): MapBack? =
         when {
           inRoomsMode -> if (hasSelection) CLEAR_SELECTION else null
           hasRectangle -> CLEAR_RECTANGLE
+          hasZoneEdits -> CANCEL_ZONE_EDITS
           else -> ROOMS_MODE
         }
   }

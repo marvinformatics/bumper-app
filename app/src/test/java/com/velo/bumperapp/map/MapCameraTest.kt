@@ -125,6 +125,31 @@ class MapCameraTest {
   @Test
   fun givenNoLayoutYet_whenTapped_thenNoPoint() {
     assertThat(MapCamera().toMm(1f, 1f)).isNull()
+    assertThat(MapCamera().toScreen(PointMm(0, 0))).isNull()
+    assertThat(MapCamera().center()).isNull()
+  }
+
+  @Test
+  fun givenPannedAndZoomedMap_whenAMapPointIsPlacedOnScreen_thenTouchingThereGivesItBack() {
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 400f)
+    underTest.pinch(3f, 120f, 80f, 25f, -40f)
+    val point = PointMm(-2_500, -1_000)
+
+    val screen = underTest.toScreen(point)!!
+
+    assertThat(screen).isEqualTo(underTest.viewport!!.toScreen(first, point))
+    assertThat(underTest.toMm(screen.x, screen.y)).isEqualTo(point)
+  }
+
+  @Test
+  fun givenPannedMap_whenTheCentreIsAsked_thenItIsTheMapPointInTheMiddleOfTheView() {
+    val underTest = MapCamera()
+    underTest.layout(first, 400f, 300f)
+    underTest.pan(30f, -20f)
+
+    assertThat(underTest.center()).isEqualTo(underTest.toMm(200f, 150f))
+    assertThat(underTest.center()).isNotEqualTo(fitFirst.toMm(first, 200f, 150f))
   }
 
   @Test

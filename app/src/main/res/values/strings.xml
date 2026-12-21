@@ -68,15 +68,15 @@
     <string name="map_mode_rooms">Rooms</string>
     <string name="map_mode_zone">Zone</string>
     <string name="map_mode_no_go">No-go</string>
-    <string name="map_mode_delete">Delete no-go</string>
     <string name="map_hint_rooms">Tap rooms to select them.</string>
     <string name="map_hint_zone">Drag to draw the area to clean.</string>
-    <string name="map_hint_no_go">Drag to draw a no-go zone.</string>
-    <string name="map_hint_delete">Tap a no-go zone to delete it.</string>
+    <string name="map_hint_no_go">Drag a zone to move it; tap it, then drag its corners to resize it. Nothing changes on the robot until you save.</string>
     <string name="map_clean_selected">Clean selected (%1$d)</string>
     <string name="map_rename">Rename</string>
     <string name="map_clean_zone">Clean zone</string>
-    <string name="map_add_no_go">Add no-go zone</string>
+    <string name="map_add_no_go">Add zone</string>
+    <string name="map_delete_zone">Delete zone</string>
+    <string name="map_zones_saving">Saving…</string>
     <string name="map_room_default">Room %1$s</string>
     <string name="map_room_name">Room name</string>
     <string name="map_delete_no_go">Delete this no-go zone?</string>
@@ -131,8 +131,11 @@
     <string name="error_robot">The robot did not accept %1$s: %2$s</string>
     <string name="error_no_map">The robot has no map yet, so it can\'t store a schedule.</string>
     <string name="error_schedule_gone">This schedule is no longer on the robot.</string>
+    <string name="error_map_changed">The robot is using another map now, so nothing was saved.</string>
+    <string name="error_zone_not_stored">The robot didn\'t keep the new no-go zone.</string>
 
     <string name="done_started">Cleaning started.</string>
+    <string name="done_zones_saved">No-go zones saved.</string>
     <string name="done_locate">The robot is playing a sound.</string>
 
     <string name="push_channel_cleaning">Cleaning finished</string>

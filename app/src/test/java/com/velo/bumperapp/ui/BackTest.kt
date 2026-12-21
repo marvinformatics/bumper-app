@@ -53,6 +53,14 @@ class BackTest {
   }
 
   @Test
+  fun givenUnsavedNoGoEdits_whenBack_thenTheEditsAreCancelledBeforeLeavingTheMode() {
+    assertThat(MapBack.of(false, hasSelection = true, hasRectangle = false, hasZoneEdits = true))
+        .isEqualTo(MapBack.CANCEL_ZONE_EDITS)
+    assertThat(MapBack.of(false, hasSelection = false, hasRectangle = false, hasZoneEdits = false))
+        .isEqualTo(MapBack.ROOMS_MODE)
+  }
+
+  @Test
   fun givenRoomsModeWithNoSelection_whenBack_thenTheMapPassesItOn() {
     assertThat(MapBack.of(inRoomsMode = true, hasSelection = false, hasRectangle = false)).isNull()
   }

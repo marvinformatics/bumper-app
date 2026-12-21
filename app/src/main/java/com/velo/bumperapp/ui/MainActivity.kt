@@ -98,6 +98,7 @@ internal fun App(session: Session) {
           is Message.Failure -> Labels.of(context, message.reason)
           is Message.Done -> context.getString(message.text)
           Message.MapChangedMidGesture -> context.getString(R.string.map_changed)
+          is Message.ZonesNotSaved -> context.getString(message.text)
         }
     )
   }

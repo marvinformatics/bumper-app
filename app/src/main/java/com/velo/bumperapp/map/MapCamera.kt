@@ -82,6 +82,13 @@ class MapCamera {
     )
   }
 
+  fun center(): PointMm? = toMm(width / 2, height / 2)
+
+  fun toScreen(p: PointMm): ImagePoint? {
+    val frame = frame ?: return null
+    return viewport?.toScreen(frame, p)
+  }
+
   /** The map point under a screen point, in the frame that is on screen. */
   fun toMm(x: Float, y: Float): PointMm? {
     val frame = frame ?: return null
