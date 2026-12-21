@@ -156,4 +156,13 @@ for about 35 s. The hub is healthy and connected to the broker. The second
 public hostname answers 401 on every path, including through the DNS
 provider's edge. The LAN listener refuses node and pod addresses and serves
 the ECDSA certificate. The push path is fully proven only at the next T9
-clean, tonight ([master plan](../plan/master-plan.md)).
+clean, tonight.
+
+The overlay example merged as `898478c`
+([#20](https://github.com/marvinformatics/bumper-app/pull/20)). Step 2, the
+Ecovacs driver at parity, merged as `ebbe477`
+([#19](https://github.com/marvinformatics/bumper-app/pull/19)) after three
+review rounds, and was deployed the same day; the owner's overlay now
+references this repo by commit, with no code copied. Read-only checks against
+the real robot all passed. Step 3, the ROIDMI driver's basic set, has started
+([master plan](../plan/master-plan.md)).
