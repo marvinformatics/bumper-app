@@ -22,7 +22,16 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
     steps:
-      - name: Check the tag, the pre-release flag and main's build of the tagged commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test the release commit check
+        if: github.event_name != 'release'
+        run: .github/scripts/release-commit-test.sh
+
+      - name: Check the tag, the pre-release flag and main's newest push build
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,37 +41,33 @@ jobs:
           PRERELEASE: ${{ github.event.release.prerelease }}
           SHA: ${{ github.sha }}
         run: |
-          runs="repos/${REPOSITORY}/actions/workflows/build.yml/runs?branch=main&event=push"
+          refuse() {
+            if [ "${EVENT}" = release ]; then
+              echo "::error::$1"
+              exit 1
+            fi
+            echo "::warning::A release would refuse: $1"
+          }
           if [ "${EVENT}" != release ]; then
             TAG=v0.0.1-rc.1
             PRERELEASE=true
-            SHA=$(gh api "${runs}&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
-            if [ -z "${SHA}" ]; then
-              echo "::notice::Dry run: main has no green push build yet, so the main checks are skipped."
-              echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
-              exit 0
-            fi
-            echo "::notice::Dry run as ${TAG} of main's last green commit ${SHA}."
+            SHA=$(git rev-parse origin/main)
+            echo "::notice::Dry run as ${TAG} of main's tip ${SHA}."
           fi
           if ! [[ "${TAG}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]]; then
-            echo "::error::Tag ${TAG} is not v<major>.<minor>.<patch> or v<major>.<minor>.<patch>-rc.<n>."
-            exit 1
+            refuse "Tag ${TAG} is not v<major>.<minor>.<patch> or v<major>.<minor>.<patch>-rc.<n>."
           fi
           candidate=$([ -n "${BASH_REMATCH[4]}" ] && echo true || echo false)
           if [ "${candidate}" != "${PRERELEASE}" ]; then
-            echo "::error::${TAG}: an -rc tag must be a pre-release, and any other tag must not be."
-            exit 1
+            refuse "${TAG}: an -rc tag must be a pre-release, and any other tag must not be."
           fi
-          on_main=$(gh api "repos/${REPOSITORY}/compare/${SHA}...main" --jq .status)
-          if [ "${on_main}" != ahead ] && [ "${on_main}" != identical ]; then
-            echo "::error::${TAG} points at ${SHA}, which is not on main (${on_main})."
-            exit 1
-          fi
-          build=$(gh api "${runs}&head_sha=${SHA}&per_page=1" \
-            --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"')
-          if [ "${build%% http*}" != "completed success" ]; then
-            echo "::error::main's latest push build of ${SHA} is not green: ${build:-none}."
-            exit 1
+          newest=$(gh api "repos/${REPOSITORY}/actions/workflows/build.yml/runs?branch=main&event=push&per_page=1" \
+            --jq '.workflow_runs[0] | "\(.head_sha) \(.status) \(.conclusion)"')
+          read -r built status conclusion <<<"${newest}" || true
+          if [ "${status:-} ${conclusion:-}" != "completed success" ]; then
+            refuse "main's newest push build (${built:-none}) is not green: ${status:-} ${conclusion:-}."
+          elif ! .github/scripts/release-commit.sh "${SHA}" "${built}" origin/main; then
+            refuse "${TAG} (${SHA}) is not covered by main's newest green push build ${built}."
           fi
           echo "version=${TAG#v}" >> "${GITHUB_OUTPUT}"
 
@@ -111,7 +116,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ github.event_name == 'release' && secrets.BUMPER_KEYSTORE_PASSWORD || 'dry-run' }}
           KEY_ALIAS: ${{ github.event_name == 'release' && secrets.BUMPER_KEY_ALIAS || 'dry-run' }}
           KEY_PASSWORD: ${{ github.event_name == 'release' && secrets.BUMPER_KEY_PASSWORD || 'dry-run' }}
-        run: ./gradlew assembleRelease -Pversion="${VERSION}"
+        run: ./gradlew --info assembleRelease -Pversion="${VERSION}"
 
       - name: Delete the keystore
         if: always()
