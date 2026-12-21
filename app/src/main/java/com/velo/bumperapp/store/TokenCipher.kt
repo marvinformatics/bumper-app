@@ -2,6 +2,7 @@ package com.velo.bumperapp.store
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -15,12 +16,18 @@ interface TokenCipher {
   fun open(sealed: ByteArray): ByteArray
 }
 
+/** The sealed token can never be opened: its key is gone or the bytes aren't a sealed token. */
+class TokenGone(message: String) : GeneralSecurityException(message)
+
+/** The sealed token couldn't be opened this time, and is kept for the next try. */
+class TokenUnreadable(cause: Exception) : Exception(cause.message, cause)
+
 /** AES-256-GCM under an Android Keystore key; sealed bytes are the 12-byte IV, then ciphertext. */
 class KeystoreCipher(private val alias: String = ALIAS) : TokenCipher {
   private fun keyStore() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
   private fun existingKey(): SecretKey =
-      keyStore().getKey(alias, null) as? SecretKey ?: throw IllegalStateException("no key")
+      keyStore().getKey(alias, null) as? SecretKey ?: throw TokenGone("no key")
 
   private fun key(): SecretKey =
       keyStore().getKey(alias, null) as? SecretKey
@@ -45,7 +52,7 @@ class KeystoreCipher(private val alias: String = ALIAS) : TokenCipher {
   }
 
   override fun open(sealed: ByteArray): ByteArray {
-    require(sealed.size > IV_BYTES) { "too short" }
+    if (sealed.size <= IV_BYTES) throw TokenGone("too short")
     val cipher =
         Cipher.getInstance(TRANSFORMATION).apply {
           init(

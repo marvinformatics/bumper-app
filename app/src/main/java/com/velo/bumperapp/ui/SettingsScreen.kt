@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -276,6 +277,7 @@ private fun Schedules(
 @Composable
 private fun PhonesSection(state: UiState, session: Session) {
   Section(stringResource(R.string.phones_title))
+  DisposableEffect(session) { onDispose { session.closePhones() } }
   val phones = state.phones
   if (phones == null) {
     var url by rememberSaveable { mutableStateOf(state.lanUrl.orEmpty()) }
@@ -284,7 +286,7 @@ private fun PhonesSection(state: UiState, session: Session) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(stringResource(R.string.phones_detail), style = MaterialTheme.typography.bodySmall)
-      val login = loginFields(url) { url = it }
+      val login = loginFields(url, state.loginsUsed) { url = it }
       TextButton(
           enabled = login != null && !state.phonesLoading,
           onClick = { login?.let(session::listPhones) },

@@ -84,5 +84,6 @@ object Labels {
         Reason.Unsupported -> context.getString(R.string.error_unsupported)
         is Reason.Changed -> context.getString(R.string.error_changed)
         is Reason.Throttled -> context.getString(R.string.error_throttled, reason.seconds)
+        Reason.TokenUnreadable -> context.getString(R.string.error_token_unreadable)
       }
 }

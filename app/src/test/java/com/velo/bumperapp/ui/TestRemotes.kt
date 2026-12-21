@@ -47,8 +47,6 @@ open class MemoryStore(
   val names = mutableMapOf<String, MutableMap<String, String>>()
   var robots = emptyList<Device>()
 
-  override fun dropBumperOnce() {}
-
   override fun roomNames(mid: String) = names[mid].orEmpty().toMap()
 
   override fun renameRoom(mid: String, mssid: String, name: String) {
@@ -82,6 +80,8 @@ class BumperRemote(
       BumperRobot(robotFor(link.server(), device), names)
 
   override fun publicUrl(hub: HubLink): String = error("no hub")
+
+  override fun currentMap(hub: HubLink, robot: String): String = error("no hub")
 
   override fun uploadRoomNames(
       hub: HubLink,

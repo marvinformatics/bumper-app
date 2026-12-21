@@ -233,4 +233,5 @@
     <string name="error_unsupported">This robot doesn\'t have that feature.</string>
     <string name="error_changed">The robot\'s list changed since it was read. It was read again.</string>
     <string name="error_throttled">Too many failed logins. Try again in %1$d s.</string>
+    <string name="error_token_unreadable">The pairing with the hub couldn\'t be read just now. Close and reopen the app to try again.</string>
 </resources>

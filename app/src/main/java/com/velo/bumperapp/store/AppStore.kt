@@ -2,6 +2,7 @@ package com.velo.bumperapp.store
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.util.Base64
 import androidx.core.content.edit
 import com.velo.bumperapp.model.Device
@@ -9,6 +10,8 @@ import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.Server
 import com.velo.bumperapp.push.KnownRobot
 import com.velo.bumperapp.ui.SessionStore
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
 
 /** The app's saved state, in preferences backups leave out; the hub token only sealed. */
 class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCipher()) :
@@ -38,7 +41,8 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
       val sealed = prefs.getString(HUB_TOKEN, null) ?: return null
       return try {
         HubLink(url, String(cipher.open(Base64.decode(sealed, Base64.NO_WRAP)), Charsets.UTF_8))
-      } catch (_: Exception) {
+      } catch (e: Exception) {
+        if (!gone(e)) throw TokenUnreadable(e)
         hub = null
         null
       }
@@ -71,12 +75,12 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
     get() = prefs.getString(PHONE_ID, null)
     set(value) = prefs.edit { if (value == null) remove(PHONE_ID) else putString(PHONE_ID, value) }
 
-  override fun dropBumperOnce() {
-    if (prefs.getBoolean(HUB_VERSION, false)) return
-    server = null
-    deviceId = null
-    prefs.edit { putBoolean(HUB_VERSION, true) }
-  }
+  private fun gone(e: Exception) =
+      e is TokenGone ||
+          e is KeyPermanentlyInvalidatedException ||
+          e is UnrecoverableKeyException ||
+          e is AEADBadTagException ||
+          e is IllegalArgumentException
 
   override fun roomNames(mid: String): Map<String, String> {
     val prefix = roomKey(mid, "")
@@ -124,7 +128,6 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
     const val DEVICE = "device"
     const val HUB_URL = "hub.url"
     const val HUB_TOKEN = "hub.token"
-    const val HUB_VERSION = "hub.version"
     const val LAN_URL = "hub.lan"
     const val PHONE_ID = "hub.phone"
     const val ROOM = "room."

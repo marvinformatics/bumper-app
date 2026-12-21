@@ -25,6 +25,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** One robot behind the hub, read only for the capabilities it lists. */
@@ -34,6 +36,8 @@ class HubRobot(
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : CleaningRobot {
   private val id = device.did
+  private val scheduleLock = Mutex()
+  @Volatile private var scheduleWrites = 0
   @Volatile private var schedules: Pair<String, List<Schedule>>? = null
 
   private suspend fun call(block: HubApi.() -> JsonObject?): JsonObject =
@@ -55,12 +59,18 @@ class HubRobot(
       val settings = async { call { settings(id) } }
       val consumables =
           if (device.can(Device.CONSUMABLES)) async { call { consumables(id) } } else null
+      val writesBefore = scheduleWrites
       val schedules = if (device.can(Device.SCHEDULES)) async { call { schedules(id) } } else null
       val read = settings.await()
       val used = consumables?.await()
       val listed =
           schedules?.await()?.let { json ->
-            HubJson.schedules(json).also { this@HubRobot.schedules = json.need("etag") to it }
+            HubJson.schedules(json).also {
+              val etag = json.need("etag")
+              scheduleLock.withLock {
+                if (scheduleWrites == writesBefore) this@HubRobot.schedules = etag to it
+              }
+            }
           }
       Overview(
           settings = HubJson.settings(read, device.kind),
@@ -216,12 +226,15 @@ class HubRobot(
   }
 
   private suspend fun writeSchedules(change: (List<Schedule>) -> List<Schedule>) {
-    val (etag, listed) =
-        schedules
-            ?: parsed { call { schedules(id) }.let { it.need("etag") to HubJson.schedules(it) } }
-    schedules = null
-    val written = call { putSchedules(id, HubJson.schedulesRequest(etag, change(listed))) }
-    schedules = parsed { written.need("etag") to HubJson.schedules(written) }
+    scheduleLock.withLock {
+      scheduleWrites++
+      val (etag, listed) =
+          schedules
+              ?: parsed { call { schedules(id) }.let { it.need("etag") to HubJson.schedules(it) } }
+      schedules = null
+      val written = call { putSchedules(id, HubJson.schedulesRequest(etag, change(listed))) }
+      schedules = parsed { written.need("etag") to HubJson.schedules(written) }
+    }
   }
 
   override suspend fun addSchedule(schedule: Schedule) = writeSchedules { it + schedule }

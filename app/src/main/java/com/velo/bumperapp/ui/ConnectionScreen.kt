@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
+import com.velo.bumperapp.hub.HubUrls
 import com.velo.bumperapp.model.LanLogin
 import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Server
@@ -85,7 +86,7 @@ fun ConnectionScreen(state: UiState, session: Session, modifier: Modifier = Modi
 private fun PairingForm(state: UiState, session: Session) {
   var url by rememberSaveable { mutableStateOf(state.lanUrl.orEmpty()) }
   var phone by rememberSaveable { mutableStateOf(Build.MODEL.orEmpty()) }
-  val login = loginFields(url, { url = it })
+  val login = loginFields(url, state.loginsUsed) { url = it }
   Text(stringResource(R.string.pairing_detail), style = MaterialTheme.typography.bodyMedium)
   OutlinedTextField(
       value = phone,
@@ -100,10 +101,10 @@ private fun PairingForm(state: UiState, session: Session) {
 }
 
 @Composable
-internal fun loginFields(url: String, onUrl: (String) -> Unit): LanLogin? {
+internal fun loginFields(url: String, used: Int, onUrl: (String) -> Unit): LanLogin? {
   var user by rememberSaveable { mutableStateOf("") }
-  var password by remember { mutableStateOf("") }
-  val valid = url.trim().startsWith("https://")
+  var password by remember(used) { mutableStateOf("") }
+  val valid = HubUrls.isLan(url)
   OutlinedTextField(
       value = url,
       onValueChange = onUrl,

@@ -35,6 +35,13 @@ class HubClient(val link: HubLink, client: Client? = null) {
 
   fun call(block: HubApi.() -> JsonObject?): JsonObject = Hub.call { api.block() }
 
+  fun currentMap(robot: String): String? =
+      try {
+        call { map(robot) }.string("map")
+      } catch (e: BumperException) {
+        if (e.reason == Reason.NoMap) null else throw e
+      }
+
   fun roomNames(robot: String, mid: String, names: Map<String, String>) {
     call { uploadRoomNames(robot, HubJson.roomNames(mid, names)) }
   }
@@ -68,7 +75,8 @@ class LanClient(login: LanLogin, client: Client? = null) {
       try {
         Hub.call(block)
       } catch (e: BumperException) {
-        if (e.reason == Reason.Unauthorized) throw BumperException(Reason.BadLogin, e) else throw e
+        val refused = e.reason == Reason.Unauthorized || e.reason == Reason.Http(401)
+        if (refused) throw BumperException(Reason.BadLogin, e) else throw e
       }
 
   fun pair(phone: String): Pairing {
@@ -107,7 +115,6 @@ internal object Hub {
   private fun reason(e: FeignException): Reason {
     val status = e.status()
     if (status <= 0) return Reason.Unreachable(e.cause?.message ?: e.message.orEmpty())
-    if (status == 401) return Reason.Unauthorized
     if (status == 429) return Reason.Throttled(retryAfter(e))
     val body =
         try {
@@ -117,6 +124,7 @@ internal object Hub {
         }
     val detail = body?.string("detail").orEmpty()
     return when (body?.string("error")) {
+      "unauthorized" -> if (status == 401) Reason.Unauthorized else Reason.Http(status)
       "unreachable" -> Reason.Unreachable(detail)
       "refused" -> if (detail == "no_map") Reason.NoMap else Reason.Robot("", detail)
       "changed" -> Reason.Changed(detail)

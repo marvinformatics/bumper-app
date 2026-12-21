@@ -10,6 +10,8 @@ import com.velo.bumperapp.model.LanLogin
 import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Server
 import com.velo.bumperapp.robot.Network
+import com.velo.bumperapp.store.TokenUnreadable
+import java.security.KeyStoreException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -171,8 +173,117 @@ class HubSessionTest {
   }
 
   @Test
+  fun givenNamesKeptForSeveralMaps_whenPaired_thenOnlyTheCurrentMapsAreSentAndForgotten() =
+      runTest {
+        val store = MemoryStore()
+        (1..9).forEach { store.renameRoom("mid-old-$it", "1", "Old room $it") }
+        store.renameRoom("mid-1", "1", "Room 1")
+        val hub = FakeHub()
+        val underTest = session(backgroundScope, store, hub)
+
+        underTest.pair(login, "Phone 1")
+        runCurrent()
+
+        assertThat(hub.bodies("POST /api/v1/robots/did-1/room-names").map { it.toString() })
+            .containsExactly("""{"map":"mid-1","names":{"1":"Room 1"}}""")
+        assertThat(store.keptRoomNames().keys).hasSize(9).doesNotContain("mid-1")
+        assertThat(store.keptRoomNames()["mid-old-1"]).isEqualTo(mapOf("1" to "Old room 1"))
+      }
+
+  @Test
+  fun givenAPublicUrlThatIsNotSafe_whenTheHubMovesToIt_thenTheAppKeepsItsUrlAndThePairing() =
+      runTest {
+        val refused =
+            listOf(
+                "http://hub.example.test",
+                "https://hub.example.other",
+                "https://user:secret@hub.example.test",
+            )
+
+        refused.forEach { url ->
+          val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+          store.lanUrl = login.url
+          val hub = FakeHub {
+            if (it == "GET /api/v1/hub") Answer(200, """{"public_url":"$url"}""") else null
+          }
+          val underTest = session(backgroundScope, store, hub)
+
+          underTest.start()
+          runCurrent()
+
+          assertThat(store.hub).describedAs(url).isEqualTo(paired)
+          assertThat(underTest.state.value.device?.did).isEqualTo(FakeHub.ECOVACS)
+          assertThat(hub.requests).allMatch { it.url().startsWith("https://hub.example.test/") }
+        }
+      }
+
+  @Test
+  fun givenAPairingAnswerWithAPublicUrlOutsideTheLanDomain_whenPaired_thenNothingIsKept() =
+      runTest {
+        val store = MemoryStore(server = Server("http://bumper.test"))
+        val answer =
+            FakeHub.example("lan", "pair_response")
+                .replace("https://hub.example.test", "https://evil.test")
+        val underTest =
+            session(
+                backgroundScope,
+                store,
+                FakeHub { if (it == "POST /lan/v1/pair") Answer(201, answer) else null },
+            )
+
+        underTest.pair(login, "Phone 1")
+        runCurrent()
+
+        assertThat(store.hub).isNull()
+        assertThat(store.server).isEqualTo(Server("http://bumper.test"))
+        assertThat(underTest.state.value.message).isInstanceOf(Message.Failure::class.java)
+        assertThat(underTest.state.value.connecting).isFalse()
+      }
+
+  @Test
+  fun givenA401FromSomethingInFrontOfTheHub_whenPolled_thenThePairingStays() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    var swapping = false
+    val hub = FakeHub {
+      if (swapping) Answer(401, "", mapOf("WWW-Authenticate" to "Basic")) else null
+    }
+    val underTest = session(backgroundScope, store, hub)
+    underTest.start()
+    underTest.setForeground(true)
+    runCurrent()
+
+    swapping = true
+    advanceTimeBy(10_000)
+
+    assertThat(store.hub).isEqualTo(paired)
+    assertThat(underTest.state.value.link).isEqualTo(Link.Hub(paired))
+    assertThat(underTest.state.value.device?.did).isEqualTo(FakeHub.ECOVACS)
+  }
+
+  @Test
+  fun givenATokenTheKeystoreCantOpenNow_whenStarted_thenItSaysSoAndLeavesTheTokenAlone() = runTest {
+    var cleared = false
+    val store =
+        object : MemoryStore() {
+          override var hub: HubLink?
+            get() = throw TokenUnreadable(KeyStoreException("busy"))
+            set(_) {
+              cleared = true
+            }
+        }
+    val underTest = session(backgroundScope, store, FakeHub())
+
+    underTest.start()
+    runCurrent()
+
+    assertThat(underTest.state.value.message).isEqualTo(Message.Failure(Reason.TokenUnreadable))
+    assertThat(cleared).isFalse()
+  }
+
+  @Test
   fun givenTheHubMovedItsPublicUrl_whenStarted_thenTheAppFollowsIt() = runTest {
     val store = MemoryStore(hub = paired.copy(url = "https://old.example.test"), deviceId = "did-1")
+    store.lanUrl = login.url
     val hub = FakeHub()
     val underTest = session(backgroundScope, store, hub)
 

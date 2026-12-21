@@ -216,9 +216,11 @@ The `lan` container answers only clients inside the client subnet set in `hub-co
 
 - **Token storage.** The token is encrypted with AES-256-GCM, under a key generated in the Android Keystore that can't leave it. Only the ciphertext is kept in the app's preferences. The preferences file is excluded from cloud backup and device transfer, so the token never leaves the phone.
 - **Back to pairing.** The app goes back to pairing on either of these, after dropping the stored ciphertext:
-  - a token the hub no longer knows (`401`);
-  - a failure to load the Keystore key, or to decrypt with it, for example after a restore or a key invalidation.
-- **The current app.** It keeps a Bumper URL, user and password. The hub version drops them at the first start, and asks the user to pair once, at home.
+  - a token the hub no longer knows: a `401` with the hub's own `{"error": "unauthorized"}` body, so a `401` from anything in front of the hub never unpairs;
+  - a Keystore key that is gone or invalidated, or a stored token that isn't valid ciphertext, for example after a restore.
+
+  Any other Keystore failure keeps the ciphertext, says so, and tries again at the next start.
+- **The current app.** It keeps a Bumper URL, user and password. The hub version keeps them until the phone pairs, so an update installed away from home never cuts the app off; pairing drops them, and picking a Bumper robot drops the pairing.
 
 ## Network
 
@@ -264,11 +266,11 @@ The hub runs under its second hostname from step 1. That choice means the owner 
 - **Pairing.**
   - The connection screen becomes a pairing screen: the LAN address `https://<lan-name>:30843`, the username and the password.
   - The password is used once, for pairing, and never kept.
-  - The pairing answer gives the public URL, which works both at home and away. The app also follows `GET /api/v1/hub` when it changes.
+  - The pairing answer gives the public URL, which works both at home and away. The app also follows `GET /api/v1/hub` when it changes. It takes a public URL only if it is `https`, has no user info, and its host is under the parent domain of the LAN address, whose certificate TLS verified; otherwise pairing fails, and a running app keeps the URL it has.
   - Settings gains the paired phones, listable and revocable when at home.
 - **Pushes.** See [Pushes](#pushes).
 - **Tests.** A fake hub serves the `contract/api/v1/` examples. The journey tests run against it the way they run against `FakeBumper` today.
-- **Migration.** One re-pairing, at home. Right after it, the app sends each robot's locally kept room names with `POST /api/v1/robots/{id}/room-names`.
+- **Migration.** One re-pairing, at home. Right after it, the app sends the locally kept room names of each robot's current map with `POST /api/v1/robots/{id}/room-names`. Only the current map's, since the hub keeps eight maps per robot and older uploads would push out newer ones.
   - The hub keeps any name it already has, and adds only the rooms it has no name for.
   - The app deletes its local names only after that call succeeds. Until then, it retries at each start.
 

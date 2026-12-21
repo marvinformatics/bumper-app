@@ -30,6 +30,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.name
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -539,6 +541,84 @@ class HubContractTest {
     assertThat(reason(FakeHub.error(409, "changed", "schedules_changed")))
         .isEqualTo(Reason.Changed("schedules_changed"))
     assertThat(reason(FakeHub.error(404, "unknown_robot"))).isEqualTo(Reason.Http(404))
+  }
+
+  @Test
+  fun givenA401WithoutTheHubsBody_whenACallFails_thenItIsNotTakenAsARevokedToken() {
+    fun reason(answer: Answer): Reason =
+        (runCatching { HubClient(link, FakeHub { answer }).robots() }.exceptionOrNull()
+                as BumperException)
+            .reason
+
+    assertThat(reason(Answer(401, "", mapOf("WWW-Authenticate" to "Basic realm=\"x\""))))
+        .isEqualTo(Reason.Http(401))
+    assertThat(reason(Answer(401, "<html>401</html>"))).isEqualTo(Reason.Http(401))
+    assertThat(reason(Answer(401, """{"error":"denied"}"""))).isEqualTo(Reason.Http(401))
+    assertThat(reason(Answer(403, """{"error":"unauthorized"}"""))).isEqualTo(Reason.Http(403))
+  }
+
+  @Test
+  fun givenAnyLan401_whenPairing_thenItIsABadLogin() {
+    val underTest =
+        LanClient(LanLogin("https://lan.example.test", "u", "p"), FakeHub { Answer(401, "") })
+
+    val failure = runCatching { underTest.pair("Phone 1") }.exceptionOrNull()
+
+    assertThat((failure as BumperException).reason).isEqualTo(Reason.BadLogin)
+  }
+
+  @Test
+  fun givenTheMapExample_whenTheCurrentMapIsAsked_thenItIsItsMid() {
+    assertThat(HubClient(link, FakeHub()).currentMap(FakeHub.ECOVACS)).isEqualTo("mid-1")
+    val noMap = FakeHub { if (it.endsWith("/map")) FakeHub.error(404, "no_map") else null }
+    assertThat(HubClient(link, noMap).currentMap(FakeHub.ECOVACS)).isNull()
+  }
+
+  private class ScheduleHub {
+    var etag = "37eb918a5bdd9025"
+    var writes = 0
+    val hub: FakeHub = FakeHub { call ->
+      if (call != "PUT /api/v1/robots/did-1/schedules") return@FakeHub null
+      val sent = JsonParser.parseString(String(hub.requests.last().body())).asJsonObject
+      if (sent["etag"].asString != etag) {
+        return@FakeHub FakeHub.error(409, "changed", "schedules_changed")
+      }
+      etag = "e${++writes}"
+      Answer(200, sent.apply { addProperty("etag", etag) }.toString())
+    }
+  }
+
+  @Test
+  fun givenTwoQuickScheduleToggles_whenBothRun_thenTheSecondWaitsAndUsesTheFirstsEtag() = runTest {
+    val fake = ScheduleHub()
+    val device = HubClient(link, fake.hub).robots().first()
+    val underTest =
+        HubRobot(HubClient(link, fake.hub), device, StandardTestDispatcher(testScheduler))
+    val listed = underTest.overview().schedules
+
+    val first = async { underTest.editSchedule(listed[0], listed[0].copy(enabled = false)) }
+    val second = async { underTest.editSchedule(listed[1], listed[1].copy(enabled = true)) }
+    first.await()
+    second.await()
+
+    assertThat(fake.writes).isEqualTo(2)
+  }
+
+  @Test
+  fun givenAnOverviewReadBeforeAWrite_whenItLandsAfter_thenItsOldEtagIsNotKept() = runTest {
+    val fake = ScheduleHub()
+    val device = HubClient(link, fake.hub).robots().first()
+    val underTest =
+        HubRobot(HubClient(link, fake.hub), device, StandardTestDispatcher(testScheduler))
+    val listed = underTest.overview().schedules
+
+    val stale = async { underTest.overview() }
+    val write = async { underTest.editSchedule(listed[0], listed[0].copy(enabled = false)) }
+    stale.await()
+    write.await()
+    underTest.editSchedule(listed[1], listed[1].copy(enabled = true))
+
+    assertThat(fake.writes).isEqualTo(2)
   }
 
   @Test

@@ -41,5 +41,8 @@ class BumperException(val reason: Reason, cause: Throwable? = null) :
 
     /** Too many failed logins from this phone; the hub takes the next one after [seconds]. */
     data class Throttled(val seconds: Int) : Reason
+
+    /** The Keystore couldn't open the stored hub token this time; it is kept for the next start. */
+    data object TokenUnreadable : Reason
   }
 }

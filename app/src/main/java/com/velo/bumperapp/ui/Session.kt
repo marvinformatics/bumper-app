@@ -6,6 +6,7 @@ import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.BumperException
 import com.velo.bumperapp.bumper.BumperException.Reason
 import com.velo.bumperapp.bumper.LocalRoomNames
+import com.velo.bumperapp.hub.HubUrls
 import com.velo.bumperapp.map.MapFrame
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
@@ -28,6 +29,7 @@ import com.velo.bumperapp.model.Water
 import com.velo.bumperapp.robot.CleaningRobot
 import com.velo.bumperapp.robot.Remote
 import com.velo.bumperapp.robot.ZonesFailure
+import com.velo.bumperapp.store.TokenUnreadable
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -91,6 +93,7 @@ data class UiState(
     val zoneDraft: ZoneDraft? = null,
     val phones: Phones? = null,
     val phonesLoading: Boolean = false,
+    val loginsUsed: Int = 0,
     val message: Message? = null,
 ) {
   val server: Server?
@@ -107,8 +110,6 @@ interface SessionStore : LocalRoomNames {
   var deviceId: String?
   var lanUrl: String?
   var phoneId: String?
-
-  fun dropBumperOnce()
 
   fun keptRoomNames(): Map<String, Map<String, String>>
 
@@ -128,6 +129,7 @@ class Session(
     private val remote: Remote,
     private val render: suspend (RobotMap) -> MapUi?,
 ) {
+  private var tokenUnreadable = false
   private val _state = MutableStateFlow(UiState(link = saved(), lanUrl = store.lanUrl))
   val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -138,13 +140,22 @@ class Session(
   private var overviewGeneration = 0
   private var switching = emptyMap<String, Boolean>()
 
-  private fun saved(): Link? = store.hub?.let(Link::Hub) ?: store.server?.let(Link::Bumper)
+  private fun saved(): Link? {
+    val hub =
+        try {
+          store.hub
+        } catch (_: TokenUnreadable) {
+          tokenUnreadable = true
+          null
+        }
+    return hub?.let(Link::Hub) ?: store.server?.let(Link::Bumper)
+  }
 
   /** Reconnects to the saved hub or server and robot, if any. */
   fun start() {
-    store.dropBumperOnce()
     val saved = saved()
     _state.update { it.copy(link = saved) }
+    if (tokenUnreadable) fail(Reason.TokenUnreadable)
     val did = store.deviceId
     launchSafely {
       val link =
@@ -159,7 +170,7 @@ class Session(
       } else {
         select(device)
       }
-      if (link is Link.Hub) uploadKeptRoomNames(link.hub, devices)
+      if (link is Link.Hub) uploadCurrentMapsRoomNames(link.hub, devices)
     }
   }
 
@@ -174,19 +185,21 @@ class Session(
           if (e.reason == Reason.Unauthorized) throw e
           return Link.Hub(hub)
         }
-    if (url.isBlank() || url == hub.url) return Link.Hub(hub)
+    if (url == hub.url || !HubUrls.isPublicOf(url, store.lanUrl)) return Link.Hub(hub)
     val moved = hub.copy(url = url)
     store.hub = moved
     return Link.Hub(moved)
   }
 
-  private suspend fun uploadKeptRoomNames(hub: HubLink, devices: List<Device>) {
+  private suspend fun uploadCurrentMapsRoomNames(hub: HubLink, devices: List<Device>) {
     val named = devices.filter { it.kind == Device.ECOVACS && it.can(Device.ROOMS) }
-    if (named.isEmpty()) return
-    store.keptRoomNames().forEach { (mid, names) ->
-      if (names.isEmpty()) return@forEach
+    val kept = store.keptRoomNames()
+    if (named.isEmpty() || kept.isEmpty()) return
+    named.forEach { robot ->
       try {
-        withContext(io) { named.forEach { remote.uploadRoomNames(hub, it.did, mid, names) } }
+        val mid = withContext(io) { remote.currentMap(hub, robot.did) } ?: return@forEach
+        val names = kept[mid] ?: return@forEach
+        withContext(io) { remote.uploadRoomNames(hub, robot.did, mid, names) }
         store.forgetRoomNames(mid)
       } catch (e: BumperException) {
         if (e.reason == Reason.Unauthorized) throw e
@@ -205,6 +218,10 @@ class Session(
   fun pair(login: LanLogin, phone: String) = launchSafely {
     _state.update { it.copy(connecting = true, candidate = null) }
     val pairing = withContext(io) { remote.pair(login, phone) }
+    _state.update { it.copy(loginsUsed = it.loginsUsed + 1) }
+    if (!HubUrls.isPublicOf(pairing.publicUrl, login.url)) {
+      throw BumperException(Reason.BadResponse("public_url outside the LAN address's domain"))
+    }
     val hub = HubLink(pairing.publicUrl, pairing.token)
     store.hub = hub
     store.phoneId = pairing.phoneId
@@ -215,7 +232,7 @@ class Session(
     _state.update { it.copy(link = link, lanUrl = login.url) }
     val devices = listed(link)
     _state.update { it.copy(candidate = Candidate(link, devices), connecting = false) }
-    uploadKeptRoomNames(hub, devices)
+    uploadCurrentMapsRoomNames(hub, devices)
   }
 
   fun editConnection(editing: Boolean) = _state.update {
@@ -501,7 +518,11 @@ class Session(
       val phones = withContext(io) { remote.phones(login) }
       store.lanUrl = login.url
       _state.update {
-        it.copy(phones = Phones(phones, login, store.phoneId), lanUrl = login.url)
+        it.copy(
+            phones = Phones(phones, login, store.phoneId),
+            lanUrl = login.url,
+            loginsUsed = it.loginsUsed + 1,
+        )
       }
     } finally {
       _state.update { it.copy(phonesLoading = false) }

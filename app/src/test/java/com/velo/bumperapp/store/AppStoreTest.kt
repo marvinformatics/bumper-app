@@ -1,13 +1,22 @@
 package com.velo.bumperapp.store
 
 import android.content.Context
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.Server
 import com.velo.bumperapp.push.KnownRobot
 import com.velo.bumperapp.ui.AppTestRunner
-import java.security.GeneralSecurityException
+import com.velo.bumperapp.ui.BumperRemote
+import com.velo.bumperapp.ui.Session
+import java.security.KeyStoreException
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,19 +24,25 @@ import org.robolectric.RuntimeEnvironment
 import org.xmlpull.v1.XmlPullParser
 
 /** What the app keeps between launches, in the preferences file backups leave out. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AppTestRunner::class)
 class AppStoreTest {
   private val app = RuntimeEnvironment.getApplication()
   private val prefs = app.getSharedPreferences("bumper", Context.MODE_PRIVATE)
   private val link = HubLink("https://hub.example.test", "token-for-tests")
 
-  private class FakeCipher(var broken: Boolean = false) : TokenCipher {
+  private class FakeCipher(val failure: Exception? = null) : TokenCipher {
     override fun seal(plain: ByteArray) = plain.reversedArray()
 
     override fun open(sealed: ByteArray): ByteArray {
-      if (broken) throw GeneralSecurityException("key invalidated")
+      if (failure != null) throw failure
       return sealed.reversedArray()
     }
+  }
+
+  private fun paired() {
+    AppStore(app, FakeCipher()).hub = link
+    AppStore(app, FakeCipher()).phoneId = "0123456789abcdef"
   }
 
   @Test
@@ -41,31 +56,56 @@ class AppStoreTest {
   }
 
   @Test
-  fun givenATokenTheKeystoreCantOpen_whenRead_thenThereIsNoPairingAndTheCiphertextIsDropped() {
-    AppStore(app, FakeCipher()).hub = link
-    AppStore(app, FakeCipher()).phoneId = "0123456789abcdef"
-    val underTest = AppStore(app, FakeCipher(broken = true))
+  fun givenAKeyThatIsGoneOrBadCiphertext_whenRead_thenThereIsNoPairingAndTheCiphertextIsDropped() {
+    val gone =
+        listOf(
+            TokenGone("no key"),
+            KeyPermanentlyInvalidatedException(),
+            UnrecoverableKeyException(),
+            AEADBadTagException(),
+            IllegalArgumentException("bad base-64"),
+        )
 
-    assertThat(underTest.hub).isNull()
-    assertThat(prefs.contains("hub.token")).isFalse()
-    assertThat(prefs.contains("hub.url")).isFalse()
-    assertThat(underTest.phoneId).isNull()
+    gone.forEach { failure ->
+      paired()
+      val underTest = AppStore(app, FakeCipher(failure))
+
+      assertThat(underTest.hub).describedAs(failure.toString()).isNull()
+      assertThat(prefs.contains("hub.token")).isFalse()
+      assertThat(prefs.contains("hub.url")).isFalse()
+      assertThat(underTest.phoneId).isNull()
+    }
   }
 
   @Test
-  fun givenTheBumperLoginOfTheAppBeforeTheHub_whenFirstStarted_thenItIsDroppedOnce() {
-    val underTest = AppStore(app, FakeCipher())
-    underTest.server = Server("http://bumper.test", "user", "secret")
-    underTest.deviceId = "did-1"
+  fun givenAKeystoreFailureThatMayPass_whenRead_thenItIsReportedAndTheCiphertextKept() {
+    paired()
+    val underTest = AppStore(app, FakeCipher(KeyStoreException("keystore busy")))
 
-    underTest.dropBumperOnce()
-    assertThat(underTest.server).isNull()
-    assertThat(underTest.deviceId).isNull()
-    underTest.server = Server("http://bumper.test")
-    underTest.dropBumperOnce()
+    val failure = runCatching { underTest.hub }.exceptionOrNull()
 
-    assertThat(underTest.server).isEqualTo(Server("http://bumper.test"))
+    assertThat(failure).isInstanceOf(TokenUnreadable::class.java)
+    assertThat(prefs.contains("hub.token")).isTrue()
+    assertThat(underTest.phoneId).isEqualTo("0123456789abcdef")
+    assertThat(AppStore(app, FakeCipher()).hub).isEqualTo(link)
   }
+
+  @Test
+  fun givenTheBumperLoginOfTheAppBeforeTheHub_whenTheUpdateStarts_thenItIsKeptUntilPairing() =
+      runTest {
+        val underTest = AppStore(app, FakeCipher())
+        underTest.server = Server("http://bumper.test", "user", "secret")
+        underTest.deviceId = "did-1"
+        val remote = BumperRemote({ emptyList() }, underTest) { _, _ -> error("no robot") }
+
+        Session(backgroundScope, StandardTestDispatcher(testScheduler), underTest, remote) { null }
+            .start()
+        runCurrent()
+
+        assertThat(AppStore(app, FakeCipher()).server)
+            .isEqualTo(Server("http://bumper.test", "user", "secret"))
+        assertThat(AppStore(app, FakeCipher()).deviceId).isEqualTo("did-1")
+      }
 
   @Test
   fun givenNamesKeptForTwoMaps_whenListed_thenEachMapHasItsNamesAndOneCanBeForgotten() {

@@ -232,4 +232,5 @@
     <string name="error_unsupported">Este robô não tem esse recurso.</string>
     <string name="error_changed">A lista do robô mudou desde a leitura. Ela foi lida de novo.</string>
     <string name="error_throttled">Muitas tentativas de login erradas. Tente de novo em %1$d s.</string>
+    <string name="error_token_unreadable">Não foi possível ler o pareamento com o hub agora. Feche e abra o app para tentar de novo.</string>
 </resources>

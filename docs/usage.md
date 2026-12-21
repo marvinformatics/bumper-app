@@ -16,7 +16,9 @@ The app talks to the [hub](hub.md), which pairs a phone once, at home.
 
 The password is used only to pair and is never kept. The hub answers with a token, which the app keeps encrypted with AES-256-GCM under a key in the Android Keystore; only the ciphertext is stored, in preferences that backups and device transfers leave out. The hub also gives its public URL, which works at home and away; the app follows it when the hub moves it.
 
-The app goes back to pairing when the hub no longer knows the token (the phone was revoked) or when the Keystore can't open it (after a restore, for example). The first start of this version drops the Bumper login an earlier version kept, so the phone pairs once. Room names kept on the phone go to the hub right after pairing; the phone forgets them only once the hub has them, and tries again at each start until then.
+The app follows a new public URL only when it is `https` and under the same parent domain as the LAN address; any other answer leaves the URL as it is.
+
+The app goes back to pairing when the hub no longer knows the token (the phone was revoked) or when the Keystore key is gone (after a restore, for example). Any other Keystore failure keeps the pairing and says so; reopening the app tries again. The Bumper login an earlier version kept stays until you pair, so updating away from home never cuts the app off. The room names kept on the phone for each robot's current map go to the hub right after pairing; the phone forgets them only once the hub has them, and tries again at each start until then.
 
 Until the hub takes over, **Connect straight to Bumper instead** still offers the Bumper server URL, user and password. Picking a Bumper robot drops the pairing, and pairing drops the Bumper login.
 
@@ -63,6 +65,6 @@ Each push names its robot. Each robot's jobs have their own notifications, under
 
 Do-not-disturb (on or off, start and end), volume, continuous cleaning, advanced mode, TrueDetect, auto-empty, consumables with the life left and a reset (confirmed first, for after replacing the part), lifetime totals, schedules and the robot's network. Settings a robot does not report are hidden.
 
-**Paired phones**, when paired with the hub and at home: enter the LAN address, username and password to list the phones the hub knows, then **Revoke** one, after confirming. A revoked phone loses access at once; revoking this phone sends it back to pairing. Nothing typed here is kept but the LAN address.
+**Paired phones**, when paired with the hub and at home: enter the LAN address, username and password to list the phones the hub knows, then **Revoke** one, after confirming. A revoked phone loses access at once; revoking this phone sends it back to pairing. Nothing typed here is kept but the LAN address; the username and password are forgotten when you tap **Done** or leave Settings.
 
 Schedules live on the robot, so they run with the phone off. The switch next to a schedule turns it on or off. Tap a schedule to change its time, its days, and what it cleans: the whole home, or the rooms you pick from the map. Rooms can be picked only when the schedule belongs to the map the robot uses now; a schedule made for another map can still be switched to the whole home, and the editor says so. The editor also deletes it, after asking, and stays open, with nothing in it changeable, until the robot has taken the change. A schedule the robot lists without an id is shown but can't be switched or edited from the app. **Add schedule** starts a new one for the map in use: every day, the whole home. Each change rewrites only the fields you edited, even if the schedule was changed elsewhere since the app read it, and keeps everything else the robot stored with the schedule.

@@ -25,6 +25,8 @@ interface Remote {
 
   fun publicUrl(hub: HubLink): String
 
+  fun currentMap(hub: HubLink, robot: String): String?
+
   fun uploadRoomNames(hub: HubLink, robot: String, mid: String, names: Map<String, String>)
 
   fun pair(login: LanLogin, phone: String): Pairing
@@ -57,6 +59,8 @@ class Network(
       }
 
   override fun publicUrl(hub: HubLink) = HubClient(hub, this.hub).publicUrl()
+
+  override fun currentMap(hub: HubLink, robot: String) = HubClient(hub, this.hub).currentMap(robot)
 
   override fun uploadRoomNames(
       hub: HubLink,
