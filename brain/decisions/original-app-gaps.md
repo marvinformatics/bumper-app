@@ -5,6 +5,7 @@ updated: 2026-12-21
 sources:
   - owner 2026-12-21 "We had several screen shots from original app, are we covering it all?"
   - owner dialog 2026-12-21, all four gaps chosen
+  - owner 2026-12-21 "Would be nice to be able to move, resize no go areas in the app"
 ---
 
 # Four gaps from the original app join the plan
@@ -31,6 +32,10 @@ cleaning-finished push.": the owner chose all four options.
 - "Cleaning UX extras": "Several zones in one custom clean with sizes shown,
   the live cleaning path, firmware version, carpet boost."
 
+2026-12-21: "Would be nice to be able to move, resize no go areas in the app".
+It relates to map editing on the robot. Its priority and scope are not set
+yet; the manager is asking the owner next.
+
 ## Reason
 
 A read-only audit compared the app with the original Ecovacs app's
@@ -50,6 +55,8 @@ covering what the original app does ([scope](scope-ecovacs-via-bumper.md)).
   renaming rooms, virtual wall lines, no-mop zones, carpet boost) are checked
   against primary sources first, then tried once, carefully, on the T9. No
   write to the robot happens without the owner's OK.
+- The owner also wants to move and resize no-go areas in the app. It sits
+  with map editing until the owner sets its priority and scope.
 
 ## Replaced
 

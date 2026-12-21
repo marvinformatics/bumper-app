@@ -8,6 +8,8 @@ sources:
   - owner dialog 2026-12-21 "A +B is a single table. Merge in a single area."
   - owner 2026-12-21 "T1 and T2 look correct"
   - owner 2026-12-21 "I want to move the no go zone under the table"
+  - owner 2026-12-21 "No, I want to move in the other axis"
+  - owner dialog 2026-12-21 "Write it"
 ---
 
 # No-go zones halfway under the two tables, proposed by Claude and confirmed by the owner
@@ -42,6 +44,17 @@ I want it to align with the middle of [a piece of furniture]". The side and
 the furniture are left out, since they place the table in the home. Asked
 which zone, the owner answered on 2026-12-21: "T2".
 
+On the first proposal, which shifted T2 along one axis so its centre sat on
+the furniture's middle, the owner answered on 2026-12-21: "No, I want to move
+in the other axis".
+
+Dialog 2026-12-21, on the second proposal, "T2 moved [along the other axis]
+(new image): same size, its [nearer] edge now on the [furniture]'s middle
+line, 32.5 cm further [that way] than today. Note: the dark blob [near one
+edge] (likely the table's pedestal) ends up just outside the zone's [far]
+edge. Write it?": "Write it". The directions and the furniture are left out,
+as above.
+
 ## Reason
 
 The robot gets stuck when it goes fully under the two tables with chairs. The
@@ -72,6 +85,9 @@ Nothing.
   zones and read back; the robot now has five no-go zones
   ([master plan](../plan/master-plan.md)).
 - 2026-12-21: the owner asked to move T2 so it lines up with the middle of a
-  piece of furniture. The manager is proposing the new position on the map
-  image, the same flow as before; nothing is written to the robot until the
-  owner confirms it.
+  piece of furniture. The first proposal moved it along the wrong axis; the
+  owner approved the second, which keeps T2's size and shifts it 32.5 cm so
+  one edge sits on the furniture's middle line.
+- 2026-12-21: the new T2 was added to the robot as zone 5 and the old one,
+  zone 4, deleted. Read back, the robot has five no-go zones
+  ([master plan](../plan/master-plan.md)).
