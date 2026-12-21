@@ -66,7 +66,7 @@ update during the test." It includes the one-time download.
 The robot is not Ecovacs, so Bumper cannot host it; a local miio bridge can.
 The read-only check proved that local control works. The owner wants it
 controlled from this app and kept off the internet, accepting the loss of Mi
-Home, its map and cloud schedules.
+Home and its map.
 
 ## What it means
 
@@ -77,9 +77,15 @@ Home, its map and cloud schedules.
   app gets a second robot with status, start, pause, dock, fan and mode, and
   the same push watcher (finished, stuck).
 - Its cloud traffic is then blocked with REJECT rules, as researched. Mi Home,
-  its map and its cloud schedules stop working.
-- No live map and no room cleaning for it: the map lives only in Xiaomi's
-  cloud.
+  the live map, cleaning history and event pushes stop working; the
+  schedules live on the robot and keep running.
+- No live map for it: the map lives only in Xiaomi's cloud. A static map
+  captured before the cut gives the room ids and coordinates, and the bridge
+  can keep its own cleaning history by polling.
+- The plugin study found more local control than the basic set the owner
+  approved (room, zone and spot cleaning, no-go zones and walls, room edits,
+  DND, consumables, settings). Whether the app takes any of it on is for the
+  design doc and the owner.
 - Before the block, the map is downloaded once from Xiaomi's cloud, with the
   owner approving the sign-in on the phone again, to learn its format and keep
   a static floor-plan image for the app.
@@ -150,6 +156,24 @@ to experiment with the app as well, see what we can capture from it".
   agent fetches the ROIDMI's Mi Home device plugin, the per-model JS bundle,
   through the cloud session, and studies it for miot calls, schedules, the map
   format, rooms and zones. The bundle is stored privately, never in git.
+- 2026-12-21: "can I disconect phone?" Yes.
+
+## Plugin study
+
+The Mi Home device plugin was fetched from Xiaomi's cloud and studied without
+being run. It is stored privately, outside any repo. Values and ids are not
+recorded here. Nothing was written to the robot.
+
+- Every control is a miot property or action usable locally with the token:
+  cleaning modes, room, zone and spot cleaning, no-go zones and walls, room
+  edits, do-not-disturb, consumables and settings.
+- Schedules live on the robot itself.
+- The map, cleaning history and event pushes are cloud only.
+- The map format is documented.
+- For the internet cut: a local bridge keeps all control and the schedules,
+  but loses the live map and the history. A static map captured before the
+  cut gives room ids and coordinates, and the bridge can keep its own history
+  by polling.
 
 ## Feasibility result
 
