@@ -3,6 +3,7 @@ package com.velo.bumperapp.ui
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -86,6 +87,15 @@ private fun App(session: Session) {
   }
 
   val device = state.device
+  val back = AppBack.of(device != null, state.editingConnection, tab == Tab.HOME)
+  BackHandler(enabled = back != null) {
+    when (back) {
+      AppBack.CANCEL_EDIT -> session.editConnection(false)
+      AppBack.HOME -> tab = Tab.HOME
+      null -> {}
+    }
+  }
+
   Scaffold(
       snackbarHost = { SnackbarHost(snackbar) },
       topBar = {

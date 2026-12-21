@@ -1,5 +1,6 @@
 package com.velo.bumperapp.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -93,6 +94,18 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
   var rectangle by remember(mid) { mutableStateOf<Pair<PointMm, PointMm>?>(null) }
   var renaming by remember(mid) { mutableStateOf<String?>(null) }
   var deleting by remember(mid) { mutableStateOf<String?>(null) }
+
+  val back = MapBack.of(rectangle != null || selected.isNotEmpty(), mode == MapMode.ROOMS)
+  BackHandler(enabled = back != null) {
+    when (back) {
+      MapBack.CLEAR_DRAFT -> {
+        rectangle = null
+        picked = emptySet()
+      }
+      MapBack.ROOMS_MODE -> mode = MapMode.ROOMS
+      null -> {}
+    }
+  }
 
   Column(modifier.fillMaxSize()) {
     FlowRow(

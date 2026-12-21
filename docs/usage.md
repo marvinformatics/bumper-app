@@ -5,6 +5,8 @@ nav_order: 2
 
 # Using the app
 
+Back steps out one level at a time: it cancels a connection edit, clears a drawn rectangle or room selection, returns the map to **Rooms**, then goes to **Home**; on **Home** it closes the app.
+
 ## Connect
 
 1. Enter the Bumper server URL, starting with `http://` or `https://`.
