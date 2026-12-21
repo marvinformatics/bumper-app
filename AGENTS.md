@@ -17,9 +17,9 @@ Convention over configuration: defaults that just work everywhere (app, build, C
 ## Modules
 
 - `app/`: the Android app, package `com.velo.bumperapp`. Published as a signed APK on GitHub releases.
-- `watcher/`: a Python service that listens to the robot's reports on Bumper's MQTT broker, sends the app's push notifications through FCM, and resumes a job stuck on an error. Deployed to Kubernetes with `kubectl apply -n <namespace> -k watcher`; its broker address, CA and FCM key come from a ConfigMap and a Secret created out-of-band, never from the repo. Tests: `python3 -m unittest discover -s watcher -t watcher`.
-- Hub (planned): `hub/` replaces `watcher/` with one service that drives the Ecovacs robots through Bumper and the ROIDMI EVE through miio, and serves the app's only API. The app pairs on the LAN only, and only the hub's public listener is published. Design: [docs/hub.md](docs/hub.md) and [docs/roidmi.md](docs/roidmi.md). Addresses, tokens and certificates come only from a Secret and a ConfigMap created out-of-band.
-- `contract/push/`: one example of each push the watcher sends. The watcher's tests build each one exactly, and the app's tests read each one.
+- `hub/`: the Python service in front of the robots, with two containers. `api` runs the watcher (`hub/watcher.py`: Bumper's MQTT reports, the FCM pushes, auto-resume) and the public API; `lan` runs pairing and phone management, on the LAN only. Later steps add the rest of the API and the ROIDMI EVE through miio. Deployed with `kubectl apply -n <namespace> -k hub`; addresses, tokens, keys and certificates come only from a ConfigMap and Secrets created out-of-band, never from the repo. Running today: [docs/hub-service.md](docs/hub-service.md); design: [docs/hub.md](docs/hub.md) and [docs/roidmi.md](docs/roidmi.md). Tests: install `hub/requirements.txt` with `--require-hashes` into a virtual environment, then `python -m unittest discover -s hub -t hub`.
+- `contract/push/`: one example of each push the hub sends. The hub's tests build each one exactly, and the app's tests read each one.
+- `contract/api/v1/` and `contract/lan/v1/`: examples of the hub's public and LAN answers. The hub's tests build them exactly.
 
 ## Build and test
 

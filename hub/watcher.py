@@ -28,6 +28,7 @@ TICK_SECONDS = 5
 TICK_LIMIT = 60
 WORKER_LIMIT = 180
 DRAIN_SECONDS = 20
+HEALTH_PORT = 8081
 
 log = logging.getLogger("watcher")
 
@@ -87,11 +88,14 @@ class Bumper:
         self._base = base.rstrip("/")
         self._post = post or self._http_post
 
-    def robot_count(self):
+    def devices(self):
         devices = self._post(f"{self._base}/api/appsvr/app.do", {"todo": "GetGlobalDeviceList"}).get("devices")
         if not isinstance(devices, list):
             raise RuntimeError(f"device list without devices: {devices!r}")
-        return len(devices)
+        return devices
+
+    def robot_count(self):
+        return len(self.devices())
 
     def check(self):
         try:
@@ -269,7 +273,7 @@ class Runner:
         return True if result is None else result
 
 
-def serve_health(health, port=8080):
+def serve_health(health, port=HEALTH_PORT):
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             status = 200 if self.path == "/healthz" and health.ok() else 503
@@ -306,7 +310,7 @@ def listen(client, host, port):
     client.loop_forever(retry_first_connection=True)
 
 
-def main():
+def main(start=lambda health, bumper: None):
     import paho.mqtt.client as mqtt
 
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
@@ -325,6 +329,7 @@ def main():
         beat=lambda: health.beat("worker", WORKER_LIMIT),
     )
     serve_health(health)
+    start(health, bumper)
     threading.Thread(target=runner.work_forever, daemon=True).start()
     threading.Thread(target=tick_forever, args=(runner, lambda: health.beat("tick", TICK_LIMIT)), daemon=True).start()
     check_in_background(bumper)
