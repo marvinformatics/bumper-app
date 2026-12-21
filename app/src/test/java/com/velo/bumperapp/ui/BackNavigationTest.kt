@@ -2,7 +2,6 @@ package com.velo.bumperapp.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -37,7 +36,7 @@ class BackNavigationTest : AppTest() {
 
     back()
 
-    waitFor(R.string.home_clean_all)
+    assertShown(R.string.home_clean_all)
   }
 
   @Test
@@ -94,7 +93,7 @@ class BackNavigationTest : AppTest() {
 
     back()
 
-    waitFor(R.string.home_clean_all)
+    assertShown(R.string.home_clean_all)
   }
 
   @Test
@@ -105,7 +104,7 @@ class BackNavigationTest : AppTest() {
       session.editConnection(true)
       activity.onBackPressedDispatcher.onBackPressed()
     }
-    compose.waitForIdle()
+    settle()
 
     text(R.string.map_reload).assertIsDisplayed()
   }
@@ -119,17 +118,15 @@ class BackNavigationTest : AppTest() {
 
   private fun openMap() {
     text(R.string.tab_map).performClick()
-    try {
-      waitUntil { session.state.value.map != null }
-    } catch (e: ComposeTimeoutException) {
-      val s = session.state.value
-      val sent = robot.commands.map { it.get("cmdName").asString }
-      throw AssertionError(
+    settle()
+    val s = session.state.value
+    assertThat(s.map)
+        .withFailMessage {
           "no map: device=${s.device?.did} connecting=${s.connecting} loading=${s.mapLoading} " +
-              "empty=${s.mapEmpty} error=${s.mapError} sent=$sent",
-          e,
-      )
-    }
+              "empty=${s.mapEmpty} error=${s.mapError} " +
+              "sent=${robot.commands.map { it.get("cmdName").asString }}"
+        }
+        .isNotNull()
   }
 
   private fun drag(@StringRes hint: Int, @StringRes action: Int) {
@@ -151,7 +148,7 @@ class BackNavigationTest : AppTest() {
 
   private fun back() {
     compose.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
-    compose.waitForIdle()
+    settle()
   }
 
   private companion object {

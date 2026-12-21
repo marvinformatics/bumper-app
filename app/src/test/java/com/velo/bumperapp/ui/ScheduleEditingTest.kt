@@ -1,6 +1,7 @@
 package com.velo.bumperapp.ui
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
@@ -45,14 +46,14 @@ class ScheduleEditingTest : AppTest() {
   private fun read() = FakeBumper.ok(schedules.joinToString(",", "[", "]"))
 
   private fun write(): Pair<Int, String> {
-    writeGate?.await(GATE_SECONDS, TimeUnit.SECONDS)
+    writeGate?.let { gate -> work.parked { gate.await(GATE_SECONDS, TimeUnit.SECONDS) } }
     return if (writesFail) FAILED else FakeBumper.ok("{}")
   }
 
   @Before
   fun openSettings() {
     text(R.string.tab_settings).performClick()
-    waitFor(row("03:15"))
+    assertShown(row("03:15"))
   }
 
   @After
@@ -71,7 +72,8 @@ class ScheduleEditingTest : AppTest() {
     text(R.string.tab_home).performClick()
     text(R.string.tab_settings).performClick()
     val time = JsonParser.parseString(stored.first()).asJsonObject
-    waitUntil { shown("%02d:%02d".format(time.get("hour").asInt, time.get("minute").asInt)) }
+    settle()
+    assertThat(shown("%02d:%02d".format(time.get("hour").asInt, time.get("minute").asInt))).isTrue()
   }
 
   private fun shown(part: String) =
@@ -115,11 +117,10 @@ class ScheduleEditingTest : AppTest() {
   fun givenAddSchedule_whenARoomIsPicked_thenTheRobotGetsANewRoomScheduleOnTheShownMap() {
     text(R.string.schedule_add).performClick()
     val room = activity.getString(R.string.map_room_default, "1")
-    waitUntil {
-      SemanticsProperties.Disabled !in text(R.string.clean_type_rooms).fetchSemanticsNode().config
-    }
+    settle()
+    text(R.string.clean_type_rooms).assertIsEnabled()
     text(R.string.clean_type_rooms).performClick()
-    waitFor(room)
+    assertShown(room)
     compose.onNodeWithText(room).performClick()
     text(R.string.schedule_save).performClick()
 
@@ -139,11 +140,10 @@ class ScheduleEditingTest : AppTest() {
   fun givenTheSchedule_whenSwitchedToARoom_thenThePlanNamesItInTheStoredShape() {
     open("03:15")
     val room = activity.getString(R.string.map_room_default, "1")
-    waitUntil {
-      SemanticsProperties.Disabled !in text(R.string.clean_type_rooms).fetchSemanticsNode().config
-    }
+    settle()
+    text(R.string.clean_type_rooms).assertIsEnabled()
     text(R.string.clean_type_rooms).performClick()
-    waitFor(room)
+    assertShown(room)
     compose.onNodeWithText(room).performClick()
     text(R.string.schedule_save).performClick()
 
@@ -160,7 +160,7 @@ class ScheduleEditingTest : AppTest() {
   @Test
   fun givenRoomsOnAnotherMap_whenOpened_thenOnlyTheWholeHomeCanBePicked() {
     open("05:40")
-    waitFor(R.string.schedule_other_map)
+    assertShown(R.string.schedule_other_map)
 
     text(R.string.clean_type_rooms).assertIsNotEnabled()
     assertThat(
@@ -177,7 +177,7 @@ class ScheduleEditingTest : AppTest() {
     reloadWith(ROOMS_HERE)
     open("06:10")
 
-    waitFor(R.string.map_empty)
+    assertShown(R.string.map_empty)
     text(R.string.clean_type_rooms).assertIsNotEnabled()
   }
 
@@ -189,12 +189,7 @@ class ScheduleEditingTest : AppTest() {
     text(R.string.schedule_save).performClick()
     sent()
 
-    waitUntil {
-      compose
-          .onAllNodesWithText(activity.getString(R.string.schedule_save))
-          .fetchSemanticsNodes()
-          .any { SemanticsProperties.Disabled !in it.config }
-    }
+    text(R.string.schedule_save).assertIsEnabled()
     text(R.string.schedule_edit).assertExists()
   }
 
@@ -204,7 +199,8 @@ class ScheduleEditingTest : AppTest() {
     open("03:15")
     compose.onNodeWithText("Sun").performClick()
     text(R.string.schedule_save).performClick()
-    waitUntil { session.state.value.schedulesSaving.isNotEmpty() }
+    settle()
+    assertThat(session.state.value.schedulesSaving).isNotEmpty()
 
     text(R.string.cancel).performClick()
 
@@ -218,10 +214,11 @@ class ScheduleEditingTest : AppTest() {
     reloadWith(ROOMS_HERE)
     open("06:10")
     val room = activity.getString(R.string.map_room_default, "1")
-    waitFor(room)
+    assertShown(room)
     compose.onNodeWithText("Sun").performClick()
     text(R.string.schedule_save).performClick()
-    waitUntil { session.state.value.schedulesSaving.isNotEmpty() }
+    settle()
+    assertThat(session.state.value.schedulesSaving).isNotEmpty()
 
     compose.onNodeWithText("Mon").assertIsNotEnabled()
     compose.onNodeWithText(room).assertIsNotEnabled()
@@ -243,7 +240,8 @@ class ScheduleEditingTest : AppTest() {
     writeGate = CountDownLatch(1)
     text(R.string.schedule_add).performClick()
     text(R.string.schedule_save).performClick()
-    waitUntil { session.state.value.schedulesSaving.isNotEmpty() }
+    settle()
+    assertThat(session.state.value.schedulesSaving).isNotEmpty()
 
     compose.onNodeWithText("Sun").assertIsNotEnabled()
     text(R.string.clean_type_auto).assertIsNotEnabled()
@@ -259,7 +257,7 @@ class ScheduleEditingTest : AppTest() {
     reloadWith(NO_MAP)
     open("04:20")
 
-    waitFor(R.string.schedule_other_map_whole)
+    assertShown(R.string.schedule_other_map_whole)
     text(R.string.clean_type_rooms).assertIsNotEnabled()
   }
 
@@ -268,7 +266,7 @@ class ScheduleEditingTest : AppTest() {
     reloadWith(WHOLE_ELSEWHERE)
     open("07:30")
 
-    waitFor(R.string.schedule_other_map_whole)
+    assertShown(R.string.schedule_other_map_whole)
     text(R.string.clean_type_rooms).assertIsNotEnabled()
   }
 
@@ -285,7 +283,8 @@ class ScheduleEditingTest : AppTest() {
   fun givenASwitchBeingWritten_whenItsRowIsTapped_thenNoEditorOpens() {
     writeGate = CountDownLatch(1)
     compose.onAllNodes(isToggleable()).onFirst().performClick()
-    waitUntil { session.state.value.schedulesSaving.isNotEmpty() }
+    settle()
+    assertThat(session.state.value.schedulesSaving).isNotEmpty()
 
     open("03:15")
 
@@ -300,7 +299,8 @@ class ScheduleEditingTest : AppTest() {
     compose.onNodeWithText("Sun").performClick()
     text(R.string.schedule_save).performClick()
 
-    waitUntil { !shown("03:15 · ") }
+    settle()
+    assertThat(shown("03:15 · ")).isFalse()
     assertThat(writes()).isZero()
   }
 
@@ -314,7 +314,7 @@ class ScheduleEditingTest : AppTest() {
   }
 
   private fun sent(): JsonObject {
-    waitUntil { writes() > 0 }
+    settle()
     return robot.commands
         .single { it.get("cmdName").asString == "setSched_V2" }
         .getAsJsonObject("payload")
