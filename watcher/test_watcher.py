@@ -6,7 +6,7 @@ from unittest import mock
 
 from detector import RESUME_DELAY, Detector, Push
 from test_detector import MemoryStore, rest_clean_info
-from watcher import STALE_SECONDS, Bumper, Health, Refused, Reports, Runner, listen
+from watcher import STALE_SECONDS, Bumper, Health, Refused, Reports, Runner, check_in_background, listen
 
 
 class BumperTest(unittest.TestCase):
@@ -139,6 +139,25 @@ class BumperTest(unittest.TestCase):
             self.underTest.check()
 
         self.assertEqual([r.levelname for r in logs.records], ["WARNING"])
+        self.assertIn("device list without devices: None", logs.output[0])
+
+    def test_given_a_check_that_hangs_when_started_in_the_background_then_it_returns_at_once(self):
+        answer = threading.Event()
+        caller = threading.current_thread()
+
+        def hanging(url, body):
+            if threading.current_thread() is not caller:
+                answer.wait()
+            return {"devices": []}
+
+        with self.assertLogs("watcher", "INFO") as logs:
+            thread = check_in_background(Bumper("http://bumper.test/", post=hanging))
+            self.assertTrue(thread.is_alive())
+            self.assertTrue(thread.daemon)
+            answer.set()
+            thread.join()
+
+        self.assertIn("0 robots", logs.output[0])
 
     def test_given_a_battery_answer_without_a_level_when_read_then_raises(self):
         self.answer = {"ret": "ok", "resp": {"body": {"code": 0, "msg": "ok", "data": {}}}}

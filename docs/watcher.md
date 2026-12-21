@@ -59,7 +59,7 @@ The manifests hold no addresses or credentials. Create these first, out-of-band:
 
 The pod runs as a non-root user with a read-only root filesystem, no capabilities and the runtime's default seccomp profile. It mounts no service account token and gets no service environment variables. A headless Service gives the StatefulSet its `serviceName`. The broker accepts the watcher as `bumper-watcher@bumper/watcher` while Bumper's own authentication is off. `GET :8080/healthz` answers 503 once the broker connection has been down for a minute, counted from the moment it was lost (or from the start, if the broker never accepted the watcher), however often the reconnects are refused. A broker that is down when the watcher starts is retried like a lost one; the process doesn't exit. The liveness probe restarts the pod after that.
 
-At start the watcher logs the broker's host and port and `BUMPER_API`, then asks the REST API for Bumper's device list once. It logs how many robots answer, or a warning when the API doesn't answer; either way it goes on, since a robot read that fails later is retried anyway.
+At start the watcher logs the broker's host and port and `BUMPER_API`, then asks the REST API for Bumper's device list once, on a thread of its own, so a slow answer never delays the broker connection or a stop. It logs how many robots answer, or a warning when the API doesn't answer; either way it goes on, since a robot read that fails later is retried anyway.
 
 ## Tests
 
