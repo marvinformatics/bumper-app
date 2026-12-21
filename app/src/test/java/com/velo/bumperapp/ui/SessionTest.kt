@@ -1,8 +1,5 @@
 package com.velo.bumperapp.ui
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageBitmapConfig
-import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
 import com.velo.bumperapp.bumper.Robot
@@ -48,15 +45,6 @@ class SessionTest {
 
   private fun FakeBumper.polls() = commands.count {
     it.get("cmdName").asString == "getCleanInfo_V2"
-  }
-
-  private class MemoryStore : SessionStore {
-    override var server: Server? = null
-    override var deviceId: String? = null
-
-    override fun roomNames(mid: String) = emptyMap<String, String>()
-
-    override fun renameRoom(mid: String, mssid: String, name: String) {}
   }
 
   /** Holds every dispatched block until [release]: a network call that has not returned yet. */
@@ -170,26 +158,6 @@ class SessionTest {
     }
   }
 
-  private object BlankImage : ImageBitmap {
-    override val width = 1
-    override val height = 1
-    override val colorSpace = ColorSpaces.Srgb
-    override val hasAlpha = false
-    override val config = ImageBitmapConfig.Argb8888
-
-    override fun readPixels(
-        buffer: IntArray,
-        startX: Int,
-        startY: Int,
-        width: Int,
-        height: Int,
-        bufferOffset: Int,
-        stride: Int,
-    ) {}
-
-    override fun prepareToDraw() {}
-  }
-
   private val drawn: suspend (RobotMap) -> MapUi? = { map ->
     map.grid.frame()?.let { MapUi(map, it, BlankImage) }
   }
@@ -219,16 +187,17 @@ class SessionTest {
   ): Session {
     val io = StandardTestDispatcher(testScheduler)
     val fakes = mapOf(deviceA.did to fakeA, deviceB.did to robotB)
+    val store = MemoryStore()
     val session =
         Session(
             scope = scope,
             io = io,
-            store = MemoryStore(),
-            devices = { listOf(deviceA, deviceB) },
-            robotFor = { server, device ->
-              val robotIo = if (device == deviceA) ioOfA ?: io else io
-              Robot(fakes.getValue(device.did).client(server), device, robotIo, io)
-            },
+            store = store,
+            remote =
+                BumperRemote({ listOf(deviceA, deviceB) }, store) { server, device ->
+                  val robotIo = if (device == deviceA) ioOfA ?: io else io
+                  Robot(fakes.getValue(device.did).client(server), device, robotIo, io)
+                },
             render = render,
         )
     session.connect(Server("http://bumper.test"))
@@ -526,8 +495,7 @@ class SessionTest {
             backgroundScope,
             StandardTestDispatcher(testScheduler),
             store,
-            { listOf(deviceA) },
-            { _, _ -> error("unused") },
+            BumperRemote({ listOf(deviceA) }, store) { _, _ -> error("unused") },
         ) {
           null
         }

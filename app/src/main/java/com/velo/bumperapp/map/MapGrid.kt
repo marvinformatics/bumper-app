@@ -10,6 +10,10 @@ class MapGrid(private val cells: ByteArray = ByteArray(SIZE * SIZE)) {
 
   operator fun get(row: Int, col: Int): Int = cells[row * SIZE + col].toInt()
 
+  operator fun set(row: Int, col: Int, value: Int) {
+    cells[row * SIZE + col] = value.toByte()
+  }
+
   fun place(index: Int, piece: ByteArray) {
     require(index in 0 until PIECES * PIECES) { "piece index $index outside the 8x8 grid" }
     require(piece.size == PIECE * PIECE) {

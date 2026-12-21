@@ -24,8 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.Activity
-import com.velo.bumperapp.model.Suction
-import com.velo.bumperapp.model.Water
+import com.velo.bumperapp.model.CleanMode
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -90,16 +89,25 @@ fun HomeScreen(state: UiState, session: Session, modifier: Modifier = Modifier) 
     settings?.suction?.let { current ->
       Choice(
           stringResource(R.string.home_suction),
-          Suction.entries,
+          settings.suctions,
           current,
           { stringResource(Labels.of(it)) },
           session::setSuction,
       )
     }
+    settings?.mode?.let { current ->
+      Choice(
+          stringResource(R.string.home_mode),
+          CleanMode.entries,
+          current,
+          { stringResource(Labels.of(it)) },
+          session::setMode,
+      )
+    }
     settings?.water?.let { current ->
       Choice(
           stringResource(R.string.home_water),
-          Water.entries,
+          settings.waters,
           current,
           { stringResource(Labels.of(it)) },
           session::setWater,

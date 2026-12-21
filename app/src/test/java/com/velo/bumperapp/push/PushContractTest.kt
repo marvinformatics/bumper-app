@@ -24,37 +24,38 @@ class PushContractTest {
 
   @Test
   fun givenTheFinishedFixture_whenRead_thenGivesAreaAndTime() {
-    assertThat(parsed("finished")).isEqualTo(PushMessage.Finished("1700000000", 42, 2460))
+    assertThat(parsed("finished")).isEqualTo(PushMessage.Finished("1700000000", 42, 2460, ROBOT))
   }
 
   @Test
   fun givenTheErrorFixture_whenRead_thenGivesTheCode() {
-    assertThat(parsed("error")).isEqualTo(PushMessage.Error("1700000000", 105))
+    assertThat(parsed("error")).isEqualTo(PushMessage.Error("1700000000", 105, ROBOT))
   }
 
   @Test
   fun givenTheResumedFixture_whenRead_thenGivesTheTry() {
-    assertThat(parsed("resumed")).isEqualTo(PushMessage.Resumed("1700000000", 105, 1, 2))
+    assertThat(parsed("resumed")).isEqualTo(PushMessage.Resumed("1700000000", 105, 1, 2, ROBOT))
   }
 
   @Test
   fun givenTheGaveUpFixture_whenRead_thenGivesTheTries() {
-    assertThat(parsed("gave_up")).isEqualTo(PushMessage.GaveUp("1700000000", 105, 2))
+    assertThat(parsed("gave_up")).isEqualTo(PushMessage.GaveUp("1700000000", 105, 2, ROBOT))
   }
 
   @Test
   fun givenTheLowBatteryFixture_whenRead_thenGivesTheCodeAndBattery() {
-    assertThat(parsed("low_battery")).isEqualTo(PushMessage.LowBattery("1700000000", 105, 14))
+    assertThat(parsed("low_battery"))
+        .isEqualTo(PushMessage.LowBattery("1700000000", 105, 14, ROBOT))
   }
 
   @Test
   fun givenTheDockingFixture_whenRead_thenGivesTheCodeAndTry() {
-    assertThat(parsed("docking")).isEqualTo(PushMessage.Docking("1700000000", 102, 1, 2))
+    assertThat(parsed("docking")).isEqualTo(PushMessage.Docking("1700000000", 102, 1, 2, ROBOT))
   }
 
   @Test
   fun givenTheNotResumedFixture_whenRead_thenGivesTheCode() {
-    assertThat(parsed("not_resumed")).isEqualTo(PushMessage.NotResumed("1700000000", 105))
+    assertThat(parsed("not_resumed")).isEqualTo(PushMessage.NotResumed("1700000000", 105, ROBOT))
   }
 
   @Test
@@ -79,5 +80,16 @@ class PushContractTest {
         .forEach {
           assertThat(fixture(it)["topic"].asString).`as`(it).isEqualTo(Push.TOPIC)
         }
+  }
+
+  @Test
+  fun givenAPushFromBeforeTheHub_whenRead_thenItHasNoRobot() {
+    val data = mapOf("type" to "error", "job" to "1700000000", "code" to "105")
+
+    assertThat(PushMessage.of(data)?.robot).isEmpty()
+  }
+
+  private companion object {
+    const val ROBOT = "did-1"
   }
 }

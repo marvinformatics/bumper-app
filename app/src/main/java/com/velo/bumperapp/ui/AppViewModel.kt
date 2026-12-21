@@ -5,23 +5,23 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.velo.bumperapp.bumper.BumperClient
-import com.velo.bumperapp.bumper.Robot
 import com.velo.bumperapp.map.MapGrid
 import com.velo.bumperapp.map.RobotMap
+import com.velo.bumperapp.robot.Network
 import com.velo.bumperapp.store.AppStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Keeps the [Session] alive across configuration changes, wired to Bumper and app storage. */
+/** Keeps the [Session] alive across configuration changes, wired to the network and app storage. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
+  private val store = AppStore(app)
+
   val session =
       Session(
           scope = viewModelScope,
           io = Dispatchers.IO,
-          store = AppStore(app),
-          devices = { BumperClient(it).devices() },
-          robotFor = { server, device -> Robot(BumperClient(server), device) },
+          store = store,
+          remote = Network(store),
           render = { withContext(Dispatchers.Default) { render(it) } },
       )
 

@@ -46,6 +46,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velo.bumperapp.BumperApp
 import com.velo.bumperapp.R
+import com.velo.bumperapp.model.Device
+import com.velo.bumperapp.model.Link
 
 /** The single activity; hosts the Compose screens. */
 class MainActivity : ComponentActivity() {
@@ -104,7 +106,9 @@ internal fun App(session: Session) {
   }
 
   val device = state.device
-  fun back() = AppBack.of(state.device != null, state.editingConnection, tab == Tab.HOME)
+  val tabs = Tab.entries.filter { it != Tab.MAP || device?.can(Device.MAP) == true }
+  val shown = tab.takeIf { it in tabs } ?: Tab.HOME
+  fun back() = AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME)
   BackHandler(enabled = back() != null) {
     when (back() ?: return@BackHandler) {
       AppBack.CANCEL_EDIT -> session.editConnection(false)
@@ -116,7 +120,15 @@ internal fun App(session: Session) {
       snackbarHost = { SnackbarHost(snackbar) },
       topBar = {
         TopAppBar(
-            title = { Text(device?.label ?: stringResource(R.string.connection_title)) },
+            title = {
+              Text(
+                  device?.label
+                      ?: stringResource(
+                          if (state.link is Link.Bumper) R.string.connection_title
+                          else R.string.pairing_title
+                      )
+              )
+            },
             actions = {
               if (device != null && !state.editingConnection) {
                 IconButton(onClick = { session.editConnection(true) }) {
@@ -129,9 +141,9 @@ internal fun App(session: Session) {
       bottomBar = {
         if (device != null && !state.editingConnection) {
           NavigationBar {
-            Tab.entries.forEach {
+            tabs.forEach {
               NavigationBarItem(
-                  selected = tab == it,
+                  selected = shown == it,
                   onClick = { tab = it },
                   icon = { Icon(it.icon, null) },
                   label = { Text(stringResource(it.label)) },
@@ -145,7 +157,7 @@ internal fun App(session: Session) {
     if (device == null || state.editingConnection) {
       ConnectionScreen(state, session, modifier)
     } else {
-      when (tab) {
+      when (shown) {
         Tab.HOME -> HomeScreen(state, session, modifier)
         Tab.MAP -> MapScreen(state, session, modifier)
         Tab.SETTINGS -> SettingsScreen(state, session, modifier)

@@ -3,8 +3,17 @@ package com.velo.bumperapp.map
 /** A point on the robot's map, in millimetres. */
 data class PointMm(val x: Int, val y: Int)
 
-/** A room of the map; `mssid` is the id the robot cleans it by. */
-data class Room(val mssid: String, val polygon: List<PointMm>, val center: PointMm)
+/** A room of the map, outlined by Bumper's `polygon` or the hub's cell rectangles in `area`. */
+data class Room(
+    val mssid: String,
+    val polygon: List<PointMm>,
+    val center: PointMm,
+    val name: String? = null,
+    val area: List<MmRect> = emptyList(),
+) {
+  fun contains(p: PointMm) =
+      if (area.isEmpty()) Geometry.contains(polygon, p) else area.any { it.contains(p) }
+}
 
 /** A no-go zone (virtual wall area) of the map. */
 data class NoGoZone(val mssid: String, val polygon: List<PointMm>)
@@ -19,8 +28,23 @@ class RobotMap(
     val rooms: List<Room>,
     val zones: List<NoGoZone>,
     val positions: Positions,
+    val zonesEtag: String? = null,
 ) {
-  fun withPositions(positions: Positions) = RobotMap(mid, grid, rooms, zones, positions)
+  val names: Map<String, String>
+    get() = rooms.mapNotNull { room -> room.name?.let { room.mssid to it } }.toMap()
 
-  fun withZones(zones: List<NoGoZone>) = RobotMap(mid, grid, rooms, zones, positions)
+  fun withPositions(positions: Positions) = RobotMap(mid, grid, rooms, zones, positions, zonesEtag)
+
+  fun withZones(zones: List<NoGoZone>, etag: String? = zonesEtag) =
+      RobotMap(mid, grid, rooms, zones, positions, etag)
+
+  fun withNames(names: Map<String, String>) =
+      RobotMap(
+          mid,
+          grid,
+          rooms.map { it.copy(name = names[it.mssid]) },
+          zones,
+          positions,
+          zonesEtag,
+      )
 }
