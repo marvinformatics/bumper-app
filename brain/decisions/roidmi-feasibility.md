@@ -25,6 +25,8 @@ sources:
   - owner dialog 2026-12-22 "Resume tests (Recommended), Turn on map memory (Recommended), Room/area/spot tries"
   - owner dialog 2026-12-22 "Old map only"
   - owner dialog 2026-12-22 "Yes, I'll be there"
+  - owner 2026-12-22 "There is a scheduled clean at [a morning hour] I think"
+  - owner dialog 2026-12-22 "Test now, before [the scheduled clean]"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -290,7 +292,14 @@ clean; the pause action is allowed, since the earlier rule covers reading one
 status property, not the action. The fix that reads the robot's mop-attached
 value as 0 or 1 as well as a bool merged as `0504fd3`
 ([#26](https://github.com/marvinformatics/bumper-app/pull/26)) on the
-manager's own review.
+manager's own review, and is deployed.
+
+The owner, 2026-12-22: "There is a scheduled clean at [a morning hour] I
+think". The robot's own daily clean would leave it out or low on charge at
+the planned time, and the test needs it docked and charged. Asked how to fit
+the test around it: "Test now, before [the scheduled clean]". So the session
+started early on the owner's go, and the robot must be back on its dock
+shortly before its scheduled clean.
 
 The first live writes, one try per command read back after each step (a
 whole-house clean started, paused after about 20 s, resumed, stopped and sent
