@@ -31,6 +31,8 @@ sources:
   - owner 2026-12-22 "I heard a "thank you""
   - owner 2026-12-22 "It started cleaning, please pause"
   - owner 2026-12-22 "It paused. Leave it paused"
+  - owner dialog 2026-12-22 "Leave it paused"
+  - owner dialog 2026-12-22 "I heard on [a time during the tries]. Around [an earlier time] I was far and not paying attention, so can't say"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -237,14 +239,20 @@ recorded here. Nothing was written to the robot.
 
 ## Live test findings
 
-Open finding, 2026-12-22: a local start works through another action id;
-the rest of the local actions are unproven.
+Open finding, 2026-12-22: locate, a start and pause work locally, but the
+start that works begins a deep clean, not the normal one; the plugin-format
+start gets no reply.
 
 - A property write works over local miio: map memory was turned on that way.
 - Reads and settings work over Wi-Fi.
 - The start action, sent in the plugin's own format, got no reply and no
-  effect, twice. The robot stayed docked and unchanged.
-- Another action id started a clean over local miio.
+  effect, twice. The robot stayed docked and unchanged. The coding agent is
+  looking into why, read-only.
+- Locate answered.
+- Another action id started a clean over local miio, but a deep clean, not
+  the normal whole-house one. The driver's whole-house start must change
+  before the app relies on it (manager call).
+- Pause worked.
 - Mi Home may send some commands through Xiaomi's cloud. Any action that is
   cloud only would be lost to the internet block, so the
   [lockdown trial](../plan/master-plan.md) depends on this finding.
@@ -254,8 +262,13 @@ watches: "Try locate, then [another action id] (Recommended)". During those
 tries the owner reported: "I heard a "thank you"". Then: "It started
 cleaning, please pause", and "It paused. Leave it paused".
 
-The test is on hold, with the robot left paused at the owner's order. No
-further robot commands until the owner says.
+Asked when the "thank you" was heard: "I heard on [a time during the tries].
+Around [an earlier time] I was far and not paying attention, so can't say".
+The voice line most likely came from locate (manager reading).
+
+Asked what next, with the robot paused off the dock: "Leave it paused". The
+session is over for the day, with the robot left paused at the owner's
+order. No further robot commands until the owner says.
 
 ## Replaced
 
