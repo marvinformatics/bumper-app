@@ -28,6 +28,9 @@ sources:
   - owner 2026-12-22 "There is a scheduled clean at [a morning hour] I think"
   - owner dialog 2026-12-22 "Test now, before [the scheduled clean]"
   - owner dialog 2026-12-22 "Try locate, then [another action id] (Recommended)"
+  - owner 2026-12-22 "I heard a "thank you""
+  - owner 2026-12-22 "It started cleaning, please pause"
+  - owner 2026-12-22 "It paused. Leave it paused"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -234,18 +237,25 @@ recorded here. Nothing was written to the robot.
 
 ## Live test findings
 
-Open finding, 2026-12-22: local actions are unproven, possibly cloud only.
+Open finding, 2026-12-22: a local start works through another action id;
+the rest of the local actions are unproven.
 
 - A property write works over local miio: map memory was turned on that way.
 - Reads and settings work over Wi-Fi.
 - The start action, sent in the plugin's own format, got no reply and no
   effect, twice. The robot stayed docked and unchanged.
-- Mi Home may send its commands through Xiaomi's cloud. If actions are cloud
-  only, the internet block would cost them, so the
+- Another action id started a clean over local miio.
+- Mi Home may send some commands through Xiaomi's cloud. Any action that is
+  cloud only would be lost to the internet block, so the
   [lockdown trial](../plan/master-plan.md) depends on this finding.
 
 Dialog 2026-12-22, asked to try two more small actions while the owner
-watches: "Try locate, then [another action id] (Recommended)".
+watches: "Try locate, then [another action id] (Recommended)". During those
+tries the owner reported: "I heard a "thank you"". Then: "It started
+cleaning, please pause", and "It paused. Leave it paused".
+
+The test is on hold, with the robot left paused at the owner's order. No
+further robot commands until the owner says.
 
 ## Replaced
 
