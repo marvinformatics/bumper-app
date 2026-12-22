@@ -1,5 +1,6 @@
-"""The ROIDMI EVE driver over miio: status, the controls, fan, mode and water, and the poller that finds jobs."""
+"""The ROIDMI EVE driver over miio: status, the controls, fan, mode and water, the static map and its cleaning, and the poller that finds jobs."""
 
+import json
 import logging
 import threading
 import time
@@ -24,10 +25,16 @@ PROPERTIES = {
     "area": (8, 7),
     "water": (8, 11),
     "seconds": (8, 19),
+    "memory": (13, 5),
     "task": (14, 1),
 }
 NEVER_READ = {(8, 8)}
-STATUS = ["state", "error", "task", "battery", "charging", "area", "seconds"]
+STATUS = ["state", "error", "task", "battery", "charging", "area", "seconds", "memory"]
+MAP_CAPABILITIES = ["map", "rooms", "area", "spot"]
+ROOMS_TASK, SPOT_TASK = 2, 4
+SPOT_MM = 1600
+AREA = ("划区", 300, "4", "area")
+SPOT = ("定点", 301, "5", "point")
 READ_TRIES = 3
 SLEEPING, IDLE, PAUSED, CLEANING, RETURNING, CHARGING, FAULT, REMOTE, FULL, OFF, RETURN_PAUSED = range(1, 12)
 ACTIVITIES = {
@@ -79,6 +86,41 @@ def _choice(table, value):
     return next((k for k, v in table.items() if v == value), None)
 
 
+def _number(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _rooms(rooms, found):
+    known = {room["id"] for room in found["rooms"]}
+    if not isinstance(rooms, list) or not rooms or len(set(map(str, rooms))) != len(rooms) or not all(isinstance(r, str) and r in known for r in rooms):
+        raise errors.bad_request("rooms needs a list of the map's room ids, each once")
+    return [int(r) for r in rooms]
+
+
+def _area(corners):
+    if not isinstance(corners, list) or len(corners) != 2 or not all(isinstance(p, list) and len(p) == 2 and all(map(_number, p)) for p in corners):
+        raise errors.bad_request("area_mm needs two corners, [[x, y], [x, y]]")
+    (x1, y1), (x2, y2) = corners
+    if x1 == x2 or y1 == y2:
+        raise errors.bad_request("an area has a width and a height")
+    return min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
+
+
+def _spot(point):
+    if not isinstance(point, list) or len(point) != 2 or not all(map(_number, point)):
+        raise errors.bad_request("spot_mm needs a point, [x, y]")
+    x, y = point
+    half = SPOT_MM // 2
+    return x - half, y - half, x + half, y + half
+
+
+def _extra(kind, box):
+    name, area_id, tag, mode = kind
+    left, bottom, right, top = box
+    corners = [[left, top], [right, top], [right, bottom], [left, bottom]]
+    return {"name": name, "id": area_id, "tag": tag, "vertexs": corners, "active": "normal", "mode": mode}
+
+
 def status_of(reading, now):
     state = reading.get("state")
     activity = ACTIVITIES.get(state, "unknown")
@@ -102,7 +144,7 @@ def status_of(reading, now):
 class Roidmi:
     """The ROIDMI behind its miio client; every call holds the Gate."""
 
-    def __init__(self, robot_id, name, client, gate, watch, clock=time.time, configured_firmware=None):
+    def __init__(self, robot_id, name, client, gate, watch, clock=time.time, configured_firmware=None, static_map=None, names=None, map_cleaning=False):
         self.id = robot_id
         self._name = name
         self._client = client
@@ -110,6 +152,9 @@ class Roidmi:
         self._watch = watch
         self._clock = clock
         self.firmware = configured_firmware or None
+        self._static_map = static_map
+        self._names = names
+        self._map_cleaning = map_cleaning
 
     def summary(self):
         return {
@@ -118,8 +163,20 @@ class Roidmi:
             "name": self._name,
             "model": MODEL,
             "online": self._watch.online(),
-            "capabilities": [],
+            "capabilities": MAP_CAPABILITIES if self._usable_map() else [],
         }
+
+    def _usable_map(self):
+        found = self._static_map.load() if self._static_map else None
+        return found if found and self._watch.memory is True else None
+
+    def _map(self):
+        found = self._usable_map()
+        if found:
+            return found
+        if self._static_map and self._static_map.load():
+            raise errors.unsupported("map memory (13.5) is off on the robot, or not read yet, so the map isn't used")
+        raise errors.unsupported("this robot has no map yet")
 
     def read(self, names, tries=READ_TRIES):
         keys = [PROPERTIES[n] for n in names]
@@ -158,11 +215,23 @@ class Roidmi:
             return self._status()
 
     def clean(self, request):
-        if request.get("mode") in ("rooms", "area", "spot"):
-            raise errors.unsupported("this robot cleans only the whole home for now")
-        if request.get("mode") != "auto":
+        mode = request.get("mode")
+        if mode == "auto":
+            return self._act("start")
+        if mode not in ("rooms", "area", "spot"):
             raise errors.bad_request("mode is auto, rooms, area or spot")
-        return self._act("start")
+        found = self._map()
+        mid = int(found["map"])
+        if mode == "rooms":
+            task, info = ROOMS_TASK, {"mapId": mid, "segmentId": _rooms(request.get("rooms"), found)}
+        elif mode == "area":
+            task, info = ROOMS_TASK, {"MapId": mid, "ExtraAreas": [_extra(AREA, _area(request.get("area_mm")))]}
+        else:
+            task, info = SPOT_TASK, {"MapId": mid, "ExtraAreas": _extra(SPOT, _spot(request.get("spot_mm")))}
+        if not self._map_cleaning:
+            raise errors.refused(f"{mode} cleaning is off until its first live try; ROIDMI_MAP_CLEANING turns it on")
+        with self._gate.rest():
+            return self._send("start", [task, json.dumps(info, ensure_ascii=False, separators=(",", ":"))])
 
     def control(self, action):
         if action not in CONTROLS:
@@ -183,8 +252,9 @@ class Roidmi:
         with self._gate.rest():
             return self._send(action)
 
-    def _send(self, action):
-        (siid, aiid), ins, took = ACTIONS[action]
+    def _send(self, action, ins=None):
+        (siid, aiid), default, took = ACTIONS[action]
+        ins = default if ins is None else ins
         try:
             answer = self._client.call("action", {"did": f"call-{siid}-{aiid}", "siid": siid, "aiid": aiid, "in": ins})
         except (NoAnswer, MiioError) as e:
@@ -267,10 +337,13 @@ class Roidmi:
         raise errors.unsupported("this robot has no consumables yet")
 
     def map(self):
-        raise errors.unsupported("this robot has no map yet")
+        found = self._map()
+        names = self._names.get(self.id, found["map"]) if self._names else {}
+        return {**found, "rooms": [{**room, "name": names.get(room["id"], room["name"])} for room in found["rooms"]]}
 
     def positions(self):
-        raise errors.unsupported("this robot has no map yet")
+        found = self._map()
+        return {"map": found["map"], "robot_mm": None, "dock_mm": found["dock_mm"]}
 
     def zones(self):
         raise errors.unsupported("this robot has no zones yet")
@@ -299,6 +372,7 @@ class Watch:
         self._state = self._load()
         self._seen = None
         self._other = 0
+        self.memory = None
 
     def _load(self):
         state = _read(self._path, {})
@@ -334,6 +408,9 @@ class Watch:
         messages = []
         if reading is not None:
             self._seen = self._clock()
+            if isinstance(reading.get("memory"), bool) and reading["memory"] != self.memory:
+                log.info("map memory %s", "on" if reading["memory"] else "off, so the map capabilities are left out")
+                self.memory = reading["memory"]
             messages = self.observe(reading)
         checked, resume = self.check(reading)
         messages += checked

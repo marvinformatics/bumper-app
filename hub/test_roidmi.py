@@ -13,8 +13,10 @@ import hub
 import miot
 import public
 import roidmi
+import roidmi_map
 from bumper_fake import FakeBumper
 from miio_fake import TOKEN, FakeRoidmi, drop, error
+from roidmi_map_fake import MAP_ID, synthetic
 from names import RoomNames
 from phones import Phones
 
@@ -40,6 +42,7 @@ def docked():
         (8, 8): "never-read",
         (8, 11): 0,
         (8, 19): 0,
+        (13, 5): True,
         (14, 1): 0,
     }
 
@@ -62,7 +65,7 @@ def effects():
 
 
 class Harness:
-    def __init__(self, test, props=None, clock=lambda: NOW, resumes=False):
+    def __init__(self, test, props=None, clock=lambda: NOW, resumes=False, map_file=None, names=None, map_cleaning=False):
         self.robot = FakeRoidmi(docked() if props is None else props)
         self.robot.effects = effects()
         test.addCleanup(self.robot.close)
@@ -74,7 +77,11 @@ class Harness:
         self.client = miot.Miio("127.0.0.1", TOKEN, miot.MessageIds(Path(directory.name) / "ids.json"), port=self.robot.port, clock=self.robot.clock)
         test.addCleanup(self.client.close)
         self.watch = roidmi.Watch("roidmi-1", self.state, self.pushes.append, True, clock=clock, resumes=resumes)
-        self.driver = roidmi.Roidmi("roidmi-1", "ROIDMI 1", self.client, self.gate, self.watch, clock=lambda: NOW)
+        self.map_path = Path(directory.name) / "roidmi-map.gz"
+        if map_file is not None:
+            self.map_path.write_bytes(map_file)
+        static_map = roidmi_map.StaticMap(str(self.map_path))
+        self.driver = roidmi.Roidmi("roidmi-1", "ROIDMI 1", self.client, self.gate, self.watch, clock=lambda: NOW, static_map=static_map, names=names, map_cleaning=map_cleaning)
 
     def actions(self):
         return [(r["params"]["siid"], r["params"]["aiid"], r["params"]["in"]) for r in self.robot.sent("action")]
@@ -847,18 +854,152 @@ class ResumeTest(unittest.TestCase):
                 self.assertTrue(any(line in entry for entry in logs.output))
 
 
+class MapTest(unittest.TestCase):
+    def robot(self, props=None, map_file=b"", polled=True, **options):
+        harness = Harness(self, props, map_file=synthetic() if map_file == b"" else map_file, **options)
+        if polled:
+            harness.watch.tick(harness.driver, harness.gate)
+        return harness
+
+    def started(self, harness):
+        return [(s, a, json.loads(i[1]) if len(i) > 1 else None, i[0] if i else None) for s, a, i in harness.actions()]
+
+    def test_given_the_map_file_and_map_memory_on_when_listed_then_the_map_capabilities(self):
+        harness = self.robot()
+
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot"])
+
+    def test_given_map_memory_off_unread_or_no_map_file_when_listed_then_no_capabilities(self):
+        cases = {
+            "memory off": ({**docked(), (13, 5): False}, b"", True),
+            "memory unread": ({k: v for k, v in docked().items() if k != (13, 5)}, b"", True),
+            "not polled": (None, b"", False),
+            "no map file": (None, None, True),
+        }
+        for why, (props, map_file, polled) in cases.items():
+            with self.subTest(why=why):
+                self.assertEqual(self.robot(props, map_file, polled).driver.summary()["capabilities"], [])
+
+    def test_given_a_poll_that_leaves_map_memory_unread_when_listed_then_the_capabilities_stay(self):
+        harness = self.robot()
+        del harness.robot.props[(13, 5)]
+
+        harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot"])
+
+    def test_given_map_memory_turned_off_after_it_was_on_when_polled_then_the_capabilities_go(self):
+        harness = self.robot()
+        harness.robot.props[(13, 5)] = False
+
+        with self.assertLogs("hub.roidmi", "INFO") as logs:
+            harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], [])
+        self.assertTrue(any("map memory off" in line for line in logs.output))
+
+    def test_given_hub_names_when_the_map_is_read_then_they_go_over_the_maps_own(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        names = RoomNames(directory.name)
+        names.set("roidmi-1", str(MAP_ID), {"1": "Hall"})
+        expected = roidmi_map.decode(synthetic())
+
+        underTest = self.robot(names=names).driver.map()
+
+        self.assertEqual(underTest, {**expected, "rooms": [{**expected["rooms"][0], "name": "Hall"}, expected["rooms"][1]]})
+        self.assertEqual(self.robot().driver.positions(), {"map": str(MAP_ID), "robot_mm": None, "dock_mm": [-950, -1950]})
+
+    def test_given_map_memory_off_or_no_map_when_the_map_or_positions_are_read_then_unsupported(self):
+        for props, map_file, detail in (({**docked(), (13, 5): False}, b"", "map memory (13.5) is off"), (None, None, "no map yet")):
+            harness = self.robot(props, map_file)
+            for read in (harness.driver.map, harness.driver.positions):
+                with self.subTest(detail=detail, read=read.__name__), self.assertRaises(errors.ApiError) as raised:
+                    read()
+                self.assertEqual(raised.exception.code, "unsupported")
+                self.assertIn(detail, raised.exception.detail)
+
+    def test_given_map_cleaning_on_when_rooms_an_area_or_a_spot_are_cleaned_then_the_14_1_formats(self):
+        cases = {
+            "rooms": ({"mode": "rooms", "rooms": ["2", "1"]}, 2, {"mapId": MAP_ID, "segmentId": [2, 1]}),
+            "area": (
+                contract("clean_area_request"),
+                2,
+                {"MapId": MAP_ID, "ExtraAreas": [{"name": "划区", "id": 300, "tag": "4", "vertexs": [[-300, 600], [100, 600], [100, 200], [-300, 200]], "active": "normal", "mode": "area"}]},
+            ),
+            "spot": (
+                {"mode": "spot", "spot_mm": [100, 200]},
+                4,
+                {"MapId": MAP_ID, "ExtraAreas": {"name": "定点", "id": 301, "tag": "5", "vertexs": [[-700, 1000], [900, 1000], [900, -600], [-700, -600]], "active": "normal", "mode": "point"}},
+            ),
+        }
+        for mode, (request, task, info) in cases.items():
+            with self.subTest(mode=mode):
+                harness = self.robot(map_cleaning=True)
+
+                status = harness.driver.clean(request)
+
+                self.assertEqual(self.started(harness), [(14, 1, info, task)])
+                self.assertEqual(status["activity"], "cleaning")
+                sent = harness.robot.sent("action")[0]["params"]["in"][1]
+                self.assertEqual(sent, json.dumps(info, ensure_ascii=False, separators=(",", ":")))
+
+    def test_given_map_cleaning_off_when_rooms_an_area_or_a_spot_are_cleaned_then_refused_and_nothing_sent(self):
+        harness = self.robot()
+        for request in ({"mode": "rooms", "rooms": ["1"]}, {"mode": "area", "area_mm": [[0, 0], [10, 10]]}, {"mode": "spot", "spot_mm": [0, 0]}):
+            with self.subTest(mode=request["mode"]), self.assertRaises(errors.ApiError) as raised:
+                harness.driver.clean(request)
+            self.assertEqual((raised.exception.status, raised.exception.code), (409, "refused"))
+            self.assertIn("ROIDMI_MAP_CLEANING", raised.exception.detail)
+        harness.driver.clean({"mode": "auto"})
+        self.assertEqual(harness.actions(), [(14, 1, [1, ""])])
+
+    def test_given_a_bad_map_cleaning_request_when_cleaned_then_bad_request_and_nothing_sent(self):
+        harness = self.robot(map_cleaning=True)
+        for request in (
+            {"mode": "rooms", "rooms": []},
+            {"mode": "rooms", "rooms": ["7"]},
+            {"mode": "rooms", "rooms": ["1", "1"]},
+            {"mode": "rooms", "rooms": [1]},
+            {"mode": "rooms"},
+            {"mode": "area", "area_mm": [[0, 0], [0, 10]]},
+            {"mode": "area", "area_mm": [[0, 0], [10, 0]]},
+            {"mode": "area", "area_mm": [[0, 0]]},
+            {"mode": "area", "area_mm": [[0, 0], [10, True]]},
+            {"mode": "spot", "spot_mm": [0]},
+            {"mode": "spot", "spot_mm": [0, 1.5]},
+            {"mode": "spot"},
+            {"mode": "edge"},
+        ):
+            with self.subTest(request=request), self.assertRaises(errors.ApiError) as raised:
+                harness.driver.clean(request)
+            self.assertEqual(raised.exception.code, "bad_request")
+        self.assertEqual(harness.actions(), [])
+
+    def test_given_map_memory_off_when_rooms_are_cleaned_then_unsupported_and_nothing_sent(self):
+        harness = self.robot({**docked(), (13, 5): False}, map_cleaning=True)
+
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+
+        self.assertEqual((raised.exception.code, harness.actions()), ("unsupported", []))
+
+
 class ApiTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        phones = Phones(directory.name)
-        _, self.token = phones.pair("Phone 1")
-        self.harness = Harness(self)
+        self.phones = Phones(directory.name)
+        _, self.token = self.phones.pair("Phone 1")
         self.bumper = FakeBumper()
-        names = self.names = RoomNames(directory.name)
-        link = self.bumper.link()
-        robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names), [self.harness.driver])
-        self.underTest = public.Api(phones, robots, names, "https://hub.example.test")
+        self.names = RoomNames(directory.name)
+        self.build(Harness(self))
+
+    def build(self, harness):
+        self.harness = harness
+        names, link = self.names, self.bumper.link()
+        robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names), [harness.driver])
+        self.underTest = public.Api(self.phones, robots, names, "https://hub.example.test")
 
     def call(self, method, path, body=None):
         return self.underTest.handle(method, path, f"Bearer {self.token}", json.dumps(body).encode() if body else b"")
@@ -893,22 +1034,35 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual((status, answer["error"]), (404, "unsupported"))
         self.assertEqual(self.names.get("roidmi-1", "mid-1"), {})
 
+    def test_given_the_roidmi_with_its_map_when_a_room_is_renamed_then_kept_in_the_hub_and_nothing_sent(self):
+        self.build(Harness(self, map_file=synthetic(), names=self.names))
+        self.harness.watch.tick(self.harness.driver, self.harness.gate)
+        sent = len(self.harness.robot.requests)
+
+        status, _ = self.call("PUT", "/api/v1/robots/roidmi-1/rooms/2", {"map": str(MAP_ID), "name": "Study"})
+        _, found = self.call("GET", "/api/v1/robots/roidmi-1/map")
+
+        self.assertEqual(status, 200)
+        self.assertEqual([(r["id"], r["name"]) for r in found["rooms"]], [("1", "Room B"), ("2", "Study")])
+        self.assertEqual((found["live"], len(self.harness.robot.requests)), (False, sent))
+
 
 class StartTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.token_file = Path(self.directory.name) / "token"
+        self.names = RoomNames(self.directory.name)
         self.threads = mock.patch("hub.threading.Thread")
         self.started = self.threads.start()
         self.addCleanup(self.threads.stop)
 
     def start(self, **env):
         with mock.patch.dict(os.environ, {"ROIDMI_TOKEN_FILE": str(self.token_file), **env}, clear=False):
-            for key in ("ROIDMI_HOST", "ROIDMI_ID", "ROIDMI_PUSHES", "ROIDMI_RESUME"):
+            for key in ("ROIDMI_HOST", "ROIDMI_ID", "ROIDMI_PUSHES", "ROIDMI_RESUME", "ROIDMI_MAP_CLEANING", "ROIDMI_MAP_FILE"):
                 if key not in env:
                     os.environ.pop(key, None)
-            return hub.start_roidmi(mock.Mock(), lambda m: None, self.directory.name)
+            return hub.start_roidmi(mock.Mock(), lambda m: None, self.directory.name, self.names)
 
     def test_given_an_address_and_a_token_when_started_then_one_roidmi_polled_on_its_thread(self):
         self.token_file.write_text(TOKEN + "\n")
@@ -918,8 +1072,21 @@ class StartTest(unittest.TestCase):
 
         self.assertEqual([r.id for r in robots], ["roidmi-7"])
         self.started.return_value.start.assert_called_once_with()
-        self.assertIn("pushes off, auto-resume off", logs.output[-1])
+        self.assertIn("pushes off, auto-resume off, map cleaning off", logs.output[-1])
         self.assertFalse([line for line in logs.output if TOKEN in line])
+
+    def test_given_the_map_settings_when_started_then_the_driver_gets_the_flag_the_map_file_and_the_names(self):
+        self.token_file.write_text(TOKEN)
+        default = os.path.join(self.directory.name, "roidmi-map.gz")
+        cases = (({}, default, False), ({"ROIDMI_MAP_CLEANING": "true"}, default, True), ({"ROIDMI_MAP_FILE": "/maps/roidmi.gz"}, "/maps/roidmi.gz", False))
+        for env, path, map_cleaning in cases:
+            with self.subTest(env=env), mock.patch("hub.roidmi.Roidmi") as driver, mock.patch("hub.roidmi_map.StaticMap") as static_map:
+                with self.assertLogs("hub", "INFO") as logs:
+                    self.start(ROIDMI_HOST="127.0.0.1", **env)
+                static_map.assert_called_once_with(path)
+                options = driver.call_args.kwargs
+                self.assertEqual((options["map_cleaning"], options["static_map"], options["names"]), (map_cleaning, static_map.return_value, self.names))
+                self.assertIn(f"map cleaning {'on' if map_cleaning else 'off'}", logs.output[-1])
 
     def test_given_pushes_on_when_started_then_the_watch_sends(self):
         self.token_file.write_text(TOKEN)

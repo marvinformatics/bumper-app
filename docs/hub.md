@@ -297,7 +297,7 @@ Each step is its own PR, reviewed and merged before the next. The hub ships with
 4. **App switch:** the hub client, pairing, Keystore storage, capabilities, reading `robot` in pushes, the room-name upload, and the fake-hub tests.
 5. **Bumper-direct removed** from the app, and the public hostname swapped. rc.3 is cut when the app uses the hub with both robots, on the owner's word.
 6. **ROIDMI auto-resume:** built behind `ROIDMI_RESUME`, off by default. It is switched on after one live test of each resume action, with the owner's OK.
-7. **ROIDMI static map** with room, zone and spot cleaning. The map download happens here.
+7. **ROIDMI static map** with room, zone and spot cleaning. The map download happens here. The cleaning is built behind `ROIDMI_MAP_CLEANING`, off by default, and switched on after each kind's live try, with the owner's OK.
 8. **ROIDMI no-go zones and walls.**
 9. **ROIDMI schedules, do not disturb, consumables and settings.**
 10. **Cleaning log:** recorded by the hub for both robots.
