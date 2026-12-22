@@ -33,6 +33,8 @@ sources:
   - owner 2026-12-22 "It paused. Leave it paused"
   - owner dialog 2026-12-22 "Leave it paused"
   - owner dialog 2026-12-22 "I heard on [a time during the tries]. Around [an earlier time] I was far and not paying attention, so can't say"
+  - owner dialog 2026-12-22 "Now"
+  - owner dialog 2026-12-22 "Let the app choose"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -239,9 +241,9 @@ recorded here. Nothing was written to the robot.
 
 ## Live test findings
 
-Open finding, 2026-12-22: locate, a start and pause work locally, but the
-start that works begins a deep clean, not the normal one; the plugin-format
-start gets no reply.
+Open finding, 2026-12-22: locate, a start and pause work locally; the
+plugin-format start gets no reply, and a start in the cloud's format is being
+tried.
 
 - A property write works over local miio: map memory was turned on that way.
 - Reads and settings work over Wi-Fi.
@@ -249,9 +251,9 @@ start gets no reply.
   effect, twice. The robot stayed docked and unchanged. The coding agent is
   looking into why, read-only.
 - Locate answered.
-- Another action id started a clean over local miio, but a deep clean, not
-  the normal whole-house one. The driver's whole-house start must change
-  before the app relies on it (manager call).
+- Another action id started a clean over local miio. It was a deep clean
+  because "double clean" is switched on in the owner's Mi Home settings, and
+  that start follows it.
 - Pause worked.
 - Mi Home may send some commands through Xiaomi's cloud. Any action that is
   cloud only would be lost to the internet block, so the
@@ -266,14 +268,26 @@ Asked when the "thank you" was heard: "I heard on [a time during the tries].
 Around [an earlier time] I was far and not paying attention, so can't say".
 The voice line most likely came from locate (manager reading).
 
-Asked what next, with the robot paused off the dock: "Leave it paused". The
-session is over for the day, with the robot left paused at the owner's
-order. No further robot commands until the owner says.
+Asked what next, with the robot paused off the dock: "Leave it paused".
+
+Asked when to try one start in the cloud's format, which, if it works, means
+room, area and spot cleaning can work too: "Now". So today's tries resume:
+the start in the cloud's format first, then the form carrying the robot's
+real device id. No double-clean writes.
+
+Asked whether double clean should be on for every whole-house clean: "Let
+the app choose". So deep or normal becomes an app setting for each
+whole-house clean, and the hub never changes the owner's robot setting on its
+own. This replaces the earlier manager call that the driver's whole-house
+start must change before the app relies on it.
 
 ## Replaced
 
 - "You extract the token yourself", from the feasibility option: the owner
   asked the manager to run the extractor.
+- The manager call of 2026-12-22 that the driver's whole-house start must
+  change before the app relies on it: the owner's "Let the app choose" makes
+  deep or normal an app setting.
 - The feasibility-only stage, where the scope was not widened: the owner's
   "Also cut it off the internet" widens it.
 - The basic set of the "Also cut it off the internet" option: "Widened
