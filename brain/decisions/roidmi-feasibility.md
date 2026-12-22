@@ -247,8 +247,20 @@ job boundaries; they were folded into the rework for the
 The hub's ROIDMI driver, basic set, merged as `aa8cb57`
 ([#21](https://github.com/marvinformatics/bumper-app/pull/21)) after two
 reviews, and is deployed for reads only, with ROIDMI pushes off. It polls
-every 15 s with no errors. The firmware property is empty on this unit, so a
-config override is planned for the no-go gate.
+every 15 s with no errors. The firmware property is empty on this unit, so
+the firmware now comes from config for the no-go gate
+([#23](https://github.com/marvinformatics/bumper-app/pull/23), `fc5eb82`).
+
+Auto-resume merged as `617a4b4`
+([#24](https://github.com/marvinformatics/bumper-app/pull/24)) after two
+reviews and is deployed with auto-resume and pushes off: it only logs what it
+would do. An app stop always wins over a pending resume, recovery cancels the
+check, a comeback fault gets its second try, and low battery is skipped in
+both modes, as on the T9. Switching it on needs the owner's live test and
+word.
+
+The static map with room, zone and spot cleaning has started in code. Its
+robot-facing commands sit behind a config flag until the owner's live test.
 
 The first live writes, one try per command read back after each step (a
 whole-house clean started, paused after about 20 s, resumed, stopped and sent

@@ -176,6 +176,11 @@ runs for reads only.
 Step 4, the app switching to the hub, merged as `5dd2ee2`
 ([#22](https://github.com/marvinformatics/bumper-app/pull/22)) after two
 reviews; release jobs also got a 20-minute timeout after an infra stall. No
-release was cut: rc.3 is the owner's call ([rc.3](rc3-with-roidmi.md)). Next
-is a small follow-up PR: cleaning up an orphan phone after a refused pairing,
-and the ROIDMI firmware override ([master plan](../plan/master-plan.md)).
+release was cut: rc.3 is the owner's call ([rc.3](rc3-with-roidmi.md)). The
+follow-up, cleaning up an orphan phone after a refused pairing and the ROIDMI
+firmware override, merged as `fc5eb82`
+([#23](https://github.com/marvinformatics/bumper-app/pull/23)) and is
+deployed. Step 6, ROIDMI auto-resume, merged as `617a4b4`
+([#24](https://github.com/marvinformatics/bumper-app/pull/24)) and is deployed
+switched off; step 7 has started ([ROIDMI EVE](roidmi-feasibility.md),
+[master plan](../plan/master-plan.md)).
