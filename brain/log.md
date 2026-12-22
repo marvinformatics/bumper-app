@@ -151,3 +151,10 @@ Append-only. Dates are the owner's local dates.
 - PR #25 (hub step 7, ROIDMI static map with room, area and spot cleaning) merged as `7f3bb13` after two reviews; the decoder matches the reference exactly and refuses malformed files safely. Deployed with no map file and map cleaning off; the robot's map memory reads off, so map capabilities stay hidden. The property id left out.
 - Pending the owner on 2026-12-22: the first writes, the resume-action tests for auto-resume, the room, area and spot tries, and whether to turn on the robot's map memory. Steps 8 to 10 wait for those; step 5 waits for rc.3 ([ROIDMI EVE](decisions/roidmi-feasibility.md)).
 - Plan rows filled in from the hub design doc: step 8 ROIDMI no-go zones and walls, step 9 schedules, do-not-disturb, consumables and settings, step 10 a cleaning log kept by the hub, then step 11, the lockdown trial ([master plan](plan/master-plan.md)).
+
+## 2026-12-22
+
+- The owner's "What you need from me?" is a status question; nothing recorded from it.
+- Pushes through the hub proven: the T9's "finished" push reached the owner's phone, "Yes, got it" ([hub](decisions/single-gateway.md)).
+- The ROIDMI test session is set for [a morning hour] today, after a final go, with the resume tests, map memory turned on and the room, area and spot tries ([ROIDMI EVE](decisions/roidmi-feasibility.md)).
+- rc.3: "After the ROIDMI test (Recommended)"; it follows the test, still on the owner's word to publish (manager reading) ([rc.3](decisions/rc3-with-roidmi.md)).

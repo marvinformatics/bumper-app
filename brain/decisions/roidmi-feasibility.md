@@ -1,7 +1,7 @@
 ---
 type: decision
 title: The ROIDMI EVE joins the app through the hub, then is cut off the internet
-updated: 2026-12-21
+updated: 2026-12-22
 sources:
   - owner 2026-12-21 "Can you add my other vacuum cleaner to bumper?"
   - owner dialog 2026-12-21 "Feasibility check first (Recommended)"
@@ -21,6 +21,8 @@ sources:
   - owner dialog 2026-12-21 "Behind existing basic auth (Recommended)"
   - owner dialog 2026-12-21 "Same rule as the T9 now"
   - owner dialog 2026-12-21 "Tomorrow, from [a morning hour] local time, confirm before you start"
+  - owner dialog 2026-12-22 "[a morning hour] today (Recommended)"
+  - owner dialog 2026-12-22 "Resume tests (Recommended), Turn on map memory (Recommended), Room/area/spot tries"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -265,10 +267,13 @@ reviews. The map decoder matches the reference exactly and refuses malformed
 files safely. It is deployed with no map file and map cleaning off. The
 robot's map memory reads off, so its map capabilities stay hidden.
 
-Pending the owner on 2026-12-22: the first writes, the resume actions needed
-to switch on auto-resume, the room, area and spot tries, and whether to turn
-on the robot's map memory. Turning it on is a robot write; without it the
-robot may rebuild its map each clean.
+Dialog 2026-12-22, when the first-writes test should run: "[a morning hour]
+today (Recommended)". Asked which extras join the same session: "Resume tests
+(Recommended), Turn on map memory (Recommended), Room/area/spot tries". So the
+session today runs the first writes, the resume actions needed to switch on
+auto-resume, turning on the robot's map memory (an owner-approved robot
+write; without it the robot may rebuild its map each clean), and the room,
+area and spot tries. It starts after a final go from the owner just before.
 
 The first live writes, one try per command read back after each step (a
 whole-house clean started, paused after about 20 s, resumed, stopped and sent

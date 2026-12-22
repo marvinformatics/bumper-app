@@ -1,7 +1,7 @@
 ---
 type: decision
 title: One hub service is the app's only API and the only service reachable from the internet
-updated: 2026-12-21
+updated: 2026-12-22
 sources:
   - owner 2026-12-21 "Can we make and adapter between bumper and roidmi"
   - owner dialog 2026-12-21 "One hub service (Recommended)"
@@ -16,6 +16,7 @@ sources:
   - owner dialog 2026-12-21, the second public hostname "(Recommended)"
   - owner dialog 2026-12-21, the home-only pairing name "(Recommended)"
   - owner dialog 2026-12-21 "Add the hub adapter to same git repo as hub app"
+  - owner dialog 2026-12-22 "Yes, got it"
 ---
 
 # One hub service is the app's only API and the only service reachable from the internet
@@ -184,3 +185,7 @@ deployed. Step 6, ROIDMI auto-resume, merged as `617a4b4`
 ([#24](https://github.com/marvinformatics/bumper-app/pull/24)) and is deployed
 switched off; step 7 has started ([ROIDMI EVE](roidmi-feasibility.md),
 [master plan](../plan/master-plan.md)).
+
+Pushes through the hub are proven: asked on 2026-12-22 whether the T9's
+"cleaning finished" push, the first sent by the hub, reached the phone, the
+owner answered "Yes, got it".
