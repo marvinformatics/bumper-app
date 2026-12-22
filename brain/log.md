@@ -158,3 +158,4 @@ Append-only. Dates are the owner's local dates.
 - Pushes through the hub proven: the T9's "finished" push reached the owner's phone, "Yes, got it" ([hub](decisions/single-gateway.md)).
 - The ROIDMI test session is set for [a morning hour] today, after a final go, with the resume tests, map memory turned on and the room, area and spot tries ([ROIDMI EVE](decisions/roidmi-feasibility.md)).
 - rc.3: "After the ROIDMI test (Recommended)"; it follows the test, still on the owner's word to publish (manager reading) ([rc.3](decisions/rc3-with-roidmi.md)).
+- rc.3 reading corrected: the owner's answer approves publishing once the ROIDMI test passes; the manager confirms with the owner once more before publishing (manager reading) ([rc.3](decisions/rc3-with-roidmi.md)).

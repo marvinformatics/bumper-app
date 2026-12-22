@@ -30,8 +30,9 @@ support together, as with [rc.2](rc2-after-schedules.md).
   [#16](https://github.com/marvinformatics/bumper-app/pull/16) is not
   released on its own.
 - `v0.1.0-rc.3` comes with the [ROIDMI work](roidmi-feasibility.md) and
-  follows the ROIDMI live test of 2026-12-22. Publishing still takes the
-  owner's word (manager reading, not an owner order).
+  follows the ROIDMI live test of 2026-12-22. The owner's answer approves
+  publishing it once that test passes; the manager confirms with the owner
+  once more before publishing (manager reading, not an owner order).
 
 ## Replaced
 
