@@ -13,6 +13,7 @@ import lan
 import miot
 import public
 import roidmi
+import roidmi_map
 import watcher
 from names import RoomNames
 from phones import Phones
@@ -42,7 +43,11 @@ def roidmi_token():
     return token
 
 
-def start_roidmi(health, send, state):
+def _on(value):
+    return "on" if value else "off"
+
+
+def start_roidmi(health, send, state, names=None):
     host = os.environ.get("ROIDMI_HOST")
     token = roidmi_token() if host else None
     if not token:
@@ -51,13 +56,22 @@ def start_roidmi(health, send, state):
     robot_id = os.environ.get("ROIDMI_ID", "roidmi")
     pushes = os.environ.get("ROIDMI_PUSHES", "false") == "true"
     resumes = os.environ.get("ROIDMI_RESUME", "false") == "true"
+    map_cleaning = os.environ.get("ROIDMI_MAP_CLEANING", "false") == "true"
     gate = miot.Gate()
     client = miot.Miio(host, token, miot.MessageIds(os.path.join(state, "roidmi-ids.json")))
     watch = roidmi.Watch(robot_id, os.path.join(state, "roidmi.json"), send, pushes, resumes=resumes)
     driver = roidmi.Roidmi(
-        robot_id, os.environ.get("ROIDMI_NAME", "ROIDMI EVE"), client, gate, watch, configured_firmware=os.environ.get("ROIDMI_FIRMWARE", "").strip()
+        robot_id,
+        os.environ.get("ROIDMI_NAME", "ROIDMI EVE"),
+        client,
+        gate,
+        watch,
+        configured_firmware=os.environ.get("ROIDMI_FIRMWARE", "").strip(),
+        static_map=roidmi_map.StaticMap(os.environ.get("ROIDMI_MAP_FILE") or os.path.join(state, "roidmi-map.gz")),
+        names=names,
+        map_cleaning=map_cleaning,
     )
-    log.info("ROIDMI %s, pushes %s, auto-resume %s", robot_id, "on" if pushes else "off", "on" if resumes else "off")
+    log.info("ROIDMI %s, pushes %s, auto-resume %s, map cleaning %s", robot_id, _on(pushes), _on(resumes), _on(map_cleaning))
 
     def run():
         try:
@@ -76,7 +90,7 @@ def run_api():
         link = ecovacs.Link(os.environ["BUMPER_API"])
         names = RoomNames(state)
         pool = ThreadPoolExecutor(ecovacs.PARALLEL_CALLS * 2)
-        others = start_roidmi(health, send, state)
+        others = start_roidmi(health, send, state, names)
         robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names, pool), others)
         api = public.Api(phones(), robots, names, os.environ["PUBLIC_URL"])
         public.serve(api, API_PORT, beat=lambda: health.beat("public", LISTENER_LIMIT))

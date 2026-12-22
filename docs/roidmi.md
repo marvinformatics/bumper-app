@@ -5,7 +5,7 @@ nav_order: 7
 
 # ROIDMI driver: design
 
-Mostly a design. Built so far: the [miio client](#miio-client), [jobs and pushes](#jobs-and-pushes), [auto-resume](#auto-resume) behind `ROIDMI_RESUME`, which is off, and status, the controls, fan, mode and water, as the [hub service](hub-service.md#roidmi) lists them. None of it has written to the robot yet; see [First writes](#first-writes).
+Mostly a design. Built so far: the [miio client](#miio-client), [jobs and pushes](#jobs-and-pushes), [auto-resume](#auto-resume) behind `ROIDMI_RESUME`, which is off, the [static map](#static-map) with room, area and spot cleaning behind `ROIDMI_MAP_CLEANING`, which is off, and status, the controls, fan, mode and water, as the [hub service](hub-service.md#roidmi) lists them. None of it has written to the robot yet; see [First writes](#first-writes).
 
 The [hub](hub.md) drives a ROIDMI EVE, miio model `roidmi.vacuum.v60`, through this driver. Bumper can't host the robot, because it isn't an Ecovacs robot. Once local control is proven in the app, the robot's internet traffic is blocked.
 
@@ -138,7 +138,13 @@ The T9's rule applies: two tries, five minutes apart, no resume on low battery, 
 
 Without the cloud there is no live map. In step 7, the map is downloaded once from Xiaomi's cloud, with the owner approving the sign-in, and the hub keeps it. It is served as the hub's [map model](hub.md#map-model) with `live: false`.
 
-- **Map memory.** Map memory (13.5) must be on, so the robot keeps the same map and room ids. The driver reads it and shows a warning when it is off.
+- **The file.** The hub reads the downloaded file from `ROIDMI_MAP_FILE`, or from the state volume, as the [hub service](hub-service.md#roidmi) says, and reads it again when it changes. It decodes the layout under [Formats](#formats): cells are unknown, floor, wall, or a room the map lists, and a room id the map doesn't list counts as floor. The file is inflated to at most 8 MiB.
+- **Map memory.** Map memory (13.5) must be on, so the robot keeps the same map and room ids. The poll reads it. While it is off, or not read yet, the hub leaves out the `map`, `rooms`, `area` and `spot` capabilities and refuses map cleaning, and it logs every change.
+- **Cleaning.** Action 14.1 takes:
+  - for rooms: task 2 with the map id and the room ids;
+  - for an area: task 2 with one four-corner area;
+  - for a spot: task 4 with a 1.6 m square, the size Mi Home draws.
+  The corners go top left, top right, bottom right, bottom left, with y up. Each is a first write, so `ROIDMI_MAP_CLEANING` refuses them until its live try.
 - **Unknown map id.** One test, with the owner's OK, shows what a room clean does with a map id the robot doesn't have. Room cleaning is built on that answer.
 - **Refresh before the block.** The map is downloaded again right before the block (owner's OK), so the hub has the robot's last map.
 - **Stale map.** If the robot remaps later, room ids and coordinates go stale. The way back is to lift the block, download again, then block again. Room merge and split stay out, because they change the map.

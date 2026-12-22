@@ -27,7 +27,7 @@ Both mount the state volume: `lan` writes `phones.json`, and `api` only reads it
 Every call needs `Authorization: Bearer <token>`. A missing, unknown or revoked token gets `401` before anything else, whatever the path. `contract/api/v1/` holds the answers the hub's tests build exactly and the app's tests will read.
 
 - `GET /api/v1/hub`: `{"public_url": ...}`.
-- `GET /api/v1/robots`: Bumper's robots, then the ROIDMI when one is configured, each with `id`, `kind` (`ecovacs`, `roidmi`), `name`, `model`, `online` and `capabilities`: `map`, `rooms`, `area`, `zones`, `schedules`, `dnd`, `consumables`. The ROIDMI has none of them yet. When Bumper doesn't answer, `502` with `unreachable`.
+- `GET /api/v1/robots`: Bumper's robots, then the ROIDMI when one is configured, each with `id`, `kind` (`ecovacs`, `roidmi`), `name`, `model`, `online` and `capabilities`: `map`, `rooms`, `area`, `spot`, `zones`, `schedules`, `dnd`, `consumables`. The ROIDMI lists `map`, `rooms`, `area` and `spot` only while it has its [static map](#roidmi) and map memory is on. When Bumper doesn't answer, `502` with `unreachable`.
 - Any other path: `404` with `unsupported`. A body over 64 KB gets `413`.
 
 ### Robots
@@ -67,14 +67,21 @@ The watcher's pushes carry `robot`, the robot's id.
 
 ### ROIDMI
 
-The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-client) describes. Calls that step 3 doesn't cover get `404` with `unsupported`. That includes the room-name routes, which need the `rooms` capability.
+The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-client) describes. Calls it doesn't cover yet get `404` with `unsupported`. Those include the map routes and the room-name routes while the map capabilities are off.
 
 | Call | Body | Answer |
 |:-----|:-----|:-------|
 | `GET status` | | `roidmi_status.json`; `clean.mode` is `auto`, `rooms` or `other` |
-| `POST clean` | `clean_auto_request.json`; `rooms`, `area` and `spot` get `404` | the status |
+| `POST clean` | `clean_auto_request.json`, `clean_rooms_request.json`, `clean_area_request.json`, or `{"mode": "spot", "spot_mm": [x, y]}` | the status |
 | `POST pause`, `resume`, `stop`, `dock` | | the status |
 | `GET settings`, `PATCH settings` | `roidmi_settings_request.json`, only the keys that change | `roidmi_settings.json` |
+| `GET map` | | the [map model](hub.md#map-model) from the static map, `live` false |
+| `GET positions` | | the dock from the static map; `robot_mm` is null |
+| `PUT rooms/{room}`, `POST room-names` | as for the T9 | the map's names, kept in the hub only |
+
+- **Static map.** The hub reads the map file once downloaded from the cloud, at `ROIDMI_MAP_FILE`, or `roidmi-map.gz` on the state volume, and reads it again when it changes. Rooms are the map's room cells, drawn as cells 4 and up. A room's name is the hub's, or the map's own until the hub has one. The map's no-go zones are listed read-only, with `editable` false. Its deep-clean areas, and no-go kinds whose mapping isn't proven, are left out.
+- **Map memory.** The poll reads map memory (13.5). While it is off, or not read yet, the map capabilities are left out, and the map routes and map cleaning get `404` `unsupported`.
+- **Map cleaning.** `rooms` cleans the map's rooms in the order given. `area` cleans one rectangle. `spot` cleans a 1.6 m square around the point. Each goes to action 14.1 with the map's id. Until `ROIDMI_MAP_CLEANING` is `true`, each gets `409` `refused` and nothing is sent; see [First writes](roidmi.md#first-writes).
 
 - **Values.** `fan` is `off` (mop only), `quiet`, `standard`, `max` or `max_plus`; `mode` is `sweep`, `mop` or `sweep_and_mop`; `water` is `off`, `low`, `medium`, `high` or `ultra`. `mop_attached` and `firmware` are read-only.
 - **Errors.** `refused` and `unreachable` as above. An action or a write whose outcome the robot never confirmed gets `502` `unreachable` with the detail `outcome_unknown`; after an action it carries the status read back, when there is one. An action the robot accepted, whose status can't be read after it, answers `200` with `activity` `unknown` and no readings, so the app doesn't send it again. A call that waits more than 5 s behind another gets `503` with `busy`.
@@ -125,6 +132,8 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `ROIDMI_ID` and `ROIDMI_NAME`, optional: its id in the API, `roidmi` by default, and its name;
   - `ROIDMI_PUSHES`: `true` to send its pushes; anything else, or unset, only logs them;
   - `ROIDMI_RESUME`: `true` to let the hub resume the ROIDMI after an error; anything else, or unset, only logs the check. It stays off until each resume action has passed its live test;
+  - `ROIDMI_MAP_CLEANING`: `true` to send room, area and spot cleaning to the ROIDMI; anything else, or unset, refuses them. It stays off until each has passed its live try;
+  - `ROIDMI_MAP_FILE`, optional: where the ROIDMI's downloaded map file is, for example a mounted Secret or ConfigMap; `roidmi-map.gz` on the state volume by default. The file is the owner's floor plan, so it is never committed;
   - `ROIDMI_FIRMWARE`, optional: the firmware version to use when the robot answers its firmware property (1.4) empty, as some units do. A version the robot reports always wins;
   - `TZ`, required: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` every command carries; `api` gets it through `envFrom`. Without it the pod runs on UTC, and the robot reads its schedules and do not disturb an offset off.
 - Secret `hub-secret`:

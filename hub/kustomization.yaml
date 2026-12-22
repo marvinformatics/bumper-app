@@ -20,4 +20,5 @@ configMapGenerator:
       - names.py
       - miot.py
       - roidmi.py
+      - roidmi_map.py
       - requirements.txt
