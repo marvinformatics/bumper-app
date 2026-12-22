@@ -259,8 +259,16 @@ check, a comeback fault gets its second try, and low battery is skipped in
 both modes, as on the T9. Switching it on needs the owner's live test and
 word.
 
-The static map with room, zone and spot cleaning has started in code. Its
-robot-facing commands sit behind a config flag until the owner's live test.
+The static map with room, area and spot cleaning merged as `7f3bb13`
+([#25](https://github.com/marvinformatics/bumper-app/pull/25)) after two
+reviews. The map decoder matches the reference exactly and refuses malformed
+files safely. It is deployed with no map file and map cleaning off. The
+robot's map memory reads off, so its map capabilities stay hidden.
+
+Pending the owner on 2026-12-22: the first writes, the resume actions needed
+to switch on auto-resume, the room, area and spot tries, and whether to turn
+on the robot's map memory. Turning it on is a robot write; without it the
+robot may rebuild its map each clean.
 
 The first live writes, one try per command read back after each step (a
 whole-house clean started, paused after about 20 s, resumed, stopped and sent
