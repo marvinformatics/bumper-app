@@ -203,8 +203,8 @@ to experiment with the app as well, see what we can capture from it".
   afterwards.
 - The map-upload interception captured nothing: the robot checks the upload
   storage's certificate too, so every upload through the proxy was refused.
-  The redirect is being switched off and the proxy removed, which ends the
-  experiment (2026-12-22).
+  The redirect is off and the proxy removed, which ended the experiment
+  (2026-12-22); the proxy's log is kept privately.
 - A read-only research agent is running: a 45-minute local property watcher
   while the owner uses the app, a miot spec dump, decoding the map format, the
   cloud reads the app makes, the proxy result, and any LAN traffic between the
@@ -260,7 +260,13 @@ tried.
   that start follows it.
 - Pause worked.
 - The robot started a clean the hub did not send, probably the owner's or
-  its own schedule; unconfirmed.
+  its own schedule; unconfirmed. During it the robot hit a fatal main-brush
+  fault and stopped off the dock; the owner is being asked to clear it.
+- Auto-resume met its first real case and correctly decided not to resume:
+  the robot reported a fault state, not a pause. With auto-resume off it only
+  logged that.
+- Missed polls bunch up while the robot cleans or is faulted, also after the
+  map-upload redirect came off.
 - Mi Home may send some commands through Xiaomi's cloud. Any action that is
   cloud only would be lost to the internet block, so the
   [lockdown trial](../plan/master-plan.md) depends on this finding.
@@ -310,7 +316,8 @@ job boundaries; they were folded into the rework for the
 The hub's ROIDMI driver, basic set, merged as `aa8cb57`
 ([#21](https://github.com/marvinformatics/bumper-app/pull/21)) after two
 reviews, and is deployed for reads only, with ROIDMI pushes off. It polls
-every 15 s with no errors. The firmware property is empty on this unit, so
+every 15 s; polls are missed in bunches while the robot cleans or is faulted
+([live test](#live-test-findings)). The firmware property is empty on this unit, so
 the firmware now comes from config for the no-go gate
 ([#23](https://github.com/marvinformatics/bumper-app/pull/23), `fc5eb82`).
 
