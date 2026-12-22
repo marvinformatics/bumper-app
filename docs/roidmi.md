@@ -5,7 +5,7 @@ nav_order: 7
 
 # ROIDMI driver: design
 
-Mostly a design. Step 3 is built: the [miio client](#miio-client), [jobs and pushes](#jobs-and-pushes) without auto-resume, and status, the controls, fan, mode and water, as the [hub service](hub-service.md#roidmi) lists them. None of it has written to the robot yet; see [First writes](#first-writes).
+Mostly a design. Built so far: the [miio client](#miio-client), [jobs and pushes](#jobs-and-pushes), [auto-resume](#auto-resume) behind `ROIDMI_RESUME`, which is off, and status, the controls, fan, mode and water, as the [hub service](hub-service.md#roidmi) lists them. None of it has written to the robot yet; see [First writes](#first-writes).
 
 The [hub](hub.md) drives a ROIDMI EVE, miio model `roidmi.vacuum.v60`, through this driver. Bumper can't host the robot, because it isn't an Ecovacs robot. Once local control is proven in the app, the robot's internet traffic is blocked.
 
@@ -121,15 +121,18 @@ The robot's events go only to the cloud, so the driver polls every 15 seconds. E
 
 The T9's rule applies: two tries, five minutes apart, no resume on low battery, and never on a charging robot. The ROIDMI gets the same `resumed`, `docking`, `not_resumed` and `gave_up` pushes.
 
-- **First, observe.** What state the robot is in after an error is unknown: it may be paused (3), in error (7), or paused on the way home (11). Step 6 starts by recording real errors before the rule is switched on.
-- **The check.** Five minutes after an error, the driver reads the robot:
-  - paused, still in the same job, with the battery at 20% or more: resume (8.5);
-  - paused on the way home: resume going home (8.10);
-  - any other state: `not_resumed`;
-  - charging: left alone.
-- **Unread robot.** A robot that can't be read is read again on the next tick, which doesn't count as a try. After 30 minutes of failed reads it gets `not_resumed`, as on the watcher.
-- **Second try.** The second try is five minutes after the first one, then `gave_up` if the robot is still paused.
-- **First live test.** Neither resume action has been tried on this robot. Each is tried once live, with the owner's OK, before the rule is switched on.
+- **First, observe.** What state the robot is in after an error is unknown: it may be paused (3), in error (7), or paused on the way home (11). While `ROIDMI_RESUME` is off, the check still runs and logs the state it found and what it would have done, with no action and no push. That records real errors before the rule is switched on.
+- **The check.** Five minutes after the job's first non-low-battery fault, the driver reads the robot on its poll:
+  - paused, still in the same job (current task not idle), with the battery at 20% or more: resume (8.5), then `resumed`;
+  - paused on the way home: resume going home (8.10), then `docking`;
+  - paused below 20%: `low_battery`, and no resume;
+  - charging, or moving again: left alone;
+  - any other state: `not_resumed`.
+- **No check** after a low-battery fault, or once the app stopped or docked the robot.
+- **Unread robot.** A robot that can't be read is read again on the next poll, which doesn't count as a try. A reading missing the state, the task, the battery or the charging flag counts as unread. After 30 minutes of failed reads it gets `not_resumed`, as on the watcher.
+- **Second try.** Each try is counted per fault code and checked again five minutes later. A try the robot refused sends no push and still counts. On the third check, a robot still paused gets `gave_up`.
+- **Restarts.** A waiting check is kept in the job's state file, so a restart doesn't lose it.
+- **First live test.** Neither resume action has been tried on this robot. Each is tried once live, with the owner's OK, before `ROIDMI_RESUME` is switched on.
 
 ## Static map
 

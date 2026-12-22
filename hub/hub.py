@@ -50,13 +50,14 @@ def start_roidmi(health, send, state):
         return []
     robot_id = os.environ.get("ROIDMI_ID", "roidmi")
     pushes = os.environ.get("ROIDMI_PUSHES", "false") == "true"
+    resumes = os.environ.get("ROIDMI_RESUME", "false") == "true"
     gate = miot.Gate()
     client = miot.Miio(host, token, miot.MessageIds(os.path.join(state, "roidmi-ids.json")))
-    watch = roidmi.Watch(robot_id, os.path.join(state, "roidmi.json"), send, pushes)
+    watch = roidmi.Watch(robot_id, os.path.join(state, "roidmi.json"), send, pushes, resumes=resumes)
     driver = roidmi.Roidmi(
         robot_id, os.environ.get("ROIDMI_NAME", "ROIDMI EVE"), client, gate, watch, configured_firmware=os.environ.get("ROIDMI_FIRMWARE", "").strip()
     )
-    log.info("ROIDMI %s, pushes %s", robot_id, "on" if pushes else "off")
+    log.info("ROIDMI %s, pushes %s, auto-resume %s", robot_id, "on" if pushes else "off", "on" if resumes else "off")
 
     def run():
         try:
