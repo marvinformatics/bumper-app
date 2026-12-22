@@ -27,6 +27,7 @@ sources:
   - owner dialog 2026-12-22 "Yes, I'll be there"
   - owner 2026-12-22 "There is a scheduled clean at [a morning hour] I think"
   - owner dialog 2026-12-22 "Test now, before [the scheduled clean]"
+  - owner dialog 2026-12-22 "Try locate, then [another action id] (Recommended)"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -101,7 +102,8 @@ you start". The status values and the hour are left out.
 ## Reason
 
 The robot is not Ecovacs, so Bumper cannot host it; a local miio bridge can.
-The read-only check proved that local control works. The owner wants it
+The read-only check proved that local reads work; local actions are an open
+finding ([live test](#live-test-findings)). The owner wants it
 controlled from this app and kept off the internet, accepting the loss of Mi
 Home and its map.
 
@@ -229,6 +231,21 @@ recorded here. Nothing was written to the robot.
 - One read-only local status query over miio worked straight from the LAN.
   It returned battery, state (charging), no faults, fan speed, and the last
   clean's time and area. Nothing else was sent to the robot.
+
+## Live test findings
+
+Open finding, 2026-12-22: local actions are unproven, possibly cloud only.
+
+- A property write works over local miio: map memory was turned on that way.
+- Reads and settings work over Wi-Fi.
+- The start action, sent in the plugin's own format, got no reply and no
+  effect, twice. The robot stayed docked and unchanged.
+- Mi Home may send its commands through Xiaomi's cloud. If actions are cloud
+  only, the internet block would cost them, so the
+  [lockdown trial](../plan/master-plan.md) depends on this finding.
+
+Dialog 2026-12-22, asked to try two more small actions while the owner
+watches: "Try locate, then [another action id] (Recommended)".
 
 ## Replaced
 
