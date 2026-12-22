@@ -23,6 +23,9 @@ sources:
   - owner dialog 2026-12-21 "Tomorrow, from [a morning hour] local time, confirm before you start"
   - owner dialog 2026-12-22 "[a morning hour] today (Recommended)"
   - owner dialog 2026-12-22 "Resume tests (Recommended), Turn on map memory (Recommended), Room/area/spot tries"
+  - owner dialog 2026-12-22 "Old map only"
+  - owner dialog 2026-12-22 "Yes, I'll be there"
+  - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -274,6 +277,20 @@ session today runs the first writes, the resume actions needed to switch on
 auto-resume, turning on the robot's map memory (an owner-approved robot
 write; without it the robot may rebuild its map each clean), and the room,
 area and spot tries. It starts after a final go from the owner just before.
+
+Asked how to get a map that matches the robot, since yesterday's download was
+saved with map memory off: "Old map only". So there is no Xiaomi sign-in
+today; the room tries use the old map, and a room id the robot no longer
+knows counts as the unknown-map-id test. Asked whether someone will be home
+with the floor clear and Mi Home open to watch the whole-house clean: "Yes,
+I'll be there".
+
+Manager decisions, not owner orders: map memory is turned on before the first
+clean; the pause action is allowed, since the earlier rule covers reading one
+status property, not the action. The fix that reads the robot's mop-attached
+value as 0 or 1 as well as a bool merged as `0504fd3`
+([#26](https://github.com/marvinformatics/bumper-app/pull/26)) on the
+manager's own review.
 
 The first live writes, one try per command read back after each step (a
 whole-house clean started, paused after about 20 s, resumed, stopped and sent

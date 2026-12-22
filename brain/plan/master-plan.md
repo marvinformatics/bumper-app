@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Master plan
-updated: 2026-12-21
+updated: 2026-12-22
 sources:
   - https://github.com/marvinformatics/bumper-app/pull/3
   - owner dialog 2026-12-20 "Pre-release after review fixes (Recommended)"
@@ -74,7 +74,7 @@ only API, installed on the phone through Obtainium
 | Hub follow-up: clean up an orphan phone after a refused pairing, and the ROIDMI firmware override for the no-go gate ([decision](../decisions/single-gateway.md)) | done 2026-12-21: merged as `fc5eb82` and deployed; the firmware comes from config because the robot's property is empty | [#23](https://github.com/marvinformatics/bumper-app/pull/23) |
 | Hub step 6: ROIDMI auto-resume, the T9's rule ([decision](../decisions/roidmi-feasibility.md)) | merged 2026-12-21 as `617a4b4` after two reviews, deployed with auto-resume and pushes off, only logging what it would do; an app stop always wins over a pending resume, recovery cancels the check, a comeback fault gets its second try, low battery is skipped in both modes as on the T9; switching it on needs the owner's live test and word | [#24](https://github.com/marvinformatics/bumper-app/pull/24) |
 | Hub step 7: ROIDMI static map and room, area and spot cleaning ([decision](../decisions/roidmi-feasibility.md)) | merged 2026-12-21 as `7f3bb13` after two reviews; the map decoder matches the reference exactly and refuses malformed files safely; deployed with no map file and map cleaning off; the robot's map memory reads off, so its map capabilities stay hidden | [#25](https://github.com/marvinformatics/bumper-app/pull/25) |
-| ROIDMI live tests with the owner: the first writes, the resume actions needed to switch on auto-resume, the room, area and spot tries, and whether to turn on the robot's map memory, a robot write without which it may rebuild its map each clean ([decision](../decisions/roidmi-feasibility.md)) | set for 2026-12-22 at [a morning hour], after a final go from the owner; all three extras approved, map memory turned on in it | |
+| ROIDMI live tests with the owner: the first writes, the resume actions needed to switch on auto-resume, the room, area and spot tries, and whether to turn on the robot's map memory, a robot write without which it may rebuild its map each clean ([decision](../decisions/roidmi-feasibility.md)) | set for 2026-12-22 at [a morning hour], after a final go from the owner; all three extras approved, map memory turned on before the first clean (manager call); the owner watches at home; room tries on the old map, no Xiaomi sign-in, a stale room id as the unknown-map-id test; the mop-attached read fix merged as `0504fd3` on the manager's review | [#26](https://github.com/marvinformatics/bumper-app/pull/26) |
 | Hub step 8: ROIDMI no-go zones and walls ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
 | Hub step 9: ROIDMI schedules, do-not-disturb, consumables and settings ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
 | Hub step 10: a ROIDMI cleaning log kept by the hub ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
