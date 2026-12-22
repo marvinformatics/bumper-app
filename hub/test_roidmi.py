@@ -1034,6 +1034,16 @@ class ApiTest(unittest.TestCase):
                 self.assertEqual((status, answer["error"]), (404, "unsupported"))
         self.assertEqual(self.names.get("roidmi-1", "mid-1"), {})
 
+    def test_given_a_corrupt_map_file_when_robots_are_listed_then_both_are_without_the_roidmis_map(self):
+        self.build(Harness(self, map_file=b"\x1f\x8b" + bytes(range(64)), names=self.names))
+        self.harness.watch.tick(self.harness.driver, self.harness.gate)
+
+        with self.assertLogs("hub.roidmi", "ERROR"):
+            status, body = self.call("GET", "/api/v1/robots")
+
+        self.assertEqual((status, [(r["id"], r["capabilities"]) for r in body["robots"]][1]), (200, ("roidmi-1", [])))
+        self.assertEqual(self.call("GET", "/api/v1/robots/roidmi-1/map")[0], 404)
+
     def test_given_the_roidmi_with_its_map_when_a_room_is_renamed_then_kept_in_the_hub_and_nothing_sent(self):
         self.build(Harness(self, map_file=synthetic(), names=self.names))
         self.harness.watch.tick(self.harness.driver, self.harness.gate)

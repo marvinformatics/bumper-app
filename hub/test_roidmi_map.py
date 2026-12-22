@@ -26,6 +26,22 @@ EXPECTED = {
 }
 
 
+PLAIN = synthetic(compress=False)
+CORRUPT = {
+    "not gzip inside": b"\x1f\x8b" + bytes(range(64)),
+    "bad crc": synthetic()[:-8] + bytes(8),
+    "resolution true": synthetic({"resolution": True}),
+    "resolution huge": synthetic({"resolution": 1e308}),
+    "origin huge": synthetic({"x_min": 1e300}),
+    "origin nan": synthetic({"x_min": float("nan")}),
+    "origin past float": gzip.compress(PLAIN.replace(b'"x_min": -1.0', b'"x_min": 1e400')),
+    "dock inf": synthetic({"chargeHandlePos": [float("inf"), 1]}),
+    "unused nan": synthetic({"posPhi": float("nan")}),
+    "unused past float": gzip.compress(PLAIN.replace(b'"posX": -900', b'"posX": 1e400')),
+    "corner nan": synthetic({"area": [{"id": 1, "active": "forbid", "forbidType": "all", "vertexs": [[float("nan"), 0]] * 4}]}),
+}
+
+
 class DecodeTest(unittest.TestCase):
     def test_given_a_map_file_when_decoded_then_the_neutral_map_with_rooms_as_cells_4_and_up(self):
         with self.assertLogs("hub.roidmi", "INFO") as logs:
@@ -50,6 +66,7 @@ class DecodeTest(unittest.TestCase):
             "no header": gzip.compress(b"\x01\x00"),
             "cut off": synthetic()[:-12],
             "gzip trailer cut off": synthetic()[:-4],
+            **CORRUPT,
         }
         for why, data in broken.items():
             with self.subTest(why=why), self.assertRaises(roidmi_map.MapError):
@@ -64,6 +81,13 @@ class DecodeTest(unittest.TestCase):
             with self.subTest(corners=corners), self.assertLogs("hub.roidmi", "INFO"):
                 found = roidmi_map.decode(synthetic({"area": [{"id": 10, "active": "forbid", "forbidType": "all", "vertexs": corners}]}))
             self.assertEqual(found["zones"], [])
+
+    def test_given_room_and_zone_lists_of_the_wrong_type_when_decoded_then_left_out_not_failed(self):
+        found = roidmi_map.decode(synthetic({"autoAreaValue": 5, "area": [{"id": 1, "active": "forbid", "forbidType": "all", "vertexs": 7}]}))
+        named = roidmi_map.decode(synthetic({"autoAreaValue": [{"id": 1, "name": None}]}))
+
+        self.assertEqual((found["rooms"], found["zones"], base64.b64decode(found["cells"])), ([], [], bytes([2, 1, 1, 1, 2, 1, 1, 1, 0, 1, 1, 0])))
+        self.assertEqual([(r["id"], r["name"]) for r in named["rooms"]], [("1", "")])
 
     def test_given_no_zone_list_when_decoded_then_no_zones(self):
         for area in ("none", None):
@@ -103,10 +127,13 @@ class StaticMapTest(unittest.TestCase):
         with self.assertLogs("hub.roidmi", "ERROR"):
             self.assertIsNone(self.underTest.load())
 
-    def test_given_a_good_map_replaced_by_a_bad_one_when_loaded_then_none(self):
-        self.write(synthetic(), 1)
-        self.assertIsNotNone(self.underTest.load())
-        self.write(b"not a map", 2)
+    def test_given_a_good_map_replaced_by_a_bad_one_when_loaded_then_none_and_not_the_old_map(self):
+        for bad in (b"not a map", *CORRUPT.values()):
+            with self.subTest(bad=bad[:12]):
+                self.write(synthetic(), 1)
+                self.assertIsNotNone(self.underTest.load())
+                self.write(bad, 2)
 
-        with self.assertLogs("hub.roidmi", "ERROR"):
-            self.assertIsNone(self.underTest.load())
+                with self.assertLogs("hub.roidmi", "ERROR"):
+                    self.assertIsNone(self.underTest.load())
+                self.assertIsNone(self.underTest.load())

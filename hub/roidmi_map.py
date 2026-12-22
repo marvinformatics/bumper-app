@@ -3,6 +3,7 @@
 import base64
 import json
 import logging
+import math
 import os
 import struct
 import threading
@@ -16,6 +17,7 @@ HEADER = 16
 SIZE_LIMIT = 8 << 20
 UNKNOWN, FLOOR, WALL, FIRST_ROOM = 0, 1, 2, 4
 ROOM_IDS = range(1, 63)
+ORIGIN_LIMIT_M = 1000
 ZONE_KINDS = {"all": "no_go"}
 
 
@@ -37,8 +39,27 @@ def _int(value):
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _real(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _list(value):
+    return value if isinstance(value, list) else []
+
+
+def _number(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise MapError(f"the map holds a number out of range: {text}")
+    return value
+
+
+def _constant(text):
+    raise MapError(f"the map holds {text}, not a number")
+
+
 def _point(value):
-    if isinstance(value, list) and len(value) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+    if isinstance(value, list) and len(value) == 2 and all(map(_real, value)):
         return [round(value[0]), round(value[1])]
     return None
 
@@ -53,12 +74,23 @@ def _cell(byte, rooms):
 
 
 def decode(data):
+    try:
+        return _decode(data)
+    except MapError:
+        raise
+    except (zlib.error, struct.error, TypeError, ValueError, OverflowError, AttributeError, KeyError) as e:
+        raise MapError(f"the map can't be decoded: {type(e).__name__}: {e}") from e
+
+
+def _decode(data):
     raw = _inflate(data)
     if len(raw) < HEADER:
         raise MapError("the map has no header")
     count = struct.unpack_from("<I", raw)[0]
     try:
-        info = json.loads(raw[HEADER + count :])
+        info = json.loads(raw[HEADER + count :], parse_float=_number, parse_constant=_constant)
+    except MapError:
+        raise
     except ValueError as e:
         raise MapError(f"the map's trailer isn't JSON: {e}") from e
     if isinstance(info, dict) and isinstance(info.get("data"), dict):
@@ -67,15 +99,15 @@ def decode(data):
         raise MapError("the map's trailer isn't a JSON object")
     width, height, mid = _int(info.get("width")), _int(info.get("height")), _int(info.get("mapId"))
     numbers = [info.get(k) for k in ("x_min", "y_min", "resolution")]
-    if not width or not height or width * height != count or mid is None or not all(isinstance(n, (int, float)) for n in numbers):
+    if not width or not height or width * height != count or mid is None or not all(map(_real, numbers)):
         raise MapError("the map's size, id, origin or resolution doesn't fit its cells")
     x_min, y_min, resolution = numbers
+    if not 0.001 <= resolution <= 1 or max(abs(x_min), abs(y_min)) > ORIGIN_LIMIT_M:
+        raise MapError("the map's resolution or origin is out of range")
     cell_mm = round(resolution * 1000)
-    if cell_mm <= 0:
-        raise MapError("the map's resolution isn't positive")
     cells = raw[HEADER : HEADER + count]
     listed = {}
-    for area in info.get("autoAreaValue") or []:
+    for area in _list(info.get("autoAreaValue")):
         room = _int(area.get("id")) if isinstance(area, dict) else None
         if room in ROOM_IDS:
             listed[room] = area.get("name") if isinstance(area.get("name"), str) else ""
@@ -116,11 +148,11 @@ def decode(data):
 
 def _zones(areas):
     zones = []
-    for area in areas if isinstance(areas, list) else []:
+    for area in _list(areas):
         if not isinstance(area, dict) or area.get("active") != "forbid":
             continue
         kind = ZONE_KINDS.get(area.get("forbidType"))
-        corners = [_point(v) for v in area.get("vertexs") or []]
+        corners = [_point(v) for v in _list(area.get("vertexs"))]
         if kind is None or len(corners) != 4 or None in corners:
             log.info("map zone %s left out: kind %s or its corners aren't known", area.get("id"), area.get("forbidType"))
             continue
@@ -146,11 +178,11 @@ class StaticMap:
             seen = (stat.st_mtime_ns, stat.st_size)
             if seen != self._seen:
                 self._seen = seen
+                self._map = None
                 try:
                     with open(self._path, "rb") as f:
                         self._map = decode(f.read(SIZE_LIMIT + 1))
                     log.info("static map %s loaded, %d rooms", self._map["map"], len(self._map["rooms"]))
                 except (OSError, MapError) as e:
                     log.error("the static map can't be read, so the map is left out: %s", e)
-                    self._map = None
             return self._map
