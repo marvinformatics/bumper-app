@@ -37,7 +37,7 @@ def docked():
         (2, 8): 0,
         (3, 1): 100,
         (3, 2): 1,
-        (8, 1): False,
+        (8, 1): 0,
         (8, 7): 0,
         (8, 8): "never-read",
         (8, 11): 0,
@@ -300,6 +300,12 @@ class SettingsTest(unittest.TestCase):
 
     def test_given_the_robots_settings_when_read_then_matches_the_contract(self):
         self.assertEqual(self.harness.driver.settings(), contract("roidmi_settings"))
+
+    def test_given_the_mop_as_the_robots_int_or_a_bool_when_read_then_attached_only_for_1_or_true(self):
+        for value, attached in ((1, True), (0, False), (True, True), (False, False), (2, False), ("1", False), (None, False)):
+            with self.subTest(value=value):
+                self.harness.robot.props[(8, 1)] = value
+                self.assertIs(self.harness.driver.settings()["mop_attached"], attached)
 
     def test_given_a_patch_when_sent_then_one_write_each_and_the_settings_read_back(self):
         answer = self.harness.driver.patch_settings(contract("roidmi_settings_request"))

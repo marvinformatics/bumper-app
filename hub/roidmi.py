@@ -290,7 +290,7 @@ class Roidmi:
             "fan": _choice(FANS, reading["fan"]),
             "mode": _choice(MODES, reading["mode"]),
             "water": _choice(WATERS, reading["water"]),
-            "mop_attached": reading["mop"] is True,
+            "mop_attached": reading["mop"] in (1, True),
             "firmware": self.firmware,
         }
 
