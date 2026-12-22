@@ -55,13 +55,14 @@ def effects():
         (14, 1): start,
         (8, 8): lambda p: p.update({(2, 1): roidmi.PAUSED}),
         (8, 5): lambda p: p.update({(2, 1): roidmi.CLEANING}),
+        (8, 10): lambda p: p.update({(2, 1): roidmi.RETURNING}),
         (2, 2): stop,
         (3, 1): lambda p: p.update({(2, 1): roidmi.RETURNING}),
     }
 
 
 class Harness:
-    def __init__(self, test, props=None):
+    def __init__(self, test, props=None, clock=lambda: NOW, resumes=False):
         self.robot = FakeRoidmi(docked() if props is None else props)
         self.robot.effects = effects()
         test.addCleanup(self.robot.close)
@@ -72,7 +73,7 @@ class Harness:
         self.gate = miot.Gate(wait=1.0)
         self.client = miot.Miio("127.0.0.1", TOKEN, miot.MessageIds(Path(directory.name) / "ids.json"), port=self.robot.port, clock=self.robot.clock)
         test.addCleanup(self.client.close)
-        self.watch = roidmi.Watch("roidmi-1", self.state, self.pushes.append, True, clock=lambda: NOW)
+        self.watch = roidmi.Watch("roidmi-1", self.state, self.pushes.append, True, clock=clock, resumes=resumes)
         self.driver = roidmi.Roidmi("roidmi-1", "ROIDMI 1", self.client, self.gate, self.watch, clock=lambda: NOW)
 
     def actions(self):
@@ -558,6 +559,294 @@ class WatchTest(unittest.TestCase):
         self.assertEqual((len(beats), len(harness.robot.sent("get_properties"))), (2, 2))
 
 
+class ResumeTest(unittest.TestCase):
+    def setUp(self):
+        self.now = NOW
+        self.harness = self.robot(resumes=True)
+        self.underTest = self.harness.watch
+        self.poll()
+
+    def robot(self, resumes):
+        return Harness(self, {**docked(), (2, 1): roidmi.CLEANING, (3, 1): 80, (3, 2): 2, (14, 1): 1}, clock=lambda: self.now, resumes=resumes)
+
+    def poll(self, after=roidmi.POLL_SECONDS, props=None):
+        self.now += after
+        self.harness.robot.props.update(props or {})
+        self.underTest.tick(self.harness.driver, self.harness.gate)
+
+    def stuck(self, state=roidmi.PAUSED, code=20, battery=80):
+        self.poll(props={(2, 1): state, (2, 2): code, (3, 1): battery})
+
+    def later(self, props=None):
+        self.poll(roidmi.RESUME_DELAY, props)
+
+    def pushed(self):
+        return [m["message"]["data"]["type"] for m in self.harness.pushes]
+
+    def test_given_a_robot_paused_in_its_job_when_five_minutes_pass_after_the_error_then_resumed_with_a_push(self):
+        self.stuck()
+        self.poll(roidmi.RESUME_DELAY - roidmi.POLL_SECONDS)
+        self.assertEqual(self.harness.actions(), [])
+
+        self.poll()
+        self.poll(props={(2, 1): roidmi.PAUSED})
+
+        self.assertEqual(self.harness.actions(), [(8, 5, [])])
+        self.assertEqual(self.pushed(), ["error", "resumed"])
+        resumed = self.harness.pushes[-1]["message"]["data"]
+        self.assertEqual((resumed["code"], resumed["try"], resumed["tries"], resumed["job"]), ("20", "1", "2", str(NOW + 15)))
+
+    def test_given_a_robot_paused_on_the_way_home_when_checked_then_it_resumes_going_home(self):
+        self.stuck(roidmi.RETURN_PAUSED)
+
+        self.later()
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([(8, 10, [])], ["error", "docking"]))
+
+    def test_given_a_battery_under_20_on_the_way_home_when_checked_then_low_battery_and_no_resume(self):
+        self.stuck(roidmi.RETURN_PAUSED, battery=roidmi.MIN_BATTERY - 1)
+
+        self.later()
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error", "low_battery"]))
+
+    def test_given_the_same_fault_back_after_a_recovery_when_checked_then_its_second_try_and_then_gave_up(self):
+        self.stuck()
+        self.later()
+        self.later({(2, 1): roidmi.CLEANING})
+
+        self.poll(props={(2, 1): roidmi.PAUSED})
+        for _ in range(3):
+            self.later({(2, 1): roidmi.PAUSED})
+
+        self.assertEqual(self.harness.actions(), [(8, 5, [])] * 2)
+        self.assertEqual(self.pushed(), ["error", "resumed", "resumed", "gave_up"])
+        self.assertEqual(self.harness.pushes[2]["message"]["data"]["try"], "2")
+
+    def test_given_a_second_fault_while_a_check_waits_when_the_first_is_due_then_resumed_on_time(self):
+        self.stuck()
+        self.poll(roidmi.RESUME_DELAY // 2, {(2, 2): 3})
+
+        self.poll(roidmi.RESUME_DELAY // 2)
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([(8, 5, [])], ["error", "error", "resumed"]))
+        self.assertEqual(self.harness.pushes[-1]["message"]["data"]["code"], "20")
+
+    def test_given_a_recovery_then_a_pause_from_the_user_when_the_check_was_due_then_no_resume(self):
+        self.stuck()
+        self.poll(props={(2, 1): roidmi.CLEANING, (2, 2): 0})
+
+        self.poll(props={(2, 1): roidmi.PAUSED})
+        self.later()
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error"]))
+
+    def test_given_the_robot_moving_or_charging_before_the_check_when_paused_again_then_the_wait_starts_again(self):
+        for recovery in ({(2, 1): roidmi.CLEANING}, {(2, 1): roidmi.RETURNING}, {(2, 1): roidmi.FULL}, {(2, 1): roidmi.PAUSED, (3, 2): 1}):
+            with self.subTest(recovery=recovery):
+                self.setUp()
+                self.stuck()
+                self.poll(roidmi.RESUME_DELAY - roidmi.POLL_SECONDS, recovery)
+
+                self.poll(props={(2, 1): roidmi.PAUSED, (3, 2): 2})
+                self.assertEqual(self.harness.actions(), [])
+                self.later()
+
+                self.assertEqual(self.harness.actions(), [(8, 5, [])])
+
+    def test_given_an_unread_check_then_a_good_read_when_a_later_poll_fails_then_the_unread_time_starts_again(self):
+        self.stuck()
+        self.harness.robot.script = [drop]
+        with self.assertLogs("hub.roidmi", "INFO"):
+            self.later()
+        self.poll(roidmi.UNREAD_LIMIT - roidmi.RESUME_DELAY, {(2, 1): roidmi.PAUSED})
+        self.harness.robot.script = [drop]
+
+        with self.assertLogs("hub.roidmi", "INFO"):
+            self.later({(2, 1): roidmi.PAUSED})
+
+        self.assertEqual(self.pushed(), ["error", "resumed"])
+
+    def test_given_a_stop_from_the_app_between_the_check_and_the_send_when_resuming_then_the_resume_isnt_sent(self):
+        self.stuck()
+        decide = self.underTest.check
+
+        def stop_after_deciding(reading):
+            decided = decide(reading)
+            self.harness.driver.control("stop")
+            return decided
+
+        self.underTest.check = stop_after_deciding
+        with self.assertLogs("hub.roidmi", "INFO"):
+            self.later()
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([(2, 2, [])], ["error"]))
+
+    def test_given_a_stop_or_dock_from_the_app_when_sent_then_the_job_is_marked_while_the_gate_is_held(self):
+        for action in ("stop", "dock"):
+            with self.subTest(action=action):
+                held = []
+                with mock.patch.object(self.underTest, "stopped_by_app", lambda: held.append(self.harness.gate._lock.locked())):
+                    self.harness.driver.control(action)
+                self.assertEqual(held, [True])
+
+    def test_given_resume_on_and_pushes_off_when_checked_then_the_robot_resumes_and_nothing_is_pushed(self):
+        self.underTest._pushes = False
+        self.stuck()
+
+        with self.assertLogs("hub.roidmi", "INFO") as logs:
+            self.later()
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([(8, 5, [])], []))
+        self.assertTrue(any("push resumed not sent, ROIDMI_PUSHES is off" in line for line in logs.output))
+
+    def test_given_a_robot_still_paused_after_each_try_when_checked_then_two_tries_and_gave_up(self):
+        self.stuck()
+
+        for _ in range(4):
+            self.later({(2, 1): roidmi.PAUSED})
+
+        self.assertEqual(self.harness.actions(), [(8, 5, [])] * 2)
+        self.assertEqual(self.pushed(), ["error", "resumed", "resumed", "gave_up"])
+
+    def test_given_a_robot_moving_after_the_first_try_when_checked_then_nothing_more(self):
+        self.stuck()
+        self.later()
+
+        self.later()
+        self.later({(2, 1): roidmi.PAUSED})
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([(8, 5, [])], ["error", "resumed"]))
+
+    def test_given_a_battery_under_20_when_checked_then_low_battery_and_no_resume(self):
+        self.stuck(battery=roidmi.MIN_BATTERY - 1)
+
+        self.later()
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error", "low_battery"]))
+        self.assertEqual(self.harness.pushes[-1]["message"]["data"]["battery"], "19")
+
+    def test_given_a_robot_charging_or_moving_again_when_checked_then_left_alone(self):
+        for props in ({(2, 1): roidmi.CHARGING, (3, 2): 1}, {(2, 1): roidmi.PAUSED, (3, 2): 1}, {(2, 1): roidmi.CLEANING}, {(2, 1): roidmi.RETURNING}):
+            with self.subTest(props=props):
+                self.setUp()
+                self.stuck()
+
+                self.later(props)
+                self.later({(2, 1): roidmi.PAUSED, (3, 2): 2})
+
+                self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error"]))
+
+    def test_given_a_robot_neither_paused_nor_moving_when_checked_then_not_resumed(self):
+        for props in ({(2, 1): roidmi.FAULT}, {(2, 1): roidmi.IDLE}, {(2, 1): roidmi.PAUSED, (14, 1): 0}):
+            with self.subTest(props=props):
+                self.setUp()
+                self.stuck()
+
+                self.later(props)
+
+                self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error", "not_resumed"]))
+
+    def test_given_a_low_battery_error_when_checked_then_no_resume(self):
+        self.stuck(code=1)
+
+        self.later()
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([], ["low_battery"]))
+
+    def test_given_a_stop_from_the_app_before_or_after_the_error_when_checked_then_no_resume(self):
+        for stop_first in (True, False):
+            with self.subTest(stop_first=stop_first):
+                self.setUp()
+                if stop_first:
+                    self.underTest.stopped_by_app()
+                self.stuck()
+                if not stop_first:
+                    self.underTest.stopped_by_app()
+
+                self.later()
+
+                self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error"]))
+
+    def test_given_a_failed_poll_when_the_check_is_due_then_checked_on_the_next_poll_without_a_try(self):
+        self.stuck()
+        self.harness.robot.script = [drop]
+        with self.assertLogs("hub.roidmi", "INFO"):
+            self.later()
+        self.assertEqual(self.harness.actions(), [])
+
+        self.poll(props={(2, 1): roidmi.PAUSED})
+        for _ in range(2):
+            self.later({(2, 1): roidmi.PAUSED})
+
+        self.assertEqual(self.pushed(), ["error", "resumed", "resumed", "gave_up"])
+
+    def test_given_a_robot_unread_for_30_minutes_when_polled_then_not_resumed(self):
+        self.stuck()
+        self.harness.robot.script = [drop] * 3
+        with self.assertLogs("hub.roidmi", "INFO"):
+            self.later()
+            self.poll(roidmi.UNREAD_LIMIT - 1)
+            self.assertEqual(self.pushed(), ["error"])
+
+            self.poll(1)
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error", "not_resumed"]))
+
+    def test_given_a_reading_without_the_battery_when_checked_then_it_counts_as_unread(self):
+        self.stuck()
+        self.now += roidmi.RESUME_DELAY
+
+        result = self.underTest.check({"state": roidmi.PAUSED, "task": 1, "battery": None, "error": 20, "charging": 2})
+
+        self.assertEqual(result, ([], None))
+
+    def test_given_the_error_unread_when_the_check_is_due_then_the_poll_is_left_out_of_the_check_too(self):
+        self.stuck()
+        del self.harness.robot.props[(2, 2)]
+
+        with self.assertLogs("hub.roidmi", "INFO"):
+            self.later({(2, 1): roidmi.IDLE})
+        self.harness.robot.props[(2, 2)] = 20
+        self.poll(props={(2, 1): roidmi.PAUSED})
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([(8, 5, [])], ["error", "resumed"]))
+
+    def test_given_a_refused_resume_when_checked_then_no_push_and_tried_again_five_minutes_later(self):
+        self.stuck()
+        self.harness.robot.script = [lambda request: [None], error(-5001, "bad")]
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            self.later()
+
+        self.later({(2, 1): roidmi.PAUSED})
+
+        self.assertEqual((len(self.harness.actions()), self.pushed()), (2, ["error", "resumed"]))
+        self.assertEqual(self.harness.pushes[-1]["message"]["data"]["try"], "2")
+
+    def test_given_a_restart_while_a_check_waits_when_due_then_it_still_resumes(self):
+        self.stuck()
+        self.underTest = roidmi.Watch("roidmi-1", self.harness.state, self.harness.pushes.append, True, clock=lambda: self.now, resumes=True)
+
+        self.later()
+
+        self.assertEqual(self.harness.actions(), [(8, 5, [])])
+
+    def test_given_auto_resume_off_when_checked_then_only_logged(self):
+        for props, line in (({}, "would resume after error 20"), ({(2, 1): roidmi.FAULT}, "not_resumed isn't sent")):
+            with self.subTest(props=props):
+                self.harness = self.robot(resumes=False)
+                self.underTest = self.harness.watch
+                self.poll()
+                self.stuck()
+
+                with self.assertLogs("hub.roidmi", "INFO") as logs:
+                    self.later(props)
+                    self.later({(2, 1): roidmi.PAUSED})
+
+                self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error"]))
+                self.assertTrue(any(line in entry for entry in logs.output))
+
+
 class ApiTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -616,7 +905,7 @@ class StartTest(unittest.TestCase):
 
     def start(self, **env):
         with mock.patch.dict(os.environ, {"ROIDMI_TOKEN_FILE": str(self.token_file), **env}, clear=False):
-            for key in ("ROIDMI_HOST", "ROIDMI_ID", "ROIDMI_PUSHES"):
+            for key in ("ROIDMI_HOST", "ROIDMI_ID", "ROIDMI_PUSHES", "ROIDMI_RESUME"):
                 if key not in env:
                     os.environ.pop(key, None)
             return hub.start_roidmi(mock.Mock(), lambda m: None, self.directory.name)
@@ -629,7 +918,7 @@ class StartTest(unittest.TestCase):
 
         self.assertEqual([r.id for r in robots], ["roidmi-7"])
         self.started.return_value.start.assert_called_once_with()
-        self.assertIn("pushes off", logs.output[-1])
+        self.assertIn("pushes off, auto-resume off", logs.output[-1])
         self.assertFalse([line for line in logs.output if TOKEN in line])
 
     def test_given_pushes_on_when_started_then_the_watch_sends(self):
@@ -639,6 +928,15 @@ class StartTest(unittest.TestCase):
             self.start(ROIDMI_HOST="127.0.0.1", ROIDMI_PUSHES="true")
 
         self.assertIn("pushes on", logs.output[-1])
+
+    def test_given_auto_resume_on_when_started_then_the_watch_resumes(self):
+        self.token_file.write_text(TOKEN)
+
+        with mock.patch("hub.roidmi.Watch") as watch, self.assertLogs("hub", "INFO") as logs:
+            self.start(ROIDMI_HOST="127.0.0.1", ROIDMI_RESUME="true")
+
+        self.assertTrue(watch.call_args.kwargs["resumes"])
+        self.assertIn("auto-resume on", logs.output[-1])
 
     def test_given_no_address_or_no_token_or_a_bad_token_when_started_then_no_roidmi(self):
         for env, token in (({}, TOKEN), ({"ROIDMI_HOST": "127.0.0.1"}, None), ({"ROIDMI_HOST": "127.0.0.1"}, "not-a-token"), ({"ROIDMI_HOST": "127.0.0.1"}, TOKEN[:30])):

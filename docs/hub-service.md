@@ -82,6 +82,7 @@ The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-
 - **Listing.** When Bumper doesn't answer, `GET /api/v1/robots` still lists the ROIDMI, and leaves the Ecovacs robots out.
 - **Online.** The robot is online while its last poll answered within a minute.
 - **Pushes.** `finished`, `error` and `low_battery` carry `robot` and go out only while `ROIDMI_PUSHES` is `true`; otherwise each is only logged.
+- **Auto-resume.** Five minutes after an error the hub checks the robot, as the [ROIDMI driver](roidmi.md#auto-resume) describes. While `ROIDMI_RESUME` is off, the hub only logs what it would have done and sends no action or push.
 
 ## Pairing and phones
 
@@ -123,6 +124,7 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `ROIDMI_HOST`, optional: the ROIDMI's LAN address. Without it, or without its token, the hub runs without the ROIDMI;
   - `ROIDMI_ID` and `ROIDMI_NAME`, optional: its id in the API, `roidmi` by default, and its name;
   - `ROIDMI_PUSHES`: `true` to send its pushes; anything else, or unset, only logs them;
+  - `ROIDMI_RESUME`: `true` to let the hub resume the ROIDMI after an error; anything else, or unset, only logs the check. It stays off until each resume action has passed its live test;
   - `ROIDMI_FIRMWARE`, optional: the firmware version to use when the robot answers its firmware property (1.4) empty, as some units do. A version the robot reports always wins;
   - `TZ`, required: the robot's time zone, such as `Europe/Lisbon`, for the `tzm` every command carries; `api` gets it through `envFrom`. Without it the pod runs on UTC, and the robot reads its schedules and do not disturb an offset off.
 - Secret `hub-secret`:
