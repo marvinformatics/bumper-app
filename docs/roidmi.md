@@ -122,15 +122,15 @@ The robot's events go only to the cloud, so the driver polls every 15 seconds. E
 The T9's rule applies: two tries, five minutes apart, no resume on low battery, and never on a charging robot. The ROIDMI gets the same `resumed`, `docking`, `not_resumed` and `gave_up` pushes.
 
 - **First, observe.** What state the robot is in after an error is unknown: it may be paused (3), in error (7), or paused on the way home (11). While `ROIDMI_RESUME` is off, the check still runs and logs the state it found and what it would have done, with no action and no push. That records real errors before the rule is switched on.
-- **The check.** Five minutes after the job's first non-low-battery fault, the driver reads the robot on its poll:
-  - paused, still in the same job (current task not idle), with the battery at 20% or more: resume (8.5), then `resumed`;
+- **The check.** A fault arms a check five minutes later; a second fault while one waits doesn't move it. At the check, the driver reads the robot on its poll:
+  - paused below 20%, whether cleaning or on the way home: `low_battery`, and no resume, as on the T9;
+  - paused, still in the same job (current task not idle): resume (8.5), then `resumed`;
   - paused on the way home: resume going home (8.10), then `docking`;
-  - paused below 20%: `low_battery`, and no resume;
-  - charging, or moving again: left alone;
   - any other state: `not_resumed`.
-- **No check** after a low-battery fault, or once the app stopped or docked the robot.
-- **Unread robot.** A robot that can't be read is read again on the next poll, which doesn't count as a try. A reading missing the state, the task, the battery or the charging flag counts as unread. After 30 minutes of failed reads it gets `not_resumed`, as on the watcher.
-- **Second try.** Each try is counted per fault code and checked again five minutes later. A try the robot refused sends no push and still counts. On the third check, a robot still paused gets `gave_up`.
+- **Recovery.** A poll that shows the error cleared, the robot moving (4 or 5), or charging (6, 9 or the charging flag) cancels the waiting check and disarms the job's faults, as on the watcher. A fault that comes back afterwards arms a new check.
+- **No check** after a low-battery fault until a recovery, or once the app stopped or docked the robot. The app's stop or dock marks the job while it still holds the robot, and the resume checks that mark once it holds the robot, so a stop between the check and the send wins.
+- **Unread robot.** A robot that can't be read is read again on the next poll, which doesn't count as a try. A reading missing the state, the task or the battery counts as unread. After 30 minutes of failed reads in a row it gets `not_resumed`, as on the watcher; a good read starts the count again.
+- **Second try.** Each try is counted per fault code for the whole job, and checked again five minutes later. A try the robot refused sends no push and still counts. A code still paused after two tries, or back for a third time, gets `gave_up`.
 - **Restarts.** A waiting check is kept in the job's state file, so a restart doesn't lose it.
 - **First live test.** Neither resume action has been tried on this robot. Each is tried once live, with the owner's OK, before `ROIDMI_RESUME` is switched on.
 

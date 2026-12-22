@@ -167,31 +167,38 @@ class Roidmi:
     def control(self, action):
         if action not in CONTROLS:
             raise errors.unsupported(f"{action} isn't supported on this robot yet")
-        status = self._act(action)
-        if action in ("stop", "dock"):
-            self._watch.stopped_by_app()
+        with self._gate.rest():
+            status = self._send(action)
+            if action in ("stop", "dock"):
+                self._watch.stopped_by_app()
         return status
 
-    def resume(self, going_home):
-        return self._act("resume_home" if going_home else "resume")
+    def resume(self, going_home, wanted):
+        with self._gate.rest():
+            if not wanted():
+                return None
+            return self._send("resume_home" if going_home else "resume")
 
     def _act(self, action):
-        (siid, aiid), ins, took = ACTIONS[action]
         with self._gate.rest():
-            try:
-                answer = self._client.call("action", {"did": f"call-{siid}-{aiid}", "siid": siid, "aiid": aiid, "in": ins})
-            except (NoAnswer, MiioError) as e:
-                if isinstance(e, MiioError) and e.code != UNKNOWN_OUTCOME:
-                    raise errors.refused(f"the robot refused {action}: {e.code}") from e
-                return self._checked(action, took, e)
-            code = answer.get("code") if isinstance(answer, dict) else None
-            if code != 0:
-                raise errors.refused(f"the robot refused {action}: {code}")
-            try:
-                return self._status()
-            except errors.ApiError as e:
-                log.warning("%s took, but the status after it wasn't read: %s", action, e.detail)
-                return status_of({}, self._clock())
+            return self._send(action)
+
+    def _send(self, action):
+        (siid, aiid), ins, took = ACTIONS[action]
+        try:
+            answer = self._client.call("action", {"did": f"call-{siid}-{aiid}", "siid": siid, "aiid": aiid, "in": ins})
+        except (NoAnswer, MiioError) as e:
+            if isinstance(e, MiioError) and e.code != UNKNOWN_OUTCOME:
+                raise errors.refused(f"the robot refused {action}: {e.code}") from e
+            return self._checked(action, took, e)
+        code = answer.get("code") if isinstance(answer, dict) else None
+        if code != 0:
+            raise errors.refused(f"the robot refused {action}: {code}")
+        try:
+            return self._status()
+        except errors.ApiError as e:
+            log.warning("%s took, but the status after it wasn't read: %s", action, e.detail)
+            return status_of({}, self._clock())
 
     def _checked(self, action, took, failure):
         log.warning("%s has no answer (%s), reading the state", action, failure)
@@ -351,19 +358,16 @@ class Watch:
 
     def _decide(self, job, pending, reading, now):
         code = pending["code"]
-        values = [(reading or {}).get(k) for k in ("state", "task", "battery", "charging")]
+        values = [(reading or {}).get(k) for k in ("state", "task", "battery")]
         if not all(isinstance(v, int) for v in values):
             pending["unread_since"] = pending.get("unread_since") or now
             if now - pending["unread_since"] < UNREAD_LIMIT:
                 log.info("job %s: robot unread, checked again on the next poll", job["key"])
                 return [], None
             return self._not_resumed(job, code, f"robot unread for {UNREAD_LIMIT} s", "unread"), None
-        state, task, battery, charging = values
-        seen = f"state={state} task={task} battery={battery} charging={charging}"
-        if charging == CHARGING_NOW or state in (CHARGING, FULL):
-            return self._settle(job, "robot is on its charger, left to it", seen), None
-        if state in (CLEANING, RETURNING):
-            return self._settle(job, "robot is moving again", seen), None
+        pending["unread_since"] = None
+        state, task, battery = values
+        seen = f"state={state} task={task} battery={battery}"
         if state not in (PAUSED, RETURN_PAUSED) or not task:
             return self._not_resumed(job, code, "robot is not paused in this job", seen), None
         tries = job["tries"].get(str(code), 0)
@@ -371,11 +375,11 @@ class Watch:
             log.info("job %s: still stuck on %s after %d tries (%s)", job["key"], code, tries, seen)
             job["check"] = None
             return [push.gave_up(self._robot, job["key"], code, tries, now)], None
-        going_home = state == RETURN_PAUSED
-        if not going_home and battery < MIN_BATTERY:
+        if battery < MIN_BATTERY:
             log.info("job %s: battery too low to resume (%s)", job["key"], seen)
             job["check"] = None
             return [push.low_battery(self._robot, job["key"], code, battery, now)], None
+        going_home = state == RETURN_PAUSED
         if not self._resumes:
             log.info("job %s: would resume%s after error %s (%s)", job["key"], " going home" if going_home else "", code, seen)
             job["check"] = None
@@ -384,11 +388,6 @@ class Watch:
         pending["at"] = now + RESUME_DELAY
         return [], (job["key"], code, tries + 1, going_home)
 
-    def _settle(self, job, why, seen):
-        log.info("job %s: %s (%s)", job["key"], why, seen)
-        job["check"] = None
-        return []
-
     def _not_resumed(self, job, code, why, seen):
         log.info("job %s: %s, no resume (%s)", job["key"], why, seen)
         job["check"] = None
@@ -396,12 +395,31 @@ class Watch:
 
     def _resume(self, driver, key, code, attempt, going_home):
         try:
-            driver.resume(going_home)
+            sent = driver.resume(going_home, lambda: self._wanted(key))
         except errors.ApiError as e:
             log.warning("job %s: resume try %d failed: %s", key, attempt, e.detail)
             return []
+        if sent is None:
+            log.info("job %s: stopped or recovered before the resume, so it isn't sent", key)
+            return []
         build = push.docking if going_home else push.resumed
         return [build(self._robot, key, code, attempt, MAX_TRIES, int(self._clock()))]
+
+    def _wanted(self, key):
+        with self._lock:
+            job = self._state["job"]
+            return bool(job and job["key"] == key and job.get("check"))
+
+    def _arm(self, job, error, state, charging, now):
+        if not error or state in (CLEANING, RETURNING, CHARGING, FULL) or charging == CHARGING_NOW:
+            job["check"] = None
+            job["armed"] = []
+        elif error not in job["armed"]:
+            job["armed"].append(error)
+            if LOW_BATTERY & set(job["armed"]) or job["stopped"]:
+                job["check"] = None
+            elif not job.get("check"):
+                job["check"] = {"code": error, "at": now + RESUME_DELAY, "unread_since": None}
 
     def observe(self, reading):
         task, state, code = reading.get("task"), reading.get("state"), reading.get("error")
@@ -422,16 +440,15 @@ class Watch:
                 log.info("job %s started", job["key"])
             if job:
                 job.setdefault("tries", {})
+                job.setdefault("armed", [])
                 job["area"] = reading.get("area") if reading.get("area") is not None else job["area"]
                 job["seconds"] = reading.get("seconds") if reading.get("seconds") is not None else job["seconds"]
             if error and job and error not in job["errors"]:
                 job["errors"].append(error)
                 messages.append(self._error(job["key"], error, reading, now))
-                if error in LOW_BATTERY:
-                    job["check"] = None
-                elif not job.get("check") and not job["stopped"]:
-                    job["check"] = {"code": error, "at": now + RESUME_DELAY, "unread_since": None}
-            elif error and not job and error not in self._state["loose"]:
+            if job:
+                self._arm(job, error, state, reading.get("charging"), now)
+            if error and not job and error not in self._state["loose"]:
                 self._state["loose"].append(error)
                 messages.append(self._error(self._state["last"], error, reading, now))
             if not error:
