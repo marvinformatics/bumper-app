@@ -201,8 +201,10 @@ to experiment with the app as well, see what we can capture from it".
   outside the repo: gzip, about 96 KB raw.
 - A Xiaomi cloud session is saved privately for the experiment and is deleted
   afterwards.
-- The map-upload redirect is on. No upload has come yet, since the robot has
-  not cleaned since; viewing the map in Mi Home does not trigger uploads.
+- The map-upload interception captured nothing: the robot checks the upload
+  storage's certificate too, so every upload through the proxy was refused.
+  The redirect is being switched off and the proxy removed, which ends the
+  experiment (2026-12-22).
 - A read-only research agent is running: a 45-minute local property watcher
   while the owner uses the app, a miot spec dump, decoding the map format, the
   cloud reads the app makes, the proxy result, and any LAN traffic between the
@@ -249,12 +251,16 @@ tried.
 - Reads and settings work over Wi-Fi.
 - The start action, sent in the plugin's own format, got no reply and no
   effect, twice. The robot stayed docked and unchanged. The coding agent is
-  looking into why, read-only.
+  looking into why, read-only. The driver's whole-house start still uses
+  that format, so it must change to whatever today's tries prove before the
+  app relies on it (manager call).
 - Locate answered.
 - Another action id started a clean over local miio. It was a deep clean
   because "double clean" is switched on in the owner's Mi Home settings, and
   that start follows it.
 - Pause worked.
+- The robot started a clean the hub did not send, probably the owner's or
+  its own schedule; unconfirmed.
 - Mi Home may send some commands through Xiaomi's cloud. Any action that is
   cloud only would be lost to the internet block, so the
   [lockdown trial](../plan/master-plan.md) depends on this finding.
@@ -278,16 +284,12 @@ real device id. No double-clean writes.
 Asked whether double clean should be on for every whole-house clean: "Let
 the app choose". So deep or normal becomes an app setting for each
 whole-house clean, and the hub never changes the owner's robot setting on its
-own. This replaces the earlier manager call that the driver's whole-house
-start must change before the app relies on it.
+own. It adds that choice; the driver's start still has to change, as above.
 
 ## Replaced
 
 - "You extract the token yourself", from the feasibility option: the owner
   asked the manager to run the extractor.
-- The manager call of 2026-12-22 that the driver's whole-house start must
-  change before the app relies on it: the owner's "Let the app choose" makes
-  deep or normal an app setting.
 - The feasibility-only stage, where the scope was not widened: the owner's
   "Also cut it off the internet" widens it.
 - The basic set of the "Also cut it off the internet" option: "Widened
