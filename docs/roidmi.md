@@ -47,7 +47,7 @@ Nothing was sent during the study, and its code is not copied here.
 | Fan: off (mop only), quiet, standard, strong, max | 2.4 | read, write |
 | Mode: sweep, mop, sweep and mop | 2.8 | read, write |
 | Battery %, charging state | 3.1, 3.2 | read |
-| Mop attached; water level, off or 1–4 | 8.1; 8.11 | read; water also write |
+| Mop attached, 0 or 1; water level, off or 1–4 | 8.1; 8.11 | read; water also write |
 | Current clean area (m²) and time (s) | 8.7, 8.19 | read |
 | Totals: time, area, count | 8.13, 8.14, 8.18 | read |
 | Schedules | 8.6 | read, write |
