@@ -358,7 +358,7 @@ class Watch:
 
     def _decide(self, job, pending, reading, now):
         code = pending["code"]
-        values = [(reading or {}).get(k) for k in ("state", "task", "battery")]
+        values = [(reading or {}).get(k) for k in ("state", "task", "battery", "error")]
         if not all(isinstance(v, int) for v in values):
             pending["unread_since"] = pending.get("unread_since") or now
             if now - pending["unread_since"] < UNREAD_LIMIT:
@@ -366,7 +366,7 @@ class Watch:
                 return [], None
             return self._not_resumed(job, code, f"robot unread for {UNREAD_LIMIT} s", "unread"), None
         pending["unread_since"] = None
-        state, task, battery = values
+        state, task, battery, _ = values
         seen = f"state={state} task={task} battery={battery}"
         if state not in (PAUSED, RETURN_PAUSED) or not task:
             return self._not_resumed(job, code, "robot is not paused in this job", seen), None

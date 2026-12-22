@@ -797,9 +797,20 @@ class ResumeTest(unittest.TestCase):
         self.stuck()
         self.now += roidmi.RESUME_DELAY
 
-        result = self.underTest.check({"state": roidmi.PAUSED, "task": 1, "battery": None, "charging": 2})
+        result = self.underTest.check({"state": roidmi.PAUSED, "task": 1, "battery": None, "error": 20, "charging": 2})
 
         self.assertEqual(result, ([], None))
+
+    def test_given_the_error_unread_when_the_check_is_due_then_the_poll_is_left_out_of_the_check_too(self):
+        self.stuck()
+        del self.harness.robot.props[(2, 2)]
+
+        with self.assertLogs("hub.roidmi", "INFO"):
+            self.later({(2, 1): roidmi.IDLE})
+        self.harness.robot.props[(2, 2)] = 20
+        self.poll(props={(2, 1): roidmi.PAUSED})
+
+        self.assertEqual((self.harness.actions(), self.pushed()), ([(8, 5, [])], ["error", "resumed"]))
 
     def test_given_a_refused_resume_when_checked_then_no_push_and_tried_again_five_minutes_later(self):
         self.stuck()
