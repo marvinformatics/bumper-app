@@ -30,8 +30,10 @@ image in the push shows where to go.
 
 - First, and the priority: every push that needs the owner (stuck, error,
   anything to step in for) carries a map image showing where the robot is.
-- The T9 gets it first. The ROIDMI gives no position on the local network, so
-  it waits on the [local cloud replacement](roidmi-feasibility.md) research.
+- The T9 gets it. The ROIDMI gives no position on the local network, and the
+  owner chose to keep it fully local without a map ("Tudo local, sem mapa",
+  2026-12-23), so its pushes stay text only
+  ([local cloud replacement](roidmi-feasibility.md#local-cloud-replacement)).
 - Then the T9's live trail: the path drawn on the app's map during a clean.
   The T9 already moves on the map, its position refreshed about every 3 s.
 

@@ -36,6 +36,7 @@ sources:
   - owner dialog 2026-12-22 "Now"
   - owner dialog 2026-12-22 "Let the app choose"
   - owner dialog 2026-12-23 "tem como a gente substituir a nuvem da xiaomi por algo rodando no [the owner's cluster]? Preciso de uma conexao local.  Rapido e seguro."
+  - owner dialog 2026-12-23 "Tudo local, sem mapa"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -301,11 +302,31 @@ login, the owner answered on 2026-12-23: "tem como a gente substituir a nuvem
 da xiaomi por algo rodando no [the owner's cluster]? Preciso de uma conexao
 local.  Rapido e seguro."
 
-- Feasibility research for a local stand-in for Xiaomi's cloud, in the
-  owner's cluster, fast and secure, is starting, read-only.
-- No cloud-login route is chosen.
-- If it works, the ROIDMI could get its position, live map and the
-  [map image in pushes](robot-location-in-alerts.md) back.
+Closed 2026-12-23 as not feasible without opening the robot. The read-only
+research found:
+
+- The robot's cloud channel needs a per-device cloud key, burned into the
+  robot together with a certificate, so a local stand-in cannot pass as
+  Xiaomi's cloud.
+- No root or alternative firmware has been published for this model.
+
+Dialog 2026-12-23, "Pesquisa concluída: não dá para substituir a nuvem da
+Xiaomi na ROIDMI EVE sem abrir o robô. Ela só aceita a nuvem com um
+certificado e uma chave secreta gravados nela, e ninguém publicou root ou
+firmware alternativo para esse modelo. Para ter mapa e posição ao vivo, qual
+caminho?": "Tudo local, sem mapa". The other options were a hybrid with the
+map from the cloud, researching key extraction, and replacing the robot
+later.
+
+So the ROIDMI goes fully local:
+
+- No live map and no live position. The app shows its status only, and its
+  pushes are text only, with no [map image](robot-location-in-alerts.md).
+- No cloud-login route.
+- The [lockdown trial](../plan/master-plan.md) (hub step 11) stays on the
+  plan.
+- The static map with room, area and spot cleaning still depends on the
+  start fix in the driver and on the old map matching the robot.
 
 ## Replaced
 
