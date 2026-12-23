@@ -179,13 +179,19 @@ class Roidmi:
 
     def _usable_map(self):
         found = self._static_map.load() if self._static_map else None
-        return found if found and self._watch.memory is True else None
+        return found if found and self._watch.memory is True and not self._remapped() else None
+
+    def _remapped(self):
+        remapped_at = self._watch.remapped_at
+        return remapped_at is not None and (self._static_map.saved_at or 0) <= remapped_at
 
     def _map(self):
         found = self._usable_map()
         if found:
             return found
         if self._static_map and self._static_map.load():
+            if self._watch.memory is True:
+                raise errors.unsupported("map memory (13.5) went off and on again after the map file was saved, so the map isn't used until the file is replaced")
             raise errors.unsupported("map memory (13.5) is off on the robot, or not read yet, so the map isn't used")
         raise errors.unsupported("this robot has no map yet")
 
@@ -393,11 +399,30 @@ class Watch:
 
     def _load(self):
         state = _read(self._path, {})
-        empty = {"job": None, "loose": [], "last": NO_JOB}
+        empty = {"job": None, "loose": [], "last": NO_JOB, "memory": None, "remapped_at": None}
         if not isinstance(state, dict) or not isinstance(state.get("job") or {}, dict):
             log.error("%s doesn't hold a job, so it starts empty", self._path)
             return empty
-        return {**empty, **{k: state[k] for k in empty if k in state}}
+        loaded = {**empty, **{k: state[k] for k in empty if k in state}}
+        if not isinstance(loaded["memory"], bool):
+            loaded["memory"] = None
+        if not _number(loaded["remapped_at"]):
+            loaded["remapped_at"] = None
+        return loaded
+
+    @property
+    def remapped_at(self):
+        return self._state["remapped_at"]
+
+    def _remember_memory(self, memory):
+        with self._lock:
+            if memory == self._state["memory"]:
+                return
+            if self._state["memory"] is False and memory:
+                log.info("map memory turned on again, so the map file is left out until it is replaced")
+                self._state["remapped_at"] = int(self._clock())
+            self._state["memory"] = memory
+            self._save()
 
     def online(self):
         return self._seen is not None and self._clock() - self._seen < ONLINE_SECONDS
@@ -428,6 +453,8 @@ class Watch:
             if isinstance(reading.get("memory"), bool) and reading["memory"] != self.memory:
                 log.info("map memory %s", "on" if reading["memory"] else "off, so the map capabilities are left out")
                 self.memory = reading["memory"]
+            if isinstance(reading.get("memory"), bool):
+                self._remember_memory(reading["memory"])
             messages = self.observe(reading)
         checked, resume = self.check(reading)
         messages += checked

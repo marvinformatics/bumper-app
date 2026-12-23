@@ -934,6 +934,63 @@ class MapTest(unittest.TestCase):
 
         self.assertEqual(harness.driver.summary()["map"]["saved_at"], NOW - 60)
 
+    def remapped(self, **options):
+        harness = self.robot(**options)
+        os.utime(harness.map_path, (NOW - 3600, NOW - 3600))
+        for memory in (False, True):
+            harness.robot.props[(13, 5)] = memory
+            with self.assertLogs("hub.roidmi", "INFO"):
+                harness.watch.tick(harness.driver, harness.gate)
+        return harness
+
+    def test_given_map_memory_off_then_on_again_when_used_then_the_map_is_left_out_and_nothing_sent(self):
+        harness = self.remapped(map_cleaning=True)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], [])
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+        self.assertIn("went off and on again", raised.exception.detail)
+        self.assertEqual(harness.actions(), [])
+
+    def test_given_map_memory_off_then_on_again_when_the_file_is_replaced_then_the_map_is_back(self):
+        harness = self.remapped()
+        os.utime(harness.map_path, (NOW + 1, NOW + 1))
+
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot"])
+
+    def test_given_a_file_saved_the_second_memory_came_back_when_listed_then_still_left_out(self):
+        harness = self.remapped()
+        os.utime(harness.map_path, (NOW, NOW))
+
+        self.assertEqual(harness.driver.summary()["capabilities"], [])
+
+    def test_given_map_memory_first_read_on_or_staying_on_when_polled_then_no_remap(self):
+        harness = self.robot()
+        harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertIsNone(harness.watch.remapped_at)
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot"])
+
+    def test_given_map_memory_off_then_on_across_a_restart_when_listed_then_the_map_is_left_out(self):
+        harness = self.robot({**docked(), (13, 5): False})
+        os.utime(harness.map_path, (NOW - 3600, NOW - 3600))
+        restarted = roidmi.Watch("roidmi-1", harness.state, harness.pushes.append, True, clock=lambda: NOW)
+        harness.robot.props[(13, 5)] = True
+
+        with self.assertLogs("hub.roidmi", "INFO"):
+            restarted.tick(harness.driver, harness.gate)
+
+        self.assertEqual(restarted.remapped_at, NOW)
+        self.assertEqual(roidmi.Watch("roidmi-1", harness.state, harness.pushes.append, True).remapped_at, NOW)
+
+    def test_given_a_corrupt_remap_in_the_state_when_loaded_then_none(self):
+        harness = self.robot()
+        for value in ("soon", True, None):
+            with self.subTest(value=value):
+                harness.state.write_text(json.dumps({"job": None, "memory": "on", "remapped_at": value}))
+                underTest = roidmi.Watch("roidmi-1", harness.state, harness.pushes.append, True)
+                self.assertEqual((underTest.remapped_at, underTest._state["memory"]), (None, None))
+
     def test_given_no_map_file_when_listed_then_no_map(self):
         self.assertIsNone(self.robot(map_file=None).driver.summary()["map"])
 
