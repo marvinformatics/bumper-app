@@ -228,6 +228,8 @@ class HubRobot(
 
   override suspend fun setAutoEmpty(on: Boolean) = switch("auto_empty", on)
 
+  override suspend fun setDoubleClean(on: Boolean) = patch { addProperty("double_clean", on) }
+
   override suspend fun resetConsumable(type: ConsumableType) {
     call { resetConsumable(id, type.name.lowercase()) }
   }

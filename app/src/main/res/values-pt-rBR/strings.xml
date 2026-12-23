@@ -102,6 +102,8 @@
     <string name="settings_true_detect">TrueDetect</string>
     <string name="settings_true_detect_detail">Desvio de obstáculos</string>
     <string name="settings_auto_empty">Esvaziamento automático</string>
+    <string name="settings_double_clean">Limpeza dupla</string>
+    <string name="settings_double_clean_detail">A limpeza da casa toda passa duas vezes em tudo</string>
     <string name="settings_consumables">Consumíveis</string>
     <string name="settings_consumable_left">%1$d%% restante</string>
     <string name="settings_reset">Zerar</string>

@@ -158,7 +158,7 @@ class FakeRoidmi:
                 self.props[(p["siid"], p["piid"])] = p["value"]
             return {"result": [{"did": p["did"], "siid": p["siid"], "piid": p["piid"], "code": 0} for p in params]}
         effect = self.effects.get((params["siid"], params["aiid"]))
-        if effect:
+        if effect and all(isinstance(i, dict) and set(i) == {"piid", "value"} for i in params.get("in", [])):
             effect(self.props)
         return {"result": {"code": 0, "out": []}}
 

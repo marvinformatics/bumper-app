@@ -1,0 +1,13 @@
+{
+  "auto": [{"piid": 1, "value": 1}, {"piid": 2, "value": ""}],
+  "auto_deep": [{"piid": 1, "value": 9}, {"piid": 2, "value": ""}],
+  "rooms": [{"piid": 1, "value": 2}, {"piid": 2, "value": "{\"mapId\":1700000001,\"segmentId\":[2,1]}"}],
+  "area": [
+    {"piid": 1, "value": 2},
+    {"piid": 2, "value": "{\"MapId\":1700000001,\"ExtraAreas\":[{\"name\":\"划区\",\"id\":300,\"tag\":\"4\",\"vertexs\":[[-300,600],[100,600],[100,200],[-300,200]],\"active\":\"normal\",\"mode\":\"area\"}]}"}
+  ],
+  "spot": [
+    {"piid": 1, "value": 4},
+    {"piid": 2, "value": "{\"MapId\":1700000001,\"ExtraAreas\":{\"name\":\"定点\",\"id\":301,\"tag\":\"5\",\"vertexs\":[[-700,1000],[900,1000],[900,-600],[-700,-600]],\"active\":\"normal\",\"mode\":\"point\"}}"}
+  ]
+}

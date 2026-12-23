@@ -150,6 +150,8 @@ class BumperRobot(private val robot: Robot, private val names: LocalRoomNames) :
     robot.setAutoEmpty(on)
   }
 
+  override suspend fun setDoubleClean(on: Boolean): Unit = throw BumperException(Reason.Unsupported)
+
   override suspend fun resetConsumable(type: ConsumableType) {
     robot.resetConsumable(type)
   }

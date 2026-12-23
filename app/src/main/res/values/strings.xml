@@ -103,6 +103,8 @@
     <string name="settings_true_detect">TrueDetect</string>
     <string name="settings_true_detect_detail">Obstacle avoidance</string>
     <string name="settings_auto_empty">Auto-empty</string>
+    <string name="settings_double_clean">Double clean</string>
+    <string name="settings_double_clean_detail">Whole-home cleans go over everything twice</string>
     <string name="settings_consumables">Consumables</string>
     <string name="settings_consumable_left">%1$d%% left</string>
     <string name="settings_reset">Reset</string>

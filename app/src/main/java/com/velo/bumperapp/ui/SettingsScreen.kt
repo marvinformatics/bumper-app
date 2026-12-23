@@ -119,6 +119,14 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
     settings.autoEmpty?.let {
       Toggle(stringResource(R.string.settings_auto_empty), null, it, session::setAutoEmpty)
     }
+    settings.doubleClean?.let {
+      Toggle(
+          stringResource(R.string.settings_double_clean),
+          stringResource(R.string.settings_double_clean_detail),
+          it,
+          session::setDoubleClean,
+      )
+    }
 
     if (overview.consumables.isNotEmpty()) {
       Section(stringResource(R.string.settings_consumables))

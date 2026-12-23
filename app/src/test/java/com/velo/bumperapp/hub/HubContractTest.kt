@@ -170,6 +170,7 @@ class HubContractTest {
     assertThat(settings.trueDetect).isFalse()
     assertThat(settings.autoEmpty).isTrue()
     assertThat(settings.advancedMode).isNull()
+    assertThat(settings.doubleClean).isNull()
     assertThat(overview.net?.ssid).isEqualTo("example-wifi")
     assertThat(overview.consumables)
         .containsExactly(
@@ -215,6 +216,7 @@ class HubContractTest {
     assertThat(overview.settings.water).isEqualTo(Water.OFF)
     assertThat(overview.settings.waters).contains(Water.OFF)
     assertThat(overview.settings.dnd).isNull()
+    assertThat(overview.settings.doubleClean).isFalse()
     assertThat(overview.schedules).isEmpty()
     assertThat(map).isNull()
     assertThat(hub.calls).containsExactly("GET /api/v1/robots/r-1/settings")
@@ -416,6 +418,7 @@ class HubContractTest {
     underTest.setSuction(Suction.MAX_PLUS)
     underTest.setMode(CleanMode.SWEEP_AND_MOP)
     underTest.setWater(Water.HIGH)
+    underTest.setDoubleClean(true)
 
     val merged = JsonObject()
     hub.bodies("PATCH /api/v1/robots/r-1/settings").forEach { one ->
