@@ -51,7 +51,7 @@ Pinch to zoom; drag with one finger to pan in **Rooms** mode, and in **No-go** m
 
 If the map changes, or the screen resizes, while you draw or tap, the gesture is dropped, nothing is sent, and a message says the map changed; try again.
 
-The dock is the green dot and the robot the blue one; the robot's position refreshes while it cleans.
+The dock is the green dot and the robot the blue one; the robot's position refreshes while it cleans. Through the hub, the T9's path in the current job is drawn as a thin blue line behind it. Each refresh reads only the points added since the last one.
 
 ## Notifications
 

@@ -8,6 +8,8 @@ import com.velo.bumperapp.map.NoGoZone
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Positions
 import com.velo.bumperapp.map.RobotMap
+import com.velo.bumperapp.map.Trace
+import com.velo.bumperapp.map.Trail
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.CleanMode
 import com.velo.bumperapp.model.ConsumableType
@@ -95,6 +97,11 @@ class HubRobot(
 
   override suspend fun positions(mid: String): Positions = parsed {
     HubJson.positions(call { positions(id) })
+  }
+
+  override suspend fun trace(trail: Trail): Trace? {
+    if (!device.can(Device.TRACE)) return null
+    return parsed { HubJson.trace(call { trace(id, trail.points.size, trail.id) }) }
   }
 
   override suspend fun zones(mid: String): ZoneList = parsed { HubJson.zones(call { zones(id) }) }

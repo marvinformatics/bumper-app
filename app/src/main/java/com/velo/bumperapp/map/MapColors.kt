@@ -5,6 +5,7 @@ object MapColors {
   const val UNKNOWN_CELL = 0xFFFF00FF.toInt()
   const val ROBOT = 0xFF1F5FBF.toInt()
   const val DOCK = 0xFF2CA02C.toInt()
+  const val TRAIL = 0xB31F5FBF.toInt()
 
   val CELLS =
       IntArray(4).also {

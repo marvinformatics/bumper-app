@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import threading
+import urllib.parse
 
 import ecovacs
 import errors
@@ -27,6 +28,18 @@ def _json(body):
     if not isinstance(value, dict):
         raise errors.bad_request("the body is a JSON object")
     return value
+
+
+def _trace_query(query):
+    try:
+        asked = urllib.parse.parse_qs(query, max_num_fields=4)
+    except ValueError as e:
+        raise errors.bad_request(str(e)) from e
+    since = (asked.get("since") or ["0"])[-1]
+    if not since.isascii() or not since.isdigit() or len(since) > 9:
+        raise errors.bad_request("since is a count of points, 0 or more")
+    trace = (asked.get("trace") or [None])[-1]
+    return int(since), trace
 
 
 def _names_request(request):
@@ -96,7 +109,8 @@ class Api:
             log.exception("%s %s failed", method, path)
             return 500, {"error": "internal", "detail": None}
 
-    def _route(self, method, path, body):
+    def _route(self, method, target, body):
+        path, _, query = target.partition("?")
         if method == "GET" and path == "/api/v1/hub":
             return {"public_url": self._public_url}
         if method == "GET" and path == "/api/v1/robots":
@@ -131,6 +145,9 @@ class Api:
             return found
         if call == ("GET", "positions"):
             return self._robots.get(robot_id).positions()
+        if call == ("GET", "trace"):
+            since, trace = _trace_query(query)
+            return self._robots.get(robot_id).trace(since, trace)
         if call == ("GET", "zones"):
             return self._robots.get(robot_id).zones()
         if call == ("PUT", "zones"):

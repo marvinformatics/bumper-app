@@ -55,6 +55,7 @@ class FakeHub(private val answer: (String) -> Answer? = { null }) : Client {
       rest == "consumables" || rest.endsWith("/reset") -> ok("consumables")
       rest == "map" -> ok("map")
       rest == "positions" -> ok("positions")
+      rest == "trace" -> ok("trace")
       rest == "zones" -> ok("zones")
       rest == "schedules" -> ok("schedules")
       rest == "room-names" || rest.startsWith("rooms/") -> ok("room_names")

@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -94,6 +96,8 @@ private class ZoneEditing(
 private val NO_GO = Color(0xFFE15759)
 private val DOCK = Color(MapColors.DOCK)
 private val ROBOT = Color(MapColors.ROBOT)
+private val TRAIL = Color(MapColors.TRAIL)
+private const val TRAIL_WIDTH_DP = 2
 private const val HANDLE_REACH_DP = 24
 private const val HANDLE_RADIUS_DP = 6
 private const val NUDGE_MM = 50
@@ -494,6 +498,13 @@ private fun MapCanvas(
           topLeft = center - Offset(text.size.width / 2f, text.size.height / 2f),
       )
     }
+    ui.map.trail.lines().forEach { line ->
+      drawPath(
+          polyline(line.map(::toScreen)),
+          TRAIL,
+          style = Stroke(TRAIL_WIDTH_DP.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+      )
+    }
     ui.map.positions.dock?.let { drawCircle(DOCK, radius = 10f, center = toScreen(it)) }
     ui.map.positions.robot?.let {
       drawCircle(Color.White, radius = 13f, center = toScreen(it))
@@ -552,11 +563,12 @@ private fun shape(room: Room, toScreen: (PointMm) -> Offset): Path {
   }
 }
 
-private fun polygon(points: List<Offset>) =
+private fun polygon(points: List<Offset>) = polyline(points).apply { close() }
+
+private fun polyline(points: List<Offset>) =
     Path().apply {
       points.firstOrNull()?.let { moveTo(it.x, it.y) }
       points.drop(1).forEach { lineTo(it.x, it.y) }
-      close()
     }
 
 private fun DrawScope.drawZone(path: Path, chosen: Boolean = false, readOnly: Boolean = false) {

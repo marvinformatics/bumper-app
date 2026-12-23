@@ -1,0 +1,10 @@
+{
+  "trace": "trace-1",
+  "start": 0,
+  "total": 3,
+  "points": [
+    [100, 200, true],
+    [150, 200, true],
+    [400, 600, false]
+  ]
+}

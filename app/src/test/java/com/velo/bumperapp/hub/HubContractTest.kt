@@ -10,6 +10,9 @@ import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.NoGoZone
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Positions
+import com.velo.bumperapp.map.Trace
+import com.velo.bumperapp.map.TracePoint
+import com.velo.bumperapp.map.Trail
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.CleanMode
@@ -27,6 +30,7 @@ import com.velo.bumperapp.model.Totals
 import com.velo.bumperapp.model.Water
 import com.velo.bumperapp.push.AlertSnapshot
 import com.velo.bumperapp.robot.ZonesFailure
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.name
@@ -81,6 +85,7 @@ class HubContractTest {
             "clean_area_request",
             "unauthorized",
             "alert",
+            "trace",
         )
     assertThat(listed("lan")).containsExactlyInAnyOrder("pair_request", "pair_response", "phones")
   }
@@ -257,6 +262,63 @@ class HubContractTest {
         robot(FakeHub { if (it.endsWith("/map")) FakeHub.error(404, "no_map") else null })
 
     assertThat(underTest.map()).isNull()
+  }
+
+  @Test
+  fun givenTheTraceExample_whenRead_thenGivesThePointsAndWhereThePathBreaks() = runTest {
+    val trace = robot(FakeHub()).trace(Trail())
+
+    assertThat(trace)
+        .isEqualTo(
+            Trace(
+                "trace-1",
+                0,
+                listOf(
+                    TracePoint(PointMm(100, 200), true),
+                    TracePoint(PointMm(150, 200), true),
+                    TracePoint(PointMm(400, 600), false),
+                ),
+            )
+        )
+  }
+
+  @Test
+  fun givenATrailAlreadyRead_whenTheTraceIsAsked_thenItAsksSinceItsEndAndForItsPath() = runTest {
+    val hub = FakeHub()
+
+    robot(hub).trace(Trail())
+    robot(hub).trace(Trail("trace-1", List(3) { TracePoint(PointMm(it, 0), true) }))
+
+    assertThat(
+            hub.requests
+                .map { URI(it.url()) }
+                .filter { it.path.endsWith("/trace") }
+                .map { it.rawQuery }
+        )
+        .containsExactly("since=0", "since=3&trace=trace-1")
+  }
+
+  @Test
+  fun givenARobotWithoutATrace_whenAsked_thenNothingIsAskedOfTheHub() = runTest {
+    val hub = FakeHub()
+
+    assertThat(robot(hub, FakeHub.ROIDMI).trace(Trail())).isNull()
+    assertThat(hub.calls.filter { it.endsWith("/trace") }).isEmpty()
+  }
+
+  @Test
+  fun givenATraceWithABadPoint_whenRead_thenTheWholePageIsRefused() = runTest {
+    for (point in listOf("[1,2]", "[1,2,1]", "[1,\"y\",true]", "{}")) {
+      val hub = FakeHub {
+        if (it.endsWith("/trace"))
+            Answer(200, """{"trace":"t","start":0,"total":2,"points":[[0,0,true],$point]}""")
+        else null
+      }
+
+      val failure = runCatching { robot(hub).trace(Trail()) }.exceptionOrNull()
+
+      assertThat(failure).`as`(point).isInstanceOf(BumperException::class.java)
+    }
   }
 
   @Test

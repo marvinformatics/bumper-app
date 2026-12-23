@@ -364,6 +364,9 @@ class SettingsTest(unittest.TestCase):
         for call in (driver.reset_consumable, driver.put_zones, driver.put_schedules):
             with self.assertRaises(errors.ApiError):
                 call({})
+        with self.assertRaises(errors.ApiError) as raised:
+            driver.trace(0)
+        self.assertEqual((raised.exception.status, raised.exception.code), (404, "unsupported"))
 
 
 def reading(state, task, error=0, battery=80, area=None, seconds=None):

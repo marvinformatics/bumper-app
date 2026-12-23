@@ -8,7 +8,7 @@ from pathlib import Path
 
 import ecovacs
 import errors
-from bumper_fake import DEVICE, Fail, FakeBumper, Names, blob, fixture, map_answers, piece, robot
+from bumper_fake import DEVICE, Fail, FakeBumper, Names, blob, fixture, map_answers, piece, robot, trace_answers
 
 CONTRACT = Path(__file__).resolve().parent.parent / "contract" / "api" / "v1"
 
@@ -341,6 +341,125 @@ class MapTest(unittest.TestCase):
         fake.answers["getPos_V2"] = {"deebotPos": {"x": 1, "y": 2}, "chargePos": [{"x": 3, "y": 4}]}
 
         self.assertEqual(robot(fake).positions(), {"map": "mid-1", "robot_mm": [1, 2], "dock_mm": [3, 4]})
+
+
+def walk(count, start=0):
+    return [(start + i, -i, i % 7 != 0) for i in range(count)]
+
+
+class TraceTest(unittest.TestCase):
+    def starts(self, fake):
+        return [d["traceStart"] for d in fake.sent("getMapTrace")]
+
+    def test_given_the_robots_trace_when_read_then_matches_the_contract(self):
+        fake = FakeBumper(trace_answers([(10, 20, True), (15, 20, True), (40, 60, False)]))
+
+        self.assertEqual(robot(fake).trace(0), contract("trace"))
+
+    def test_given_points_in_centimetres_when_read_then_millimetres_with_the_pen_up_flag(self):
+        fake = FakeBumper(trace_answers([(-300, 1234, False), (32767, -32768, True)]))
+
+        self.assertEqual(robot(fake).trace(0)["points"], [[-3000, 12340, False], [327670, -327680, True]])
+
+    def test_given_more_than_a_page_when_read_then_pages_are_joined_in_order(self):
+        fake = FakeBumper(trace_answers(walk(450)))
+
+        answer = robot(fake).trace(0)
+
+        self.assertEqual(answer["points"], [[x * 10, y * 10, c] for x, y, c in walk(450)])
+        self.assertEqual(self.starts(fake), [0, 200, 400])
+
+    def test_given_points_already_seen_when_read_since_then_only_the_new_pages_are_asked(self):
+        fake = FakeBumper(trace_answers(walk(450)))
+
+        answer = robot(fake).trace(400, "trace-1")
+
+        self.assertEqual((answer["start"], answer["total"], len(answer["points"])), (400, 450, 50))
+        self.assertEqual(self.starts(fake), [400])
+
+    def test_given_nothing_new_when_read_since_the_end_then_no_points(self):
+        fake = FakeBumper(trace_answers(walk(450)))
+
+        answer = robot(fake).trace(450, "trace-1")
+
+        self.assertEqual((answer["start"], answer["points"]), (450, []))
+        self.assertEqual(self.starts(fake), [450])
+
+    def test_given_a_long_trace_when_read_then_one_answer_holds_at_most_the_limit(self):
+        fake = FakeBumper(trace_answers(walk(ecovacs.TRACE_POINTS + 250)))
+
+        first = robot(fake).trace(0)
+        rest = robot(fake).trace(first["start"] + len(first["points"]), first["trace"])
+
+        self.assertEqual(len(first["points"]), ecovacs.TRACE_POINTS)
+        self.assertEqual((rest["start"], len(rest["points"])), (ecovacs.TRACE_POINTS, 250))
+        self.assertEqual(self.starts(fake), [0, 200, 400, 600, 800, 1000, 1200])
+
+    def test_given_bumper_counting_more_points_than_it_sends_when_read_then_stops_at_the_first_empty_page(self):
+        pages = trace_answers(walk(250))["getMapTrace"]
+        fake = FakeBumper({"getMapTrace": lambda data: {**pages(data), "totalCount": 900}})
+
+        answer = robot(fake).trace(0)
+
+        self.assertEqual((answer["total"], len(answer["points"])), (900, 250))
+        self.assertEqual(self.starts(fake), [0, 200, 250])
+
+    def test_given_a_trace_shorter_than_since_when_read_without_its_id_then_starts_again_from_zero(self):
+        fake = FakeBumper(trace_answers(walk(30)))
+
+        answer = robot(fake).trace(400)
+
+        self.assertEqual((answer["start"], len(answer["points"])), (0, 30))
+
+    def test_given_the_robot_moving_while_pages_are_read_then_the_total_is_the_latest(self):
+        points = walk(450)
+        answer = trace_answers(points)["getMapTrace"]
+
+        def growing(data):
+            points.extend(walk(10, start=len(points)))
+            return answer(data)
+
+        answer_read = robot(FakeBumper({"getMapTrace": growing})).trace(0)
+
+        self.assertEqual((answer_read["total"], len(answer_read["points"])), (480, 480))
+
+    def test_given_a_new_job_starting_while_pages_are_read_then_only_the_first_jobs_points(self):
+        first, second = trace_answers(walk(450))["getMapTrace"], trace_answers(walk(450, 7), tid="trace-2")["getMapTrace"]
+        fake = FakeBumper({"getMapTrace": lambda data: first(data) if data["traceStart"] == 0 else second(data)})
+
+        answer = robot(fake).trace(0)
+
+        self.assertEqual((answer["trace"], answer["total"], len(answer["points"])), ("trace-1", 450, 200))
+
+    def test_given_a_new_job_with_a_shorter_trace_when_read_since_then_starts_again_from_zero(self):
+        fake = FakeBumper(trace_answers(walk(30), tid="trace-2"))
+
+        answer = robot(fake).trace(400, "trace-1")
+
+        self.assertEqual((answer["trace"], answer["start"], len(answer["points"])), ("trace-2", 0, 30))
+
+    def test_given_a_new_job_with_a_longer_trace_when_read_since_then_starts_again_from_zero(self):
+        fake = FakeBumper(trace_answers(walk(450), tid="trace-2"))
+
+        answer = robot(fake).trace(100, "trace-1")
+
+        self.assertEqual((answer["trace"], answer["start"], len(answer["points"])), ("trace-2", 0, 450))
+
+    def test_given_no_trace_when_read_then_empty(self):
+        for answers in ({}, trace_answers([], tid=""), {"getMapTrace": {"tid": "", "totalCount": "x"}}):
+            with self.subTest(answers=answers):
+                self.assertEqual(robot(FakeBumper(answers)).trace(0), {"trace": None, "start": 0, "total": 0, "points": []})
+
+    def test_given_a_trace_bumper_cant_send_whole_when_read_then_unreachable(self):
+        fake = FakeBumper({"getMapTrace": {"tid": "trace-1", "totalCount": 3, "traceValue": blob(bytes(5 * (ecovacs.TRACE_PAGE + 1)))}})
+
+        with self.assertRaises(errors.ApiError) as raised:
+            robot(fake).trace(0)
+
+        self.assertEqual(raised.exception.code, "unreachable")
+
+    def test_given_the_robots_capabilities_when_listed_then_it_has_a_trace(self):
+        self.assertIn("trace", robot(FakeBumper()).summary()["capabilities"])
 
 
 class ZonesTest(unittest.TestCase):

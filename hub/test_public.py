@@ -176,6 +176,31 @@ class ApiTest(unittest.TestCase):
 
         self.assertEqual((status, body["error"]), (502, "unreachable"))
 
+    def test_given_a_trace_when_asked_since_a_point_then_the_driver_reads_from_there(self):
+        self.bumper.answers.update(bumper_fake.trace_answers([(10, 20, True), (15, 20, True), (40, 60, False)]))
+
+        self.assertEqual(self.get("/api/v1/robots/did-1/trace?since=0"), (200, fixture("trace")))
+        status, body = self.get("/api/v1/robots/did-1/trace?since=2&trace=trace-1")
+
+        self.assertEqual((status, body["start"], body["points"]), (200, 2, [[400, 600, False]]))
+        self.assertEqual([d["traceStart"] for d in self.bumper.sent("getMapTrace")], [0, 2])
+
+    def test_given_a_trace_asked_without_since_then_from_the_start(self):
+        self.bumper.answers.update(bumper_fake.trace_answers([(10, 20, True)]))
+
+        self.assertEqual(self.get("/api/v1/robots/did-1/trace")[1]["start"], 0)
+
+    def test_given_a_bad_since_when_a_trace_is_asked_then_400_and_bumper_is_not_asked(self):
+        for query in ("since=-1", "since=x", "since=1.5", "since=1234567890", "since=%D9%A3", "a&b&c&d&e"):
+            with self.subTest(query=query):
+                status, body = self.get(f"/api/v1/robots/did-1/trace?{query}")
+
+                self.assertEqual((status, body["error"]), (400, "bad_request"))
+        self.assertEqual(self.bumper.sent("getMapTrace"), [])
+
+    def test_given_a_query_on_another_route_when_asked_then_it_is_ignored(self):
+        self.assertEqual(self.get("/api/v1/hub?x=1"), (200, fixture("hub")))
+
     def test_given_a_lan_path_when_asked_with_a_valid_token_then_unsupported(self):
         for path in ("/lan/v1/pair", "/lan/v1/phones", "/api/v1/robots/did-1/nothing", "/api/v1/robots/did-1/rooms/1/x"):
             with self.subTest(path=path):

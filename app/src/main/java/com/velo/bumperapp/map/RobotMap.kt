@@ -21,7 +21,7 @@ data class NoGoZone(val mssid: String, val polygon: List<PointMm>)
 /** Where the robot and its dock are; null when the robot does not know. */
 data class Positions(val robot: PointMm?, val dock: PointMm?)
 
-/** The robot's current map: the floor grid, rooms, no-go zones and positions. */
+/** The robot's current map: the floor grid, rooms, no-go zones, positions and the path so far. */
 class RobotMap(
     val mid: String,
     val grid: MapGrid,
@@ -29,14 +29,18 @@ class RobotMap(
     val zones: List<NoGoZone>,
     val positions: Positions,
     val zonesEtag: String? = null,
+    val trail: Trail = Trail(),
 ) {
   val names: Map<String, String>
     get() = rooms.mapNotNull { room -> room.name?.let { room.mssid to it } }.toMap()
 
-  fun withPositions(positions: Positions) = RobotMap(mid, grid, rooms, zones, positions, zonesEtag)
+  fun withPositions(positions: Positions) =
+      RobotMap(mid, grid, rooms, zones, positions, zonesEtag, trail)
+
+  fun withTrail(trail: Trail) = RobotMap(mid, grid, rooms, zones, positions, zonesEtag, trail)
 
   fun withZones(zones: List<NoGoZone>, etag: String? = zonesEtag) =
-      RobotMap(mid, grid, rooms, zones, positions, etag)
+      RobotMap(mid, grid, rooms, zones, positions, etag, trail)
 
   fun withNames(names: Map<String, String>) =
       RobotMap(
@@ -46,5 +50,6 @@ class RobotMap(
           zones,
           positions,
           zonesEtag,
+          trail,
       )
 }

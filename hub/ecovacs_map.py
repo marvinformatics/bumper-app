@@ -6,8 +6,11 @@ import hashlib
 import json
 import lzma
 import re
+import struct
 
 SIZE = 800
+TRACE_POINT_BYTES = 5
+TRACE_MM = 10
 PIECES = 8
 PIECE = 100
 CELL_MM = 50
@@ -57,6 +60,14 @@ class Grid:
             return None
         cols = [c for c in range(SIZE) if any(self.cells[r * SIZE + c] for r in rows)]
         return rows[0], rows[-1], cols[0], cols[-1]
+
+
+def trace_points(raw):
+    points = []
+    for i in range(0, len(raw) - TRACE_POINT_BYTES + 1, TRACE_POINT_BYTES):
+        x, y, flags = struct.unpack_from("<hhB", raw, i)
+        points.append([x * TRACE_MM, y * TRACE_MM, not flags & 0x80])
+    return points
 
 
 def parse_points(text):

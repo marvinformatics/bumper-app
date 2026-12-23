@@ -10,6 +10,7 @@ import com.velo.bumperapp.hub.HubUrls
 import com.velo.bumperapp.map.MapFrame
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
+import com.velo.bumperapp.map.Trace
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.CleanMode
 import com.velo.bumperapp.model.ConsumableType
@@ -289,7 +290,11 @@ class Session(
               val mid = _state.value.map?.map?.mid
               if (mid != null && status.activity.busy) {
                 val positions = robot.positions(mid)
-                updateMapIfStillShowing(mid) { it.withPositions(positions) }
+                val trace = newTrace(robot, mid)
+                updateMapIfStillShowing(mid) { map ->
+                  val moved = map.withPositions(positions)
+                  if (trace == null) moved else moved.withTrail(map.trail.with(trace))
+                }
               }
             } catch (e: BumperException) {
               if (unpaired(e.reason)) return@launch
@@ -423,6 +428,16 @@ class Session(
       _state.update { s ->
         if (s.map?.map?.mid != mid) s else s.copy(map = null, mapError = e.reason)
       }
+    }
+  }
+
+  private suspend fun newTrace(robot: CleaningRobot, mid: String): Trace? {
+    val trail = _state.value.map?.map?.takeIf { it.mid == mid }?.trail ?: return null
+    return try {
+      robot.trace(trail)
+    } catch (e: BumperException) {
+      if (e.reason == Reason.Unauthorized) throw e
+      null
     }
   }
 

@@ -3,6 +3,7 @@
 import base64
 import json
 import lzma
+import struct
 from pathlib import Path
 
 import ecovacs
@@ -46,6 +47,20 @@ def map_answers(pieces=None):
         "getMapSubSet": lambda d: fx["getMapSubSet"][d["type"]][d["mssid"]],
         "getPos_V2": fx["getPos_V2"],
     }
+
+
+def trace_bytes(points):
+    return b"".join(struct.pack("<hhB", x, y, 0 if connected else 0x80) for x, y, connected in points)
+
+
+def trace_answers(points, tid="trace-1"):
+    def page(data):
+        start, count = data["traceStart"], data["pointCount"]
+        found = {"tid": tid, "totalCount": len(points), "traceStart": start, "pointCount": count}
+        chosen = points[start : start + count]
+        return {**found, "traceValue": blob(trace_bytes(chosen))} if chosen else found
+
+    return {"getMapTrace": page}
 
 
 class Fail:

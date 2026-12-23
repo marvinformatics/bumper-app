@@ -44,6 +44,7 @@ Each call below is under `/api/v1/robots/{id}/`, and the hub makes the same Bump
 | `GET consumables`, `POST consumables/{name}/reset` | | `consumables.json` |
 | `GET map` | | `map.json`, or `404` with `no_map` |
 | `GET positions` | | `positions.json`, for polling while the robot works |
+| `GET trace?since=n&trace=id` | | `trace.json`, the job's path from point `n` on; see Trace below |
 | `GET zones`, `PUT zones` | `zones_request.json` | `zones.json` |
 | `GET schedules`, `PUT schedules` | `schedules_request.json` | `schedules.json` |
 | `PUT rooms/{room}` | `room_name_request.json`; a blank name removes it | the map's names |
@@ -61,6 +62,11 @@ Each call below is under `/api/v1/robots/{id}/`, and the hub makes the same Bump
   - A changed schedule is sent as the robot's own copy with only the changed fields, so the keys the hub doesn't know stay.
   - A new one goes on the map in use, and with no map it gets `409` `refused` with `no_map`.
   - A write with an unknown outcome gets `502` with `schedules_unknown`, carrying the list read back.
+- **Trace.** The T9's path in the current job, read from the robot in pages of 200 points, at most 1000 points an answer.
+  - Each point is `[x_mm, y_mm, connected]`. `connected` is false where the path breaks off before the point.
+  - `start` is the index of the first point sent and `total` the count the robot has. Ask again from `start` plus the points received until it reaches `total`.
+  - `trace` is the job's path id. When it differs from the one asked for, or `since` is past `total`, the answer starts again from 0.
+  - With no path, `points` is empty and `trace` is `null`. A bad `since` gets `400`. The ROIDMI gets `404` with `unsupported`, and only robots listing the `trace` capability have one.
 - **Settings.** `network` (SSID, IP, MAC and signal) is read-only, as are `mop_attached` and `volume_max`.
 - **Room names.** Names are kept in `rooms.json` on the state volume, by robot, map and room: at most 8 maps a robot, the oldest dropped first, and 128 named rooms a map, with ids and names of at most 64 characters. When `rooms.json` can't be read, the hub answers `500` and leaves the file as it is.
 

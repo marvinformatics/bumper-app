@@ -6,7 +6,7 @@
       "name": "Robot 1",
       "model": "model-1",
       "online": true,
-      "capabilities": ["map", "rooms", "area", "zones", "schedules", "dnd", "consumables"]
+      "capabilities": ["map", "rooms", "area", "zones", "schedules", "dnd", "consumables", "trace"]
     }
   ]
 }

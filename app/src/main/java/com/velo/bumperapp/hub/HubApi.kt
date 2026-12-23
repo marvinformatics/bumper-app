@@ -40,6 +40,13 @@ interface HubApi {
   @RequestLine("GET /api/v1/robots/{id}/positions")
   fun positions(@Param("id") id: String): JsonObject?
 
+  @RequestLine("GET /api/v1/robots/{id}/trace?since={since}&trace={trace}")
+  fun trace(
+      @Param("id") id: String,
+      @Param("since") since: Int,
+      @Param("trace") trace: String?,
+  ): JsonObject?
+
   @RequestLine("GET /api/v1/robots/{id}/zones") fun zones(@Param("id") id: String): JsonObject?
 
   @RequestLine("PUT /api/v1/robots/{id}/zones")
