@@ -88,7 +88,7 @@ The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-
 
 | Call | Body | Answer |
 |:-----|:-----|:-------|
-| `GET status` | | `roidmi_status.json`; `clean.mode` is `auto`, `rooms` or `other` |
+| `GET status` | | `roidmi_status.json`; `clean.mode` is `auto` (task 1, or 9 for a double clean), `rooms` (8), `area` (2), `spot` (4) or `other` |
 | `POST clean` | `clean_auto_request.json`, `clean_rooms_request.json`, `clean_area_request.json`, or `{"mode": "spot", "spot_mm": [x, y]}` | the status |
 | `POST pause`, `resume`, `stop`, `dock` | | the status |
 | `GET settings`, `PATCH settings` | `roidmi_settings_request.json`, only the keys that change | `roidmi_settings.json` |
@@ -96,11 +96,11 @@ The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-
 | `GET positions` | | the dock from the static map; `robot_mm` is null |
 | `PUT rooms/{room}`, `POST room-names` | as for the T9 | the map's names, kept in the hub only |
 
-- **Static map.** The hub reads the map file once downloaded from the cloud, at `ROIDMI_MAP_FILE`, or `roidmi-map.gz` on the state volume, and reads it again when it changes. Rooms are the map's room cells, drawn as cells 4 and up. A room's name is the hub's, or the map's own until the hub has one. The map's no-go zones are listed read-only, with `editable` false. Its deep-clean areas, and no-go kinds whose mapping isn't proven, are left out.
-- **Map memory.** The poll reads map memory (13.5). While it is off, or not read yet, the map capabilities are left out, and the map routes and map cleaning get `404` `unsupported`.
+- **Static map.** The hub reads the map file once downloaded from the cloud, at `ROIDMI_MAP_FILE`, or `roidmi-map.gz` on the state volume, and reads it again when it changes. `GET /api/v1/robots` gives the ROIDMI a `map` of the file's `id` and `saved_at` (its modified time, in Unix seconds), or null without a readable file, so a stale file can be seen: the robot can't be asked which map it holds. Rooms are the map's room cells, drawn as cells 4 and up. A room's name is the hub's, or the map's own until the hub has one. The map's no-go zones are listed read-only, with `editable` false. Its deep-clean areas, and no-go kinds whose mapping isn't proven, are left out.
+- **Map memory.** The poll reads map memory (13.5). While it is off, or not read yet, the map capabilities are left out, and the map routes and map cleaning get `404` `unsupported`. The same holds after it goes from off to on, until the map file is replaced with one saved later, since the robot may have started a new map. The hub keeps that change in its state, so a restart doesn't forget it.
 - **Map cleaning.** `rooms` cleans the map's rooms in the order given. `area` cleans one rectangle. `spot` cleans a 1.6 m square around the point. Each goes to action 14.1 with the map's id. Until `ROIDMI_MAP_CLEANING` is `true`, each gets `409` `refused` and nothing is sent; see [First writes](roidmi.md#first-writes).
 
-- **Values.** `fan` is `off` (mop only), `quiet`, `standard`, `max` or `max_plus`; `mode` is `sweep`, `mop` or `sweep_and_mop`; `water` is `off`, `low`, `medium`, `high` or `ultra`. `mop_attached` and `firmware` are read-only.
+- **Values.** `fan` is `off` (mop only), `quiet`, `standard`, `max` or `max_plus`; `mode` is `sweep`, `mop` or `sweep_and_mop`; `water` is `off`, `low`, `medium`, `high` or `ultra`. `double_clean` (8.20) is `true` or `false`, or `null` while unread; with it on, the robot runs a whole-home clean as a double clean, though the hub always starts it as task 1. `mop_attached` and `firmware` are read-only.
 - **Errors.** `refused` and `unreachable` as above. An action or a write whose outcome the robot never confirmed gets `502` `unreachable` with the detail `outcome_unknown`; after an action it carries the status read back, when there is one. An action the robot accepted, whose status can't be read after it, answers `200` with `activity` `unknown` and no readings, so the app doesn't send it again. A call that waits more than 5 s behind another gets `503` with `busy`.
 - **Faults.** Only the public spec's fault codes, 1 to 25, count as errors, in `errors` and in pushes. Other codes the robot reports there are logged and ignored.
 - **Listing.** When Bumper doesn't answer, `GET /api/v1/robots` still lists the ROIDMI, and leaves the Ecovacs robots out.

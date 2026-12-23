@@ -3,5 +3,6 @@
   "mode": "sweep",
   "water": "off",
   "mop_attached": false,
+  "double_clean": false,
   "firmware": "0.0.0_1"
 }

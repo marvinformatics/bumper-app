@@ -32,6 +32,7 @@
     <string name="clean_type_auto">Casa toda</string>
     <string name="clean_type_rooms">Cômodos</string>
     <string name="clean_type_zone">Área</string>
+    <string name="clean_type_spot">Ponto</string>
 
     <string name="home_battery">Bateria %1$d%%</string>
     <string name="home_progress">%1$d m² · %2$d min</string>
@@ -102,6 +103,8 @@
     <string name="settings_true_detect">TrueDetect</string>
     <string name="settings_true_detect_detail">Desvio de obstáculos</string>
     <string name="settings_auto_empty">Esvaziamento automático</string>
+    <string name="settings_double_clean">Limpeza dupla</string>
+    <string name="settings_double_clean_detail">A limpeza da casa toda passa duas vezes em tudo</string>
     <string name="settings_consumables">Consumíveis</string>
     <string name="settings_consumable_left">%1$d%% restante</string>
     <string name="settings_reset">Zerar</string>

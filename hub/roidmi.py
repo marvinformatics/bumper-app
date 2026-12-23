@@ -25,6 +25,7 @@ PROPERTIES = {
     "area": (8, 7),
     "water": (8, 11),
     "seconds": (8, 19),
+    "double_clean": (8, 20),
     "memory": (13, 5),
     "task": (14, 1),
 }
@@ -49,20 +50,21 @@ ACTIVITIES = {
     RETURN_PAUSED: "paused",
 }
 BUSY = {"cleaning", "paused", "returning"}
-TASK_MODES = {1: "auto", 2: "rooms"}
+TASK_MODES = {1: "auto", 9: "auto", 8: "rooms", 2: "area", 4: "spot"}
 CHARGING_NOW = 1
 FANS = {"off": 0, "quiet": 1, "standard": 2, "max": 3, "max_plus": 4}
 MODES = {"sweep": 0, "mop": 1, "sweep_and_mop": 2}
 WATERS = {"off": 0, "low": 1, "medium": 2, "high": 3, "ultra": 4}
 SETTINGS = {"fan": FANS, "mode": MODES, "water": WATERS}
 WHOLE_HOME = 1
+SWEEP_MODE, CLEAN_INFO = 1, 2
 ACTIONS = {
-    "start": ((14, 1), [WHOLE_HOME, ""], lambda r: r.get("task") not in (None, 0) or r.get("state") == CLEANING),
-    "pause": ((8, 8), [], lambda r: r.get("state") in (PAUSED, RETURN_PAUSED)),
-    "resume": ((8, 5), [], lambda r: r.get("state") in (CLEANING, RETURNING)),
-    "resume_home": ((8, 10), [], lambda r: r.get("state") == RETURNING),
-    "stop": ((2, 2), [], lambda r: r.get("task") == 0),
-    "dock": ((3, 1), [], lambda r: r.get("state") in (RETURNING, CHARGING, FULL)),
+    "start": ((14, 1), (SWEEP_MODE, CLEAN_INFO), lambda r: r.get("task") not in (None, 0) or r.get("state") == CLEANING),
+    "pause": ((8, 8), (), lambda r: r.get("state") in (PAUSED, RETURN_PAUSED)),
+    "resume": ((8, 5), (), lambda r: r.get("state") in (CLEANING, RETURNING)),
+    "resume_home": ((8, 10), (), lambda r: r.get("state") == RETURNING),
+    "stop": ((2, 2), (), lambda r: r.get("task") == 0),
+    "dock": ((3, 1), (), lambda r: r.get("state") in (RETURNING, CHARGING, FULL)),
 }
 CONTROLS = {"pause", "resume", "stop", "dock"}
 ENDED = {SLEEPING, IDLE, CHARGING, FULL}
@@ -112,6 +114,10 @@ def _spot(point):
     x, y = point
     half = SPOT_MM // 2
     return x - half, y - half, x + half, y + half
+
+
+def _clean_info(info):
+    return json.dumps(info, ensure_ascii=False, separators=(",", ":"))
 
 
 def _extra(kind, box):
@@ -164,17 +170,28 @@ class Roidmi:
             "model": MODEL,
             "online": self._watch.online(),
             "capabilities": MAP_CAPABILITIES if self._usable_map() else [],
+            "map": self._map_file(),
         }
+
+    def _map_file(self):
+        found = self._static_map.load() if self._static_map else None
+        return {"id": found["map"], "saved_at": self._static_map.saved_at} if found else None
 
     def _usable_map(self):
         found = self._static_map.load() if self._static_map else None
-        return found if found and self._watch.memory is True else None
+        return found if found and self._watch.memory is True and not self._remapped() else None
+
+    def _remapped(self):
+        remapped_at = self._watch.remapped_at
+        return remapped_at is not None and (self._static_map.saved_at or 0) <= remapped_at
 
     def _map(self):
         found = self._usable_map()
         if found:
             return found
         if self._static_map and self._static_map.load():
+            if self._watch.memory is True:
+                raise errors.unsupported("map memory (13.5) went off and on again after the map file was saved, so the map isn't used until the file is replaced")
             raise errors.unsupported("map memory (13.5) is off on the robot, or not read yet, so the map isn't used")
         raise errors.unsupported("this robot has no map yet")
 
@@ -217,7 +234,7 @@ class Roidmi:
     def clean(self, request):
         mode = request.get("mode")
         if mode == "auto":
-            return self._act("start")
+            return self._send("start", [WHOLE_HOME, ""])
         if mode not in ("rooms", "area", "spot"):
             raise errors.bad_request("mode is auto, rooms, area or spot")
         found = self._map()
@@ -231,7 +248,7 @@ class Roidmi:
         if not self._map_cleaning:
             raise errors.refused(f"{mode} cleaning is off until its first live try; ROIDMI_MAP_CLEANING turns it on")
         with self._gate.rest():
-            return self._send("start", [task, json.dumps(info, ensure_ascii=False, separators=(",", ":"))])
+            return self._send("start", [task, _clean_info(info)])
 
     def control(self, action):
         if action not in CONTROLS:
@@ -248,13 +265,9 @@ class Roidmi:
                 return None
             return self._send("resume_home" if going_home else "resume")
 
-    def _act(self, action):
-        with self._gate.rest():
-            return self._send(action)
-
-    def _send(self, action, ins=None):
-        (siid, aiid), default, took = ACTIONS[action]
-        ins = default if ins is None else ins
+    def _send(self, action, values=()):
+        (siid, aiid), piids, took = ACTIONS[action]
+        ins = [{"piid": piid, "value": value} for piid, value in zip(piids, values, strict=True)]
         try:
             answer = self._client.call("action", {"did": f"call-{siid}-{aiid}", "siid": siid, "aiid": aiid, "in": ins})
         except (NoAnswer, MiioError) as e:
@@ -285,21 +298,26 @@ class Roidmi:
             return self._settings()
 
     def _settings(self):
-        reading = self.read(["fan", "mode", "water", "mop"])
+        reading = self.read(["fan", "mode", "water", "mop", "double_clean"])
+        double = reading["double_clean"]
         return {
             "fan": _choice(FANS, reading["fan"]),
             "mode": _choice(MODES, reading["mode"]),
             "water": _choice(WATERS, reading["water"]),
             "mop_attached": reading["mop"] in (1, True),
+            "double_clean": double in (1, True) if double in (0, 1) else None,
             "firmware": self.firmware,
         }
 
     def patch_settings(self, changes):
         writes = []
         for key, value in changes.items():
-            if key not in SETTINGS or value not in SETTINGS[key]:
+            if key == "double_clean" and isinstance(value, bool):
+                writes.append((key, value))
+            elif key not in SETTINGS or isinstance(value, bool) or value not in SETTINGS[key]:
                 raise errors.bad_request(f"{key}: not a setting this robot takes, or not a value it takes")
-            writes.append((key, SETTINGS[key][value]))
+            else:
+                writes.append((key, SETTINGS[key][value]))
         with self._gate.rest():
             for key, value in writes:
                 self._write(key, value)
@@ -379,11 +397,30 @@ class Watch:
 
     def _load(self):
         state = _read(self._path, {})
-        empty = {"job": None, "loose": [], "last": NO_JOB}
+        empty = {"job": None, "loose": [], "last": NO_JOB, "memory": None, "remapped_at": None}
         if not isinstance(state, dict) or not isinstance(state.get("job") or {}, dict):
             log.error("%s doesn't hold a job, so it starts empty", self._path)
             return empty
-        return {**empty, **{k: state[k] for k in empty if k in state}}
+        loaded = {**empty, **{k: state[k] for k in empty if k in state}}
+        if not isinstance(loaded["memory"], bool):
+            loaded["memory"] = None
+        if not _number(loaded["remapped_at"]):
+            loaded["remapped_at"] = None
+        return loaded
+
+    @property
+    def remapped_at(self):
+        return self._state["remapped_at"]
+
+    def _remember_memory(self, memory):
+        with self._lock:
+            if memory == self._state["memory"]:
+                return
+            if self._state["memory"] is False and memory:
+                log.info("map memory turned on again, so the map file is left out until it is replaced")
+                self._state["remapped_at"] = int(self._clock())
+            self._state["memory"] = memory
+            self._save()
 
     def online(self):
         return self._seen is not None and self._clock() - self._seen < ONLINE_SECONDS
@@ -414,6 +451,8 @@ class Watch:
             if isinstance(reading.get("memory"), bool) and reading["memory"] != self.memory:
                 log.info("map memory %s", "on" if reading["memory"] else "off, so the map capabilities are left out")
                 self.memory = reading["memory"]
+            if isinstance(reading.get("memory"), bool):
+                self._remember_memory(reading["memory"])
             messages = self.observe(reading)
         checked, resume = self.check(reading)
         messages += checked

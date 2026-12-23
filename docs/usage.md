@@ -28,7 +28,7 @@ The pencil at the top switches hub, server or robot.
 
 - The card shows what the robot is doing (cleaning, paused, returning to dock, charging, docked, idle), its battery, the area and time of the current job, and any error codes.
 - **Clean all**, **Pause** or **Resume**, **Stop**, **Return to dock** and **Locate** (the robot plays a sound).
-- Quick settings: suction (quiet, standard, max, max+), water flow (1 to 4, only while the mop is attached) and passes (1 or 2). On the ROIDMI, suction and water flow also have **Off**, and the cleaning mode is sweep, mop, or sweep and mop.
+- Quick settings: suction (quiet, standard, max, max+), water flow (1 to 4, only while the mop is attached) and passes (1 or 2). On the ROIDMI, suction and water flow also have **Off**, and the cleaning mode is sweep, mop, or sweep and mop. Its Settings tab has **Double clean**: with it on, **Clean all** goes over the whole home twice.
 
 The status refreshes every few seconds while the app is open.
 

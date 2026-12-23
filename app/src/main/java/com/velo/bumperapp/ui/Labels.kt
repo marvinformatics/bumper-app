@@ -67,6 +67,7 @@ object Labels {
         "auto" -> context.getString(R.string.clean_type_auto)
         "spotArea" -> context.getString(R.string.clean_type_rooms)
         "customArea" -> context.getString(R.string.clean_type_zone)
+        "spot" -> context.getString(R.string.clean_type_spot)
         else -> type
       }
 

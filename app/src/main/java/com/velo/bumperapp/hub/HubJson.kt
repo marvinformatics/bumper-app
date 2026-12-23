@@ -91,6 +91,7 @@ object HubJson {
         advancedMode = switches?.bool("advanced_mode"),
         trueDetect = switches?.bool("true_detect"),
         autoEmpty = switches?.bool("auto_empty"),
+        doubleClean = json.bool("double_clean"),
     )
   }
 

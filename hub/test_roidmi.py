@@ -42,9 +42,14 @@ def docked():
         (8, 8): "never-read",
         (8, 11): 0,
         (8, 19): 0,
+        (8, 20): False,
         (13, 5): True,
         (14, 1): 0,
     }
+
+
+def starts():
+    return json.loads((Path(__file__).resolve().parent / "fixtures" / "roidmi_starts.json").read_text())
 
 
 def effects():
@@ -114,7 +119,7 @@ class StatusTest(unittest.TestCase):
 
     def test_given_each_task_when_read_then_the_clean_mode(self):
         harness = Harness(self)
-        for task, mode in ((0, None), (1, "auto"), (2, "rooms"), (4, "other"), (10, "other")):
+        for task, mode in ((0, None), (1, "auto"), (9, "auto"), (8, "rooms"), (2, "area"), (4, "spot"), (3, "other"), (10, "other")):
             with self.subTest(task=task):
                 harness.robot.props[(14, 1)] = task
                 self.assertEqual(harness.driver.status()["clean"]["mode"], mode)
@@ -209,11 +214,28 @@ class ControlTest(unittest.TestCase):
                 self.assertEqual(harness.driver.control(action)["activity"], activity)
                 self.assertEqual(harness.actions(), [call])
 
-    def test_given_a_whole_home_clean_when_started_then_the_start_action(self):
+    def test_given_a_whole_home_clean_when_started_then_the_start_action_with_piid_value_inputs(self):
+        for double in (False, True):
+            with self.subTest(double=double):
+                harness = Harness(self, {**docked(), (8, 20): double})
+
+                self.assertEqual(harness.driver.clean({"mode": "auto"})["activity"], "cleaning")
+                self.assertEqual(harness.actions(), [(14, 1, starts()["auto"])])
+                self.assertNotIn((8, 20), harness.robot.asked())
+
+    def test_given_bare_inputs_when_the_robot_gets_an_action_then_it_drops_it_as_the_real_one_does(self):
         harness = Harness(self)
 
-        self.assertEqual(harness.driver.clean({"mode": "auto"})["activity"], "cleaning")
-        self.assertEqual(harness.actions(), [(14, 1, [1, ""])])
+        harness.client.call("action", {"did": "call-14-1", "siid": 14, "aiid": 1, "in": [1, ""]})
+
+        self.assertEqual(harness.driver.status()["activity"], "charging")
+
+    def test_given_each_control_when_sent_then_its_inputs_stay_empty(self):
+        harness = Harness(self, {**docked(), (2, 1): roidmi.CLEANING})
+        for action in ("pause", "resume", "stop", "dock"):
+            harness.driver.control(action)
+
+        self.assertEqual([ins for _, _, ins in harness.actions()], [[]] * 4)
 
     def test_given_other_cleans_or_locate_when_asked_then_unsupported_and_nothing_sent(self):
         harness = Harness(self)
@@ -310,11 +332,19 @@ class SettingsTest(unittest.TestCase):
     def test_given_a_patch_when_sent_then_one_write_each_and_the_settings_read_back(self):
         answer = self.harness.driver.patch_settings(contract("roidmi_settings_request"))
 
-        self.assertEqual(self.writes(), [(2, 4, 4), (2, 8, 2), (8, 11, 3)])
-        self.assertEqual((answer["fan"], answer["mode"], answer["water"]), ("max_plus", "sweep_and_mop", "high"))
+        self.assertEqual(self.writes(), [(2, 4, 4), (2, 8, 2), (8, 11, 3), (8, 20, True)])
+        self.assertEqual(
+            (answer["fan"], answer["mode"], answer["water"], answer["double_clean"]), ("max_plus", "sweep_and_mop", "high", True)
+        )
+
+    def test_given_double_clean_as_the_robot_reports_it_when_read_then_a_bool_or_unknown(self):
+        for value, shown in ((True, True), (False, False), (1, True), (0, False), (None, None), ("on", None)):
+            with self.subTest(value=value):
+                self.harness.robot.props[(8, 20)] = value
+                self.assertIs(self.harness.driver.settings()["double_clean"], shown)
 
     def test_given_bad_values_when_patched_then_400_and_nothing_sent(self):
-        for change in ({"fan": "turbo"}, {"water": 2}, {"volume": 5}, {"fan": "max", "mode": "wash"}):
+        for change in ({"fan": "turbo"}, {"water": 2}, {"volume": 5}, {"fan": "max", "mode": "wash"}, {"double_clean": 1}, {"double_clean": "on"}, {"fan": True}):
             with self.subTest(change=change):
                 with self.assertRaises(errors.ApiError) as raised:
                     self.harness.driver.patch_settings(change)
@@ -871,7 +901,7 @@ class MapTest(unittest.TestCase):
         return harness
 
     def started(self, harness):
-        return [(s, a, json.loads(i[1]) if len(i) > 1 else None, i[0] if i else None) for s, a, i in harness.actions()]
+        return [(s, a, json.loads(i[1]["value"]) if len(i) > 1 else None, i[0]["value"] if i else None) for s, a, i in harness.actions()]
 
     def test_given_the_map_file_and_map_memory_on_when_listed_then_the_map_capabilities(self):
         harness = self.robot()
@@ -888,6 +918,88 @@ class MapTest(unittest.TestCase):
         for why, (props, map_file, polled) in cases.items():
             with self.subTest(why=why):
                 self.assertEqual(self.robot(props, map_file, polled).driver.summary()["capabilities"], [])
+
+    def test_given_the_map_file_when_listed_then_its_id_and_age_whatever_map_memory_reads(self):
+        for memory in (True, False):
+            with self.subTest(memory=memory):
+                harness = self.robot({**docked(), (13, 5): memory})
+                os.utime(harness.map_path, (NOW - 3600, NOW - 3600))
+
+                self.assertEqual(harness.driver.summary()["map"], {"id": str(MAP_ID), "saved_at": NOW - 3600})
+
+    def test_given_the_map_file_replaced_when_listed_again_then_the_new_age(self):
+        harness = self.robot()
+        os.utime(harness.map_path, (NOW - 3600, NOW - 3600))
+        harness.driver.summary()
+        os.utime(harness.map_path, (NOW - 60, NOW - 60))
+
+        self.assertEqual(harness.driver.summary()["map"]["saved_at"], NOW - 60)
+
+    def remapped(self, **options):
+        harness = self.robot(**options)
+        os.utime(harness.map_path, (NOW - 3600, NOW - 3600))
+        for memory in (False, True):
+            harness.robot.props[(13, 5)] = memory
+            with self.assertLogs("hub.roidmi", "INFO"):
+                harness.watch.tick(harness.driver, harness.gate)
+        return harness
+
+    def test_given_map_memory_off_then_on_again_when_used_then_the_map_is_left_out_and_nothing_sent(self):
+        harness = self.remapped(map_cleaning=True)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], [])
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+        self.assertIn("went off and on again", raised.exception.detail)
+        self.assertEqual(harness.actions(), [])
+
+    def test_given_map_memory_off_then_on_again_when_the_file_is_replaced_then_the_map_is_back(self):
+        harness = self.remapped()
+        os.utime(harness.map_path, (NOW + 1, NOW + 1))
+
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot"])
+
+    def test_given_a_file_saved_the_second_memory_came_back_when_listed_then_still_left_out(self):
+        harness = self.remapped()
+        os.utime(harness.map_path, (NOW, NOW))
+
+        self.assertEqual(harness.driver.summary()["capabilities"], [])
+
+    def test_given_map_memory_first_read_on_or_staying_on_when_polled_then_no_remap(self):
+        harness = self.robot()
+        harness.watch.tick(harness.driver, harness.gate)
+
+        self.assertIsNone(harness.watch.remapped_at)
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot"])
+
+    def test_given_map_memory_off_then_on_across_a_restart_when_listed_then_the_map_is_left_out(self):
+        harness = self.robot({**docked(), (13, 5): False})
+        os.utime(harness.map_path, (NOW - 3600, NOW - 3600))
+        restarted = roidmi.Watch("roidmi-1", harness.state, harness.pushes.append, True, clock=lambda: NOW)
+        harness.robot.props[(13, 5)] = True
+
+        with self.assertLogs("hub.roidmi", "INFO"):
+            restarted.tick(harness.driver, harness.gate)
+
+        self.assertEqual(restarted.remapped_at, NOW)
+        self.assertEqual(roidmi.Watch("roidmi-1", harness.state, harness.pushes.append, True).remapped_at, NOW)
+
+    def test_given_a_corrupt_remap_in_the_state_when_loaded_then_none(self):
+        harness = self.robot()
+        for value in ("soon", True, None):
+            with self.subTest(value=value):
+                harness.state.write_text(json.dumps({"job": None, "memory": "on", "remapped_at": value}))
+                underTest = roidmi.Watch("roidmi-1", harness.state, harness.pushes.append, True)
+                self.assertEqual((underTest.remapped_at, underTest._state["memory"]), (None, None))
+
+    def test_given_no_map_file_when_listed_then_no_map(self):
+        self.assertIsNone(self.robot(map_file=None).driver.summary()["map"])
+
+    def test_given_a_corrupt_map_file_when_listed_then_no_map(self):
+        harness = self.robot(map_file=b"\x1f\x8b" + bytes(range(64)))
+
+        with self.assertLogs("hub.roidmi", "ERROR"):
+            self.assertIsNone(harness.driver.summary()["map"])
 
     def test_given_a_poll_that_leaves_map_memory_unread_when_listed_then_the_capabilities_stay(self):
         harness = self.robot()
@@ -950,8 +1062,7 @@ class MapTest(unittest.TestCase):
 
                 self.assertEqual(self.started(harness), [(14, 1, info, task)])
                 self.assertEqual(status["activity"], "cleaning")
-                sent = harness.robot.sent("action")[0]["params"]["in"][1]
-                self.assertEqual(sent, json.dumps(info, ensure_ascii=False, separators=(",", ":")))
+                self.assertEqual(harness.robot.sent("action")[0]["params"]["in"], starts()[mode])
 
     def test_given_map_cleaning_off_when_rooms_an_area_or_a_spot_are_cleaned_then_refused_and_nothing_sent(self):
         harness = self.robot()
@@ -961,7 +1072,7 @@ class MapTest(unittest.TestCase):
             self.assertEqual((raised.exception.status, raised.exception.code), (409, "refused"))
             self.assertIn("ROIDMI_MAP_CLEANING", raised.exception.detail)
         harness.driver.clean({"mode": "auto"})
-        self.assertEqual(harness.actions(), [(14, 1, [1, ""])])
+        self.assertEqual(harness.actions(), [(14, 1, starts()["auto"])])
 
     def test_given_a_bad_map_cleaning_request_when_cleaned_then_bad_request_and_nothing_sent(self):
         harness = self.robot(map_cleaning=True)
@@ -1018,7 +1129,7 @@ class ApiTest(unittest.TestCase):
 
         self.assertEqual(status, 200)
         self.assertEqual([(r["id"], r["kind"]) for r in body["robots"]], [("did-1", "ecovacs"), ("roidmi-1", "roidmi")])
-        self.assertEqual(body["robots"][1], {"id": "roidmi-1", "kind": "roidmi", "name": "ROIDMI 1", "model": "roidmi.vacuum.v60", "online": False, "capabilities": []})
+        self.assertEqual(body["robots"][1], {"id": "roidmi-1", "kind": "roidmi", "name": "ROIDMI 1", "model": "roidmi.vacuum.v60", "online": False, "capabilities": [], "map": None})
 
     def test_given_the_roidmi_when_routed_then_its_driver_answers_without_bumper(self):
         self.assertEqual(self.call("GET", "/api/v1/robots/roidmi-1/status")[1]["activity"], "charging")

@@ -84,6 +84,8 @@ interface CleaningRobot {
 
   suspend fun setAutoEmpty(on: Boolean)
 
+  suspend fun setDoubleClean(on: Boolean)
+
   suspend fun resetConsumable(type: ConsumableType)
 
   suspend fun addSchedule(schedule: Schedule)

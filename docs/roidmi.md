@@ -56,7 +56,7 @@ Nothing was sent during the study, and its code is not copied here.
 | Volume, mute | 9.1, 9.2 | read, write |
 | Filter, main brush, side brush, sensors: % and time left | 10, 11, 12, 15 | read; reset with action `.1` of each |
 | Map memory | 13.5 | read, write |
-| Current task: idle, whole home, rooms or zones, spot, … | 14.1 | read |
+| Current task: 0 idle, 1 whole home, 9 whole home twice, 8 rooms, 2 area, 4 spot, … | 14.1 | read |
 | No-go zones and walls | 13.3 | write only |
 | Clean: whole home, rooms, zones, spot | action 14.1 | |
 | Stop; dock | actions 2.2; 3.1 | |
@@ -70,8 +70,9 @@ The driver never reads the property holding the owner's Xiaomi account id, and n
 
 These are described here, not copied from the plugin.
 
-- **Clean (action 14.1).** It takes a task type and a JSON string:
-  - empty for the whole home;
+- **Action inputs.** Over local miio, an action's `in` is a list of `{"piid": n, "value": v}`, one per input the spec lists. The robot silently drops an action whose inputs are bare values.
+- **Clean (action 14.1).** Its inputs are the task type (piid 1, as 14.1) and a JSON string (piid 2, as 14.2):
+  - empty for the whole home, with task 1; with double clean (8.20) on, the robot runs it as task 9;
   - the map id and room ids for rooms;
   - up to five four-corner areas for zones;
   - a four-corner area for a spot.
@@ -140,12 +141,13 @@ Without the cloud there is no live map. In step 7, the map is downloaded once fr
 
 - **The file.** The hub reads the downloaded file from `ROIDMI_MAP_FILE`, or from the state volume, as the [hub service](hub-service.md#roidmi) says, and reads it again when it changes. It decodes the layout under [Formats](#formats): cells are unknown, floor, wall, or a room the map lists, and a room id the map doesn't list counts as floor. The file is inflated to at most 8 MiB.
 - **Map memory.** Map memory (13.5) must be on, so the robot keeps the same map and room ids. The poll reads it. While it is off, or not read yet, the hub leaves out the `map`, `rooms`, `area` and `spot` capabilities and refuses map cleaning, and it logs every change.
-- **Cleaning.** Action 14.1 takes:
+- **Cleaning.** Action 14.1 takes, as piid/value inputs:
+  - for the whole home: task 1 with an empty string, which the robot runs as task 9 while double clean (8.20) is on;
   - for rooms: task 2 with the map id and the room ids;
   - for an area: task 2 with one four-corner area;
   - for a spot: task 4 with a 1.6 m square, the size Mi Home draws.
   The corners go top left, top right, bottom right, bottom left, with y up. Each is a first write, so `ROIDMI_MAP_CLEANING` refuses them until its live try.
-- **Unknown map id.** One test, with the owner's OK, shows what a room clean does with a map id the robot doesn't have. Room cleaning is built on that answer.
+- **Unknown map id.** The robot doesn't refuse a map id it doesn't have: a live room clean with one started anyway. No local property gives the robot's current map id; it is only in the cloud's map files. So the hub can't check the file against the robot, and it lists the file's id and age with the robot instead. After map memory goes from off to on, the file is left out until it is replaced with one saved later.
 - **Refresh before the block.** The map is downloaded again right before the block (owner's OK), so the hub has the robot's last map.
 - **Stale map.** If the robot remaps later, room ids and coordinates go stale. The way back is to lift the block, download again, then block again. Room merge and split stay out, because they change the map.
 - **Room names.** Names live in the hub, so a rename writes nothing to the robot, like the T9's names today.

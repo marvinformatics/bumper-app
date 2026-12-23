@@ -158,6 +158,7 @@ data class Settings(
     val advancedMode: Boolean? = null,
     val trueDetect: Boolean? = null,
     val autoEmpty: Boolean? = null,
+    val doubleClean: Boolean? = null,
 )
 
 /** A part that wears out, with the key the robot uses for it. */

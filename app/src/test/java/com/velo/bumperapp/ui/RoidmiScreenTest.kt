@@ -1,7 +1,10 @@
 package com.velo.bumperapp.ui
 
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.velo.bumperapp.R
@@ -50,6 +53,20 @@ class RoidmiScreenTest : AppTest() {
 
     assertThat(hub.bodies("PATCH /api/v1/robots/r-1/settings").single().toString())
         .isEqualTo("""{"mode":"sweep_and_mop"}""")
+  }
+
+  @Test
+  fun givenTheRoidmiSettings_whenDoubleCleanIsSwitchedOn_thenTheHubIsPatched() {
+    compose.onNodeWithText(activity.getString(R.string.tab_settings)).performClick()
+    assertShown(R.string.settings_double_clean)
+
+    val switches = compose.onAllNodes(isToggleable())
+    assertThat(switches.fetchSemanticsNodes()).hasSize(1)
+    switches.onFirst().assertIsOff().performClick()
+    settle()
+
+    assertThat(hub.bodies("PATCH /api/v1/robots/r-1/settings").single().toString())
+        .isEqualTo("""{"double_clean":true}""")
   }
 
   @Test

@@ -467,6 +467,8 @@ class Session(
 
   fun setAutoEmpty(on: Boolean) = setting({ copy(autoEmpty = on) }) { setAutoEmpty(on) }
 
+  fun setDoubleClean(on: Boolean) = setting({ copy(doubleClean = on) }) { setDoubleClean(on) }
+
   fun resetConsumable(type: ConsumableType) = launchForRobot {
     robot?.resetConsumable(type) ?: return@launchForRobot
     loadOverview()
