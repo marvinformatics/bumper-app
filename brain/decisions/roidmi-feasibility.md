@@ -48,6 +48,7 @@ sources:
   - owner dialog 2026-12-23 "Turn it on (Recommended)"
   - owner dialog 2026-12-23 "Both"
   - owner dialog 2026-12-23 "Finish desk checks, then a harmless test (Recommended)"
+  - owner dialog 2026-12-23 "Run the safe test (Recommended)"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -398,8 +399,14 @@ yet. What next?": "Finish desk checks, then a harmless test (Recommended)".
 So:
 
 - first the two desk checks;
-- then, with the owner's OK, a harmless live test: an unmodified official
-  voice pack, served locally, installed on the robot.
+- then, with the owner's OK, a harmless live test.
+
+Dialog 2026-12-23, offering a safe voice-pack test: "Run the safe test
+(Recommended)". The robot is pointed at a local listener that cuts the
+connection, so the download always fails and nothing is installed or
+deleted. A download that succeeded would erase the robot's only factory
+voice, and Xiaomi's voice server no longer exists to restore it. This
+replaces the earlier idea of installing an unmodified official voice pack.
 
 ## Mi Home emulator experiment
 
