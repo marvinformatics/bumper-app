@@ -49,8 +49,9 @@ image in pushes.
 The map image in pushes merged as `33bd76c`
 ([#27](https://github.com/marvinformatics/bumper-app/pull/27)) after two
 reviews. The fixes: an attention push is never dropped or delayed, and the
-position read is capped at 5 s and can be cancelled. The hub deploy is in
-progress; the phone side reaches the owner with
+position read is capped at 5 s and can be cancelled. The hub side was
+deployed 2026-12-23: healthy, and the new route answers 401 without a token.
+The phone side reaches the owner with
 [rc.3](rc3-with-roidmi.md).
 
 The T9 live trail has started: the hub's trace endpoint is written, and the
