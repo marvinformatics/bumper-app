@@ -10,6 +10,8 @@ import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Positions
 import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.map.Room
+import com.velo.bumperapp.map.Trace
+import com.velo.bumperapp.map.TracePoint
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.CleanMode
 import com.velo.bumperapp.model.ClockTime
@@ -179,6 +181,26 @@ object HubJson {
 
   fun positions(json: JsonObject) =
       Positions(robot = point(json.get("robot_mm")), dock = point(json.get("dock_mm")))
+
+  fun trace(json: JsonObject) =
+      Trace(
+          id = json.string("trace"),
+          start = json.int("start") ?: throw IllegalArgumentException("no trace start"),
+          points = json.array("points").map(::tracePoint),
+      )
+
+  private fun tracePoint(element: JsonElement): TracePoint {
+    val point = element.takeIf { it.isJsonArray }?.asJsonArray
+    require(point != null && point.size() == 3) { "a trace point is [x, y, connected]" }
+    val connected = point[2].takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }
+    return TracePoint(
+        PointMm(
+            point[0].intOrNull() ?: throw IllegalArgumentException("trace x"),
+            point[1].intOrNull() ?: throw IllegalArgumentException("trace y"),
+        ),
+        connected?.asBoolean ?: throw IllegalArgumentException("trace connected"),
+    )
+  }
 
   fun alert(json: JsonObject) =
       AlertSnapshot(

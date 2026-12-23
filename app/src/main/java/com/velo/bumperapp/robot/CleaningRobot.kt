@@ -4,6 +4,8 @@ import com.velo.bumperapp.map.NoGoZone
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Positions
 import com.velo.bumperapp.map.RobotMap
+import com.velo.bumperapp.map.Trace
+import com.velo.bumperapp.map.Trail
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.CleanMode
 import com.velo.bumperapp.model.ConsumableType
@@ -37,6 +39,8 @@ interface CleaningRobot {
   suspend fun map(): RobotMap?
 
   suspend fun positions(mid: String): Positions
+
+  suspend fun trace(trail: Trail): Trace? = null
 
   suspend fun zones(mid: String): ZoneList
 

@@ -345,6 +345,9 @@ class Roidmi:
         found = self._map()
         return {"map": found["map"], "robot_mm": None, "dock_mm": found["dock_mm"]}
 
+    def trace(self, since, trace=None):
+        raise errors.unsupported("this robot has no trace yet")
+
     def zones(self):
         raise errors.unsupported("this robot has no zones yet")
 

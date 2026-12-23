@@ -60,7 +60,8 @@ data class Device(
     const val SCHEDULES = "schedules"
     const val DND = "dnd"
     const val CONSUMABLES = "consumables"
-    val ECOVACS_CAPABILITIES = setOf(MAP, ROOMS, AREA, ZONES, SCHEDULES, DND, CONSUMABLES)
+    const val TRACE = "trace"
+    val ECOVACS_CAPABILITIES = setOf(MAP, ROOMS, AREA, ZONES, SCHEDULES, DND, CONSUMABLES, TRACE)
   }
 }
 

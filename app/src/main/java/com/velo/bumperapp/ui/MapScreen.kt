@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -64,6 +66,7 @@ import com.velo.bumperapp.map.ImagePoint
 import com.velo.bumperapp.map.MapCamera
 import com.velo.bumperapp.map.MapColors
 import com.velo.bumperapp.map.MapGesture
+import com.velo.bumperapp.map.MmToScreen
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Release
 import com.velo.bumperapp.map.Room
@@ -94,6 +97,8 @@ private class ZoneEditing(
 private val NO_GO = Color(0xFFE15759)
 private val DOCK = Color(MapColors.DOCK)
 private val ROBOT = Color(MapColors.ROBOT)
+private val TRAIL = Color(MapColors.TRAIL)
+private const val TRAIL_WIDTH_DP = 2
 private const val HANDLE_REACH_DP = 24
 private const val HANDLE_RADIUS_DP = 6
 private const val NUDGE_MM = 50
@@ -354,6 +359,15 @@ private fun MapCanvas(
   val currentOnRectangle by rememberUpdatedState(onRectangle)
   val currentOnDropped by rememberUpdatedState(onDropped)
   var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+  val trail =
+      remember(ui.map.trail) {
+        Path().apply {
+          ui.map.trail.lines.forEach { line ->
+            moveTo(line[0].x.toFloat(), line[0].y.toFloat())
+            line.drop(1).forEach { lineTo(it.x.toFloat(), it.y.toFloat()) }
+          }
+        }
+      }
   LaunchedEffect(frame, canvasSize) {
     if (canvasSize != IntSize.Zero) {
       camera.layout(frame, canvasSize.width.toFloat(), canvasSize.height.toFloat())
@@ -493,6 +507,14 @@ private fun MapCanvas(
           text,
           topLeft = center - Offset(text.size.width / 2f, text.size.height / 2f),
       )
+    }
+    val mm = MmToScreen.of(viewport, frame)
+    withTransform({
+      translate(mm.x0, mm.y0)
+      scale(mm.perMm, -mm.perMm, pivot = Offset.Zero)
+    }) {
+      val width = TRAIL_WIDTH_DP.dp.toPx() / mm.perMm
+      drawPath(trail, TRAIL, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
     ui.map.positions.dock?.let { drawCircle(DOCK, radius = 10f, center = toScreen(it)) }
     ui.map.positions.robot?.let {

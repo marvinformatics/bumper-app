@@ -4,6 +4,7 @@ import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.BumperException.Reason
 import com.velo.bumperapp.hub.Answer
 import com.velo.bumperapp.hub.FakeHub
+import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.LanLogin
@@ -11,6 +12,7 @@ import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Server
 import com.velo.bumperapp.robot.Network
 import com.velo.bumperapp.store.TokenUnreadable
+import java.net.URI
 import java.security.KeyStoreException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -350,6 +352,84 @@ class HubSessionTest {
     assertThat(state.editingConnection).isTrue()
     assertThat(state.candidate?.devices?.map { it.did })
         .containsExactly(FakeHub.ECOVACS, FakeHub.ROIDMI)
+  }
+
+  @Test
+  fun givenARobotCleaning_whenPolled_thenOnlyTheNewPointsOfItsTrailAreAskedAndAdded() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    val more = """{"trace":"trace-1","start":3,"total":4,"points":[[500,600,true]]}"""
+    var moved = false
+    val hub = FakeHub {
+      if (moved && it == "GET /api/v1/robots/did-1/trace") Answer(200, more) else null
+    }
+    val io = StandardTestDispatcher(testScheduler)
+    val underTest =
+        Session(backgroundScope, io, store, Network(store, hub = hub, io = io, compute = io)) {
+          MapUi(it, it.grid.frame()!!, BlankImage)
+        }
+    underTest.start()
+    underTest.setForeground(true)
+    runCurrent()
+    underTest.loadMap()
+    runCurrent()
+
+    advanceTimeBy(3_001)
+    moved = true
+    advanceTimeBy(3_000)
+
+    val trail = underTest.state.value.map?.map?.trail
+    assertThat(trail?.points?.map { it.at })
+        .containsExactly(PointMm(100, 200), PointMm(150, 200), PointMm(400, 600), PointMm(500, 600))
+    assertThat(trail?.lines)
+        .containsExactly(
+            listOf(PointMm(100, 200), PointMm(150, 200)),
+            listOf(PointMm(400, 600), PointMm(500, 600)),
+        )
+    assertThat(
+            hub.requests.map { URI(it.url()).rawQuery }.filter { it?.startsWith("since") == true }
+        )
+        .containsExactly("since=0", "since=3&trace=trace-1")
+  }
+
+  @Test
+  fun givenATraceReadFailing_whenPolled_thenTheRobotStillMovesAndTheTrailStays() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    var underTest: Session? = null
+    var failing = false
+    var robotWhenTraceAsked: PointMm? = null
+    val hub = FakeHub {
+      when {
+        !failing -> null
+        it.endsWith("/positions") -> Answer(200, """{"map":"mid-1","robot_mm":[700,800]}""")
+        it.endsWith("/trace") -> {
+          robotWhenTraceAsked = underTest?.state?.value?.map?.map?.positions?.robot
+          FakeHub.error(502, "unreachable")
+        }
+        else -> null
+      }
+    }
+    val io = StandardTestDispatcher(testScheduler)
+    underTest =
+        Session(backgroundScope, io, store, Network(store, hub = hub, io = io, compute = io)) {
+          MapUi(it, it.grid.frame()!!, BlankImage)
+        }
+    underTest.start()
+    underTest.setForeground(true)
+    runCurrent()
+    underTest.loadMap()
+    runCurrent()
+    advanceTimeBy(3_001)
+    val before = underTest.state.value.map?.map?.trail
+
+    failing = true
+    advanceTimeBy(3_000)
+
+    val state = underTest.state.value
+    assertThat(robotWhenTraceAsked).isEqualTo(PointMm(700, 800))
+    assertThat(state.map?.map?.positions?.robot).isEqualTo(PointMm(700, 800))
+    assertThat(state.map?.map?.trail).isEqualTo(before)
+    assertThat(before?.points).hasSize(3)
+    assertThat(state.statusError).isNull()
   }
 
   @Test
