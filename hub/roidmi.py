@@ -56,7 +56,7 @@ FANS = {"off": 0, "quiet": 1, "standard": 2, "max": 3, "max_plus": 4}
 MODES = {"sweep": 0, "mop": 1, "sweep_and_mop": 2}
 WATERS = {"off": 0, "low": 1, "medium": 2, "high": 3, "ultra": 4}
 SETTINGS = {"fan": FANS, "mode": MODES, "water": WATERS}
-WHOLE_HOME, DEEP_WHOLE_HOME = 1, 9
+WHOLE_HOME = 1
 SWEEP_MODE, CLEAN_INFO = 1, 2
 ACTIONS = {
     "start": ((14, 1), (SWEEP_MODE, CLEAN_INFO), lambda r: r.get("task") not in (None, 0) or r.get("state") == CLEANING),
@@ -234,9 +234,7 @@ class Roidmi:
     def clean(self, request):
         mode = request.get("mode")
         if mode == "auto":
-            with self._gate.rest():
-                deep = self.read(["double_clean"])["double_clean"] in (1, True)
-                return self._send("start", [DEEP_WHOLE_HOME if deep else WHOLE_HOME, ""])
+            return self._send("start", [WHOLE_HOME, ""])
         if mode not in ("rooms", "area", "spot"):
             raise errors.bad_request("mode is auto, rooms, area or spot")
         found = self._map()

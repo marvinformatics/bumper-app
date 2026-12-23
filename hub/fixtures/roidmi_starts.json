@@ -1,6 +1,5 @@
 {
   "auto": [{"piid": 1, "value": 1}, {"piid": 2, "value": ""}],
-  "auto_deep": [{"piid": 1, "value": 9}, {"piid": 2, "value": ""}],
   "rooms": [{"piid": 1, "value": 2}, {"piid": 2, "value": "{\"mapId\":1700000001,\"segmentId\":[2,1]}"}],
   "area": [
     {"piid": 1, "value": 2},

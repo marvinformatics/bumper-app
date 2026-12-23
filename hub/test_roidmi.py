@@ -215,12 +215,13 @@ class ControlTest(unittest.TestCase):
                 self.assertEqual(harness.actions(), [call])
 
     def test_given_a_whole_home_clean_when_started_then_the_start_action_with_piid_value_inputs(self):
-        for double, kind in ((False, "auto"), (True, "auto_deep"), (1, "auto_deep"), (None, "auto")):
+        for double in (False, True):
             with self.subTest(double=double):
-                harness = Harness(self, {**docked(), (8, 20): double} if double is not None else {k: v for k, v in docked().items() if k != (8, 20)})
+                harness = Harness(self, {**docked(), (8, 20): double})
 
                 self.assertEqual(harness.driver.clean({"mode": "auto"})["activity"], "cleaning")
-                self.assertEqual(harness.actions(), [(14, 1, starts()[kind])])
+                self.assertEqual(harness.actions(), [(14, 1, starts()["auto"])])
+                self.assertNotIn((8, 20), harness.robot.asked())
 
     def test_given_bare_inputs_when_the_robot_gets_an_action_then_it_drops_it_as_the_real_one_does(self):
         harness = Harness(self)
