@@ -1,7 +1,7 @@
 ---
 type: decision
 title: The ROIDMI EVE joins the app through the hub, then is cut off the internet
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
   - owner 2026-12-21 "Can you add my other vacuum cleaner to bumper?"
   - owner dialog 2026-12-21 "Feasibility check first (Recommended)"
@@ -35,6 +35,7 @@ sources:
   - owner dialog 2026-12-22 "I heard on [a time during the tries]. Around [an earlier time] I was far and not paying attention, so can't say"
   - owner dialog 2026-12-22 "Now"
   - owner dialog 2026-12-22 "Let the app choose"
+  - owner dialog 2026-12-23 "tem como a gente substituir a nuvem da xiaomi por algo rodando no [the owner's cluster]? Preciso de uma conexao local.  Rapido e seguro."
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -291,6 +292,20 @@ Asked whether double clean should be on for every whole-house clean: "Let
 the app choose". So deep or normal becomes an app setting for each
 whole-house clean, and the hub never changes the owner's robot setting on its
 own. It adds that choice; the driver's start still has to change, as above.
+
+## Local cloud replacement
+
+The ROIDMI gives no position on the local network; only Xiaomi's cloud has
+it. Asked whether the hub should read it from the cloud with the owner's
+login, the owner answered on 2026-12-23: "tem como a gente substituir a nuvem
+da xiaomi por algo rodando no [the owner's cluster]? Preciso de uma conexao
+local.  Rapido e seguro."
+
+- Feasibility research for a local stand-in for Xiaomi's cloud, in the
+  owner's cluster, fast and secure, is starting, read-only.
+- No cloud-login route is chosen.
+- If it works, the ROIDMI could get its position, live map and the
+  [map image in pushes](robot-location-in-alerts.md) back.
 
 ## Replaced
 

@@ -1,7 +1,7 @@
 ---
 type: plan
 title: Master plan
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
   - https://github.com/marvinformatics/bumper-app/pull/3
   - owner dialog 2026-12-20 "Pre-release after review fixes (Recommended)"
@@ -59,7 +59,10 @@ only API, installed on the phone through Obtainium
 | Warnings and error text: consumable warnings on Home with hours left, also sent as a push; readable error messages instead of codes ([decision](../decisions/original-app-gaps.md)) | planned, after the no-go editor | |
 | Cleaning log: past cleans with time, m² and minutes, and a detail view with the map and path; the watcher records each finished clean ([decision](../decisions/original-app-gaps.md)) | planned, after warnings | |
 | Map editing on the robot: room names, combining and dividing rooms, renaming the map, virtual wall lines, no-mop zones ([decision](../decisions/original-app-gaps.md)) | planned, after the cleaning log; unconfirmed commands checked against primary sources and tried once on the T9, with the owner's OK before any write; no-go editing moved out to its own row, ahead | |
-| Cleaning extras: several zones in one custom clean with sizes, the live cleaning path, firmware version, carpet boost ([decision](../decisions/original-app-gaps.md)) | planned, after map editing; carpet boost checked like map editing | |
+| Cleaning extras: several zones in one custom clean with sizes, firmware version, carpet boost (the live cleaning path moved to the T9 live trail below) ([decision](../decisions/original-app-gaps.md)) | planned, after map editing; carpet boost checked like map editing | |
+| Map image in every push that needs the owner (stuck, error, anything to step in for), showing where the robot is; the T9 first, the ROIDMI has no local position ([decision](../decisions/robot-location-in-alerts.md)) | planned 2026-12-23, the priority | |
+| T9 live trail: the path drawn on the app's map during a clean ([decision](../decisions/robot-location-in-alerts.md)) | planned, after the map image in pushes; the T9 already moves on the map, refreshed about every 3 s | |
+| ROIDMI local stand-in for Xiaomi's cloud in the owner's cluster, fast and secure ([decision](../decisions/roidmi-feasibility.md)) | feasibility research starting 2026-12-23, read-only; no cloud-login route chosen | |
 | T9 cross-axis second pass, an owner wish 2026-12-22: "What I like about the double cleaning is that it zigzags in different axis. It feels gives me better reach. Wish could do the same with ecovac" | the coding agent is checking feasibility, read-only | |
 | ROIDMI EVE feasibility: a read-only local check ([decision](../decisions/roidmi-feasibility.md)) | done 2026-12-21: model `roidmi.vacuum.v60`; the token saved privately, never printed; one local miio status read worked; its control channel cannot be intercepted; the passive capture shows a map snapshot uploaded about every 6 s over fresh HTTPS connections to Xiaomi storage, with signed URLs from the pinned control channel | |
 | ROIDMI EVE map, before the block: one download from Xiaomi's cloud (the owner approves the sign-in) to learn the format and keep a static floor plan; a short test redirecting the map-upload host to a proxy ([decision](../decisions/roidmi-feasibility.md)) | map downloaded 2026-12-21 and stored privately; the upload test ended 2026-12-22 with nothing captured, since the robot checks the upload certificate too and refused every upload; the redirect is off and the proxy removed, which ended the experiment; the plugin study is done: all controls are local miot, schedules live on the robot, the map, history and event pushes are cloud only, the map format is documented | |
@@ -79,7 +82,7 @@ only API, installed on the phone through Obtainium
 | Hub step 8: ROIDMI no-go zones and walls ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
 | Hub step 9: ROIDMI schedules, do-not-disturb, consumables and settings ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
 | Hub step 10: a ROIDMI cleaning log kept by the hub ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
-| ROIDMI EVE in the app, through the hub: in steps, basic first: status, start, pause, dock, fan and mode, pushes (finished, stuck) and the T9's auto-resume rule; then room, zone and spot cleaning on the static map, no-go zones and walls, room rename, schedule editing, do-not-disturb, consumables and a cleaning log kept by the hub; no live map | in progress through the hub steps above; built and verified before the internet block | |
+| ROIDMI EVE in the app, through the hub: in steps, basic first: status, start, pause, dock, fan and mode, pushes (finished, stuck) and the T9's auto-resume rule; then room, zone and spot cleaning on the static map, no-go zones and walls, room rename, schedule editing, do-not-disturb, consumables and a cleaning log kept by the hub; no live map unless the local stand-in for Xiaomi's cloud works | in progress through the hub steps above; built and verified before the internet block | |
 | Hub step 11, the lockdown trial: cut the ROIDMI EVE off the internet with REJECT rules, letting only NTP (UDP 123) out, after a 24-hour trial covering a scheduled run and a power cycle; Mi Home, the live map, history and event pushes stop working, the schedules on the robot keep running | planned, after steps 8 to 10 and only once local control is proven (manager calls) | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the no-go editor and the four gap rows above | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
