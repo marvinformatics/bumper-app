@@ -165,6 +165,7 @@
     <string name="push_not_resumed_text">%1$s. Ele não estava em condições de ser retomado.</string>
     <string name="push_gave_up_title">Ainda preso, precisa de você</string>
     <string name="push_gave_up_text">%1$s, ainda assim. Tentativas de retomar usadas: %2$d.</string>
+    <string name="push_with_place">%1$s — %2$s</string>
 
     <string name="robot_error_other">Erro %1$d</string>
     <string name="robot_error_101">Bateria fraca</string>

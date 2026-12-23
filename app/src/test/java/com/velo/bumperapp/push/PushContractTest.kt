@@ -33,6 +33,12 @@ class PushContractTest {
   }
 
   @Test
+  fun givenTheErrorWithAnAlertFixture_whenRead_thenGivesTheAlertId() {
+    assertThat(parsed("error_alert"))
+        .isEqualTo(PushMessage.Error("1700000000", 105, ROBOT, alert = "alert-1"))
+  }
+
+  @Test
   fun givenTheResumedFixture_whenRead_thenGivesTheTry() {
     assertThat(parsed("resumed")).isEqualTo(PushMessage.Resumed("1700000000", 105, 1, 2, ROBOT))
   }
@@ -66,6 +72,7 @@ class PushContractTest {
         .containsExactlyInAnyOrder(
             "finished.json",
             "error.json",
+            "error_alert.json",
             "resumed.json",
             "docking.json",
             "low_battery.json",
@@ -76,7 +83,16 @@ class PushContractTest {
 
   @Test
   fun givenEveryFixture_whenRead_thenGoesToTheTopicTheAppSubscribesTo() {
-    listOf("finished", "error", "resumed", "docking", "low_battery", "not_resumed", "gave_up")
+    listOf(
+            "finished",
+            "error",
+            "error_alert",
+            "resumed",
+            "docking",
+            "low_battery",
+            "not_resumed",
+            "gave_up",
+        )
         .forEach {
           assertThat(fixture(it)["topic"].asString).`as`(it).isEqualTo(Push.TOPIC)
         }

@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.velo.bumperapp.R
@@ -40,7 +41,12 @@ object Notifier {
     )
   }
 
-  fun show(context: Context, message: PushMessage, robot: KnownRobot? = null) {
+  fun show(
+      context: Context,
+      message: PushMessage,
+      robot: KnownRobot? = null,
+      view: AlertView? = null,
+  ) {
     val manager = NotificationManagerCompat.from(context)
     if (!manager.areNotificationsEnabled()) return
     val (channel, id) =
@@ -52,12 +58,16 @@ object Notifier {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE,
         )
+    val said = text(context, message, robot?.kind ?: Device.ECOVACS)
+    val text =
+        view?.place?.text?.let { context.getString(R.string.push_with_place, said, it) } ?: said
     val notification =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title(context, message))
-            .setContentText(text(context, message, robot?.kind ?: Device.ECOVACS))
+            .setContentText(text)
             .apply { robot?.let { setSubText(it.name) } }
+            .apply { view?.let { picture(it, text) } }
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
@@ -66,6 +76,20 @@ object Notifier {
       manager.notify(tag, id, notification)
     } catch (_: SecurityException) {}
     if (message is PushMessage.Finished) manager.cancel(tag, PROBLEM_ID)
+  }
+
+  private fun NotificationCompat.Builder.picture(view: AlertView, text: String) {
+    val image = view.image
+    val bitmap =
+        Bitmap.createBitmap(image.pixels, image.width, image.height, Bitmap.Config.ARGB_8888)
+    setLargeIcon(bitmap)
+    setStyle(
+        NotificationCompat.BigPictureStyle()
+            .bigPicture(bitmap)
+            .bigLargeIcon(null as Bitmap?)
+            .setSummaryText(text)
+    )
+    setSilent(true)
   }
 
   fun tag(message: PushMessage) =

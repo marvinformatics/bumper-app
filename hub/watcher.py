@@ -357,15 +357,14 @@ def main(start=lambda health, bumper, send: None):
     host, port = os.environ["MQTT_HOST"], int(os.environ.get("MQTT_PORT", "8883"))
     log.info("broker %s:%d, Bumper's REST API %s", host, port, os.environ["BUMPER_API"])
     bumper = Bumper(os.environ["BUMPER_API"])
+    serve_health(health)
     runner = Runner(
         Detector(store, time.time),
         threading.Lock(),
-        sender.send,
+        start(health, bumper, sender.send) or sender.send,
         bumper,
         beat=lambda: health.beat("worker", WORKER_LIMIT),
     )
-    serve_health(health)
-    start(health, bumper, sender.send)
     threading.Thread(target=runner.work_forever, daemon=True).start()
     threading.Thread(target=tick_forever, args=(runner, lambda: health.beat("tick", TICK_LIMIT)), daemon=True).start()
     check_in_background(bumper)

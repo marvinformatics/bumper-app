@@ -13,6 +13,11 @@ def _message(robot, data):
     }
 
 
+def with_alert(message, alert):
+    data = {**message["message"]["data"], "alert": alert}
+    return {"message": {**message["message"], "data": data}}
+
+
 def finished(robot, job, area_m2, seconds, at):
     return _message(robot, {"type": "finished", "job": job, "area_m2": area_m2, "seconds": seconds, "at": at})
 

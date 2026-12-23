@@ -25,6 +25,7 @@ import com.velo.bumperapp.model.Status
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Totals
 import com.velo.bumperapp.model.Water
+import com.velo.bumperapp.push.AlertSnapshot
 import com.velo.bumperapp.robot.ZoneList
 import java.util.Base64
 
@@ -178,6 +179,14 @@ object HubJson {
 
   fun positions(json: JsonObject) =
       Positions(robot = point(json.get("robot_mm")), dock = point(json.get("dock_mm")))
+
+  fun alert(json: JsonObject) =
+      AlertSnapshot(
+          id = json.need("id"),
+          robot = json.need("robot"),
+          map = json.string("map"),
+          positions = positions(json),
+      )
 
   /** Hub row r and column c cover x = origin_x + c × cell and y = origin_y + r × cell. */
   fun map(json: JsonObject): RobotMap {

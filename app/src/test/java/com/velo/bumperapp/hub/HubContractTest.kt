@@ -25,6 +25,7 @@ import com.velo.bumperapp.model.Schedule
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Totals
 import com.velo.bumperapp.model.Water
+import com.velo.bumperapp.push.AlertSnapshot
 import com.velo.bumperapp.robot.ZonesFailure
 import java.nio.file.Files
 import java.nio.file.Path
@@ -79,6 +80,7 @@ class HubContractTest {
             "clean_rooms_request",
             "clean_area_request",
             "unauthorized",
+            "alert",
         )
     assertThat(listed("lan")).containsExactlyInAnyOrder("pair_request", "pair_response", "phones")
   }
@@ -255,6 +257,18 @@ class HubContractTest {
         robot(FakeHub { if (it.endsWith("/map")) FakeHub.error(404, "no_map") else null })
 
     assertThat(underTest.map()).isNull()
+  }
+
+  @Test
+  fun givenTheAlertExample_whenRead_thenGivesTheRobotMapAndPositions() {
+    val underTest = HubClient(link, FakeHub())
+
+    val alert = HubJson.alert(underTest.call { alert("alert-1") })
+
+    assertThat(alert)
+        .isEqualTo(
+            AlertSnapshot("alert-1", "did-1", "mid-1", Positions(PointMm(10, 20), PointMm(0, 0)))
+        )
   }
 
   @Test
