@@ -34,6 +34,7 @@
     <string name="clean_type_auto">Whole home</string>
     <string name="clean_type_rooms">Rooms</string>
     <string name="clean_type_zone">Zone</string>
+    <string name="clean_type_spot">Spot</string>
 
     <string name="home_battery">Battery %1$d%%</string>
     <string name="home_progress">%1$d m² · %2$d min</string>

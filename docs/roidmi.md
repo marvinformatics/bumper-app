@@ -56,7 +56,7 @@ Nothing was sent during the study, and its code is not copied here.
 | Volume, mute | 9.1, 9.2 | read, write |
 | Filter, main brush, side brush, sensors: % and time left | 10, 11, 12, 15 | read; reset with action `.1` of each |
 | Map memory | 13.5 | read, write |
-| Current task: idle, whole home, rooms or zones, spot, … | 14.1 | read |
+| Current task: 0 idle, 1 whole home, 9 whole home twice, 8 rooms, 2 area, 4 spot, … | 14.1 | read |
 | No-go zones and walls | 13.3 | write only |
 | Clean: whole home, rooms, zones, spot | action 14.1 | |
 | Stop; dock | actions 2.2; 3.1 | |
@@ -147,7 +147,7 @@ Without the cloud there is no live map. In step 7, the map is downloaded once fr
   - for an area: task 2 with one four-corner area;
   - for a spot: task 4 with a 1.6 m square, the size Mi Home draws.
   The corners go top left, top right, bottom right, bottom left, with y up. Each is a first write, so `ROIDMI_MAP_CLEANING` refuses them until its live try.
-- **Unknown map id.** One test, with the owner's OK, shows what a room clean does with a map id the robot doesn't have. Room cleaning is built on that answer.
+- **Unknown map id.** The robot doesn't refuse a map id it doesn't have: a live room clean with one started anyway. No local property gives the robot's current map id; it is only in the cloud's map files. So the hub can't check the file against the robot, and it lists the file's id and age with the robot instead.
 - **Refresh before the block.** The map is downloaded again right before the block (owner's OK), so the hub has the robot's last map.
 - **Stale map.** If the robot remaps later, room ids and coordinates go stale. The way back is to lift the block, download again, then block again. Room merge and split stay out, because they change the map.
 - **Room names.** Names live in the hub, so a rename writes nothing to the robot, like the T9's names today.

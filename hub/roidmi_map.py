@@ -168,6 +168,7 @@ class StaticMap:
         self._lock = threading.Lock()
         self._seen = None
         self._map = None
+        self.saved_at = None
 
     def load(self):
         try:
@@ -178,6 +179,7 @@ class StaticMap:
             seen = (stat.st_mtime_ns, stat.st_size)
             if seen != self._seen:
                 self._seen = seen
+                self.saved_at = int(stat.st_mtime)
                 self._map = None
                 try:
                     with open(self._path, "rb") as f:

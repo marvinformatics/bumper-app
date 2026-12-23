@@ -32,6 +32,7 @@
     <string name="clean_type_auto">Casa toda</string>
     <string name="clean_type_rooms">Cômodos</string>
     <string name="clean_type_zone">Área</string>
+    <string name="clean_type_spot">Ponto</string>
 
     <string name="home_battery">Bateria %1$d%%</string>
     <string name="home_progress">%1$d m² · %2$d min</string>

@@ -119,7 +119,7 @@ class StatusTest(unittest.TestCase):
 
     def test_given_each_task_when_read_then_the_clean_mode(self):
         harness = Harness(self)
-        for task, mode in ((0, None), (1, "auto"), (2, "rooms"), (4, "other"), (10, "other")):
+        for task, mode in ((0, None), (1, "auto"), (9, "auto"), (8, "rooms"), (2, "area"), (4, "spot"), (3, "other"), (10, "other")):
             with self.subTest(task=task):
                 harness.robot.props[(14, 1)] = task
                 self.assertEqual(harness.driver.status()["clean"]["mode"], mode)
@@ -918,6 +918,31 @@ class MapTest(unittest.TestCase):
             with self.subTest(why=why):
                 self.assertEqual(self.robot(props, map_file, polled).driver.summary()["capabilities"], [])
 
+    def test_given_the_map_file_when_listed_then_its_id_and_age_whatever_map_memory_reads(self):
+        for memory in (True, False):
+            with self.subTest(memory=memory):
+                harness = self.robot({**docked(), (13, 5): memory})
+                os.utime(harness.map_path, (NOW - 3600, NOW - 3600))
+
+                self.assertEqual(harness.driver.summary()["map"], {"id": str(MAP_ID), "saved_at": NOW - 3600})
+
+    def test_given_the_map_file_replaced_when_listed_again_then_the_new_age(self):
+        harness = self.robot()
+        os.utime(harness.map_path, (NOW - 3600, NOW - 3600))
+        harness.driver.summary()
+        os.utime(harness.map_path, (NOW - 60, NOW - 60))
+
+        self.assertEqual(harness.driver.summary()["map"]["saved_at"], NOW - 60)
+
+    def test_given_no_map_file_when_listed_then_no_map(self):
+        self.assertIsNone(self.robot(map_file=None).driver.summary()["map"])
+
+    def test_given_a_corrupt_map_file_when_listed_then_no_map(self):
+        harness = self.robot(map_file=b"\x1f\x8b" + bytes(range(64)))
+
+        with self.assertLogs("hub.roidmi", "ERROR"):
+            self.assertIsNone(harness.driver.summary()["map"])
+
     def test_given_a_poll_that_leaves_map_memory_unread_when_listed_then_the_capabilities_stay(self):
         harness = self.robot()
         del harness.robot.props[(13, 5)]
@@ -1046,7 +1071,7 @@ class ApiTest(unittest.TestCase):
 
         self.assertEqual(status, 200)
         self.assertEqual([(r["id"], r["kind"]) for r in body["robots"]], [("did-1", "ecovacs"), ("roidmi-1", "roidmi")])
-        self.assertEqual(body["robots"][1], {"id": "roidmi-1", "kind": "roidmi", "name": "ROIDMI 1", "model": "roidmi.vacuum.v60", "online": False, "capabilities": []})
+        self.assertEqual(body["robots"][1], {"id": "roidmi-1", "kind": "roidmi", "name": "ROIDMI 1", "model": "roidmi.vacuum.v60", "online": False, "capabilities": [], "map": None})
 
     def test_given_the_roidmi_when_routed_then_its_driver_answers_without_bumper(self):
         self.assertEqual(self.call("GET", "/api/v1/robots/roidmi-1/status")[1]["activity"], "charging")

@@ -50,7 +50,7 @@ ACTIVITIES = {
     RETURN_PAUSED: "paused",
 }
 BUSY = {"cleaning", "paused", "returning"}
-TASK_MODES = {1: "auto", 2: "rooms"}
+TASK_MODES = {1: "auto", 9: "auto", 8: "rooms", 2: "area", 4: "spot"}
 CHARGING_NOW = 1
 FANS = {"off": 0, "quiet": 1, "standard": 2, "max": 3, "max_plus": 4}
 MODES = {"sweep": 0, "mop": 1, "sweep_and_mop": 2}
@@ -170,7 +170,12 @@ class Roidmi:
             "model": MODEL,
             "online": self._watch.online(),
             "capabilities": MAP_CAPABILITIES if self._usable_map() else [],
+            "map": self._map_file(),
         }
+
+    def _map_file(self):
+        found = self._static_map.load() if self._static_map else None
+        return {"id": found["map"], "saved_at": self._static_map.saved_at} if found else None
 
     def _usable_map(self):
         found = self._static_map.load() if self._static_map else None
