@@ -37,6 +37,8 @@ sources:
   - owner dialog 2026-12-22 "Let the app choose"
   - owner dialog 2026-12-23 "tem como a gente substituir a nuvem da xiaomi por algo rodando no [the owner's cluster]? Preciso de uma conexao local.  Rapido e seguro."
   - owner dialog 2026-12-23 "Tudo local, sem mapa"
+  - owner 2026-12-23 "can't we run Mi Home on an rooted android simulator?"
+  - owner 2026-12-23 "well, let's see what we can learn from it, we never know"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -327,6 +329,24 @@ So the ROIDMI goes fully local:
   plan.
 - The static map with room, area and spot cleaning still depends on the
   start fix in the driver and on the old map matching the robot.
+
+## Mi Home emulator experiment
+
+2026-12-23, in order: "what happen to robot if xiami cloud only answers in
+http calls? would that help use capture trafic?"; a screenshot of a post
+about eCapture (eBPF TLS capture), with "could this help?"; "can't we run Mi
+Home on an rooted android simulator?"; "well, let's see what we can learn
+from it, we never know".
+
+- An exploratory experiment: Mi Home runs on a rooted Android emulator on the
+  owner's machine, and its cloud traffic is captured privately, outside the
+  repo.
+- The goal is to learn the cloud-side request formats for start, room
+  cleaning and the map.
+- The owner signs in to Mi Home personally.
+- Every robot action in it needs the owner's OK first.
+- It does not change the owner's "Tudo local, sem mapa": the ROIDMI stays
+  fully local.
 
 ## Replaced
 
