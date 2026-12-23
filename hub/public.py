@@ -16,6 +16,7 @@ REQUEST_SECONDS = 10
 
 
 ROBOT = re.compile(r"/api/v1/robots/([^/]+)/(.+)")
+ALERT = re.compile(r"/api/v1/alerts/([A-Za-z0-9_-]{1,64})")
 
 
 def _json(body):
@@ -74,11 +75,12 @@ class Robots:
 class Api:
     """Answers `/api/v1/` for a phone that holds a token."""
 
-    def __init__(self, phones, robots, names, public_url):
+    def __init__(self, phones, robots, names, public_url, alerts=None):
         self._phones = phones
         self._robots = robots
         self._names = names
         self._public_url = public_url
+        self._alerts = alerts
 
     def handle(self, method, path, authorization, body=b""):
         token = authorization[len("Bearer ") :] if authorization.startswith("Bearer ") else ""
@@ -99,6 +101,9 @@ class Api:
             return {"public_url": self._public_url}
         if method == "GET" and path == "/api/v1/robots":
             return {"robots": [r.summary() for r in self._robots.list()]}
+        alert = ALERT.fullmatch(path)
+        if method == "GET" and alert and self._alerts:
+            return self._alerts.get(alert.group(1))
         match = ROBOT.fullmatch(path)
         if not match:
             raise errors.unsupported()

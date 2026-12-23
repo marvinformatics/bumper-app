@@ -1,0 +1,10 @@
+{
+  "id": "alert-1",
+  "robot": "did-1",
+  "type": "error",
+  "code": 105,
+  "at": 1766316000,
+  "map": "mid-1",
+  "robot_mm": [10, 20],
+  "dock_mm": [0, 0]
+}

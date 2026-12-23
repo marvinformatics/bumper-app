@@ -6,6 +6,7 @@ import urllib.error
 import urllib.request
 from unittest import mock
 
+import watcher
 from detector import RESUME_DELAY, Detector, Push
 from test_detector import MemoryStore, rest_clean_info
 from watcher import STALE_SECONDS, Bumper, Health, Refused, Reports, Runner, check_in_background, listen, serve_health
@@ -568,6 +569,39 @@ class ListenTest(unittest.TestCase):
         listen(ScriptedClient([], calls), "broker.test", 8883, lambda: calls.append("beat"), Stopped(calls, 1))
 
         self.assertEqual(calls, [("connect_async", "broker.test", 8883)])
+
+
+class MainTest(unittest.TestCase):
+    def runner_send(self, start):
+        environment = {"FCM_KEY_FILE": "/dev/null", "MQTT_HOST": "broker.test", "BUMPER_API": "http://bumper.test", "STATE_DIR": "/tmp", "MQTT_CA_FILE": "/dev/null"}
+        paho = mock.MagicMock()
+        with (
+            mock.patch.dict("os.environ", environment),
+            mock.patch.dict("sys.modules", {"paho": paho, "paho.mqtt": paho.mqtt, "paho.mqtt.client": paho.mqtt.client}),
+            mock.patch("watcher.json.load", return_value={}),
+            mock.patch("watcher.fcm.Fcm") as fcm,
+            mock.patch("watcher.Runner") as runner,
+            mock.patch("watcher.serve_health"),
+            mock.patch("watcher.check_in_background"),
+            mock.patch("watcher.threading.Thread"),
+            mock.patch("watcher.signal.signal"),
+            mock.patch("watcher.listen"),
+        ):
+            watcher.main(start)
+        return runner.call_args.args[2], fcm.return_value.send
+
+    def test_given_start_returns_a_send_when_the_watcher_starts_then_its_pushes_go_through_it(self):
+        def alerting(message):
+            pass
+
+        sent, _ = self.runner_send(lambda health, bumper, send: alerting)
+
+        self.assertIs(sent, alerting)
+
+    def test_given_start_returns_nothing_when_the_watcher_starts_then_pushes_go_straight_to_fcm(self):
+        sent, fcm_send = self.runner_send(lambda health, bumper, send: None)
+
+        self.assertIs(sent, fcm_send)
 
 
 if __name__ == "__main__":

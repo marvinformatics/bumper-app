@@ -7,6 +7,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import alerts
 import ecovacs
 import errors
 import lan
@@ -90,10 +91,12 @@ def run_api():
         link = ecovacs.Link(os.environ["BUMPER_API"])
         names = RoomNames(state)
         pool = ThreadPoolExecutor(ecovacs.PARALLEL_CALLS * 2)
-        others = start_roidmi(health, send, state, names)
+        found = alerts.Alerts(state, lambda robot: robots.get(robot).positions())
+        others = start_roidmi(health, found.sending(send), state, names)
         robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names, pool), others)
-        api = public.Api(phones(), robots, names, os.environ["PUBLIC_URL"])
+        api = public.Api(phones(), robots, names, os.environ["PUBLIC_URL"], found)
         public.serve(api, API_PORT, beat=lambda: health.beat("public", LISTENER_LIMIT))
+        return found.sending(send)
 
     watcher.main(start)
 

@@ -40,6 +40,7 @@ class FakeHub(private val answer: (String) -> Answer? = { null }) : Client {
     val (method, path) = call.split(" ", limit = 2)
     if (path == "/api/v1/hub") return ok("hub")
     if (path == "/api/v1/robots") return Answer(200, ROBOTS)
+    if (call == "GET /api/v1/alerts/alert-1") return ok("alert")
     if (call == "POST /lan/v1/pair") return Answer(201, example("lan", "pair_response"))
     if (call == "GET /lan/v1/phones") return ok("phones", "lan")
     if (method == "DELETE" && path.startsWith("/lan/v1/phones/")) return Answer(204, null)

@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import re
 import tempfile
@@ -7,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import hub
+import push
 from phones import Phones
 
 
@@ -55,6 +57,63 @@ class BreakGlassTest(unittest.TestCase):
                 code, out = self.run_hub(*args)
                 self.assertEqual(code, 2)
                 self.assertIn("usage:", out)
+
+
+class FakeRoidmi:
+    id = "roidmi-1"
+
+    def positions(self):
+        return {"map": None, "robot_mm": None, "dock_mm": [0, 0]}
+
+
+class RunApiTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        environment = {"STATE_DIR": self.directory.name, "BUMPER_API": "http://bumper.test", "PUBLIC_URL": "https://hub.example.test"}
+        self.patches = [
+            mock.patch.dict(os.environ, environment),
+            mock.patch.object(hub.watcher, "main"),
+            mock.patch.object(hub, "start_roidmi", return_value=[FakeRoidmi()]),
+            mock.patch.object(hub.public, "serve"),
+        ]
+        _, self.main, self.start_roidmi, self.serve = [p.start() for p in self.patches]
+        self.sent = []
+        hub.run_api()
+        start = self.main.call_args.args[0]
+        self.runner_send = start(mock.Mock(), mock.Mock(), self.sent.append)
+
+    def tearDown(self):
+        for p in reversed(self.patches):
+            p.stop()
+        self.directory.cleanup()
+
+    def alerts(self):
+        return json.loads((Path(self.directory.name) / "alerts.json").read_text())
+
+    def test_given_a_roidmi_error_when_its_poller_sends_then_the_push_carries_an_alert_kept_without_a_position(self):
+        roidmi_send = self.start_roidmi.call_args.args[1]
+
+        roidmi_send(push.error("roidmi-1", 1700000000, 20, 1766316000))
+
+        kept = self.alerts()
+        self.assertEqual([self.sent[0]["message"]["data"]["alert"]], [a["id"] for a in kept])
+        self.assertEqual((None, [0, 0]), (kept[0]["robot_mm"], kept[0]["dock_mm"]))
+
+    def test_given_a_roidmi_finish_when_its_poller_sends_then_the_push_goes_out_plain(self):
+        roidmi_send = self.start_roidmi.call_args.args[1]
+
+        roidmi_send(push.finished("roidmi-1", 1700000000, 42, 2460, 1766316000))
+
+        self.assertNotIn("alert", self.sent[0]["message"]["data"])
+        self.assertFalse((Path(self.directory.name) / "alerts.json").exists())
+
+    def test_given_an_alert_from_the_runner_when_read_through_the_api_then_the_snapshot_is_served(self):
+        self.runner_send(push.gave_up("roidmi-1", 1700000000, 20, 2, 1766316000))
+        api = self.serve.call_args.args[0]
+
+        answer = api._alerts.get(self.sent[0]["message"]["data"]["alert"])
+
+        self.assertEqual(("roidmi-1", "gave_up"), (answer["robot"], answer["type"]))
 
 
 class ScriptTest(unittest.TestCase):

@@ -7,6 +7,9 @@ sealed interface PushMessage {
 
   val robot: String
 
+  val alert: String?
+    get() = null
+
   /** The job ended on its own, after cleaning [areaM2] square metres in [seconds]. */
   data class Finished(
       override val job: String,
@@ -16,8 +19,12 @@ sealed interface PushMessage {
   ) : PushMessage
 
   /** The robot stopped with error [code]. */
-  data class Error(override val job: String, val code: Int, override val robot: String = "") :
-      PushMessage
+  data class Error(
+      override val job: String,
+      val code: Int,
+      override val robot: String = "",
+      override val alert: String? = null,
+  ) : PushMessage
 
   /** The watcher resumed the job after error [code], on try [attempt] of [tries]. */
   data class Resumed(
@@ -45,11 +52,16 @@ sealed interface PushMessage {
       val code: Int,
       val battery: Int,
       override val robot: String = "",
+      override val alert: String? = null,
   ) : PushMessage
 
   /** The robot wasn't in a state to resume when error [code] was due a retry; it needs someone. */
-  data class NotResumed(override val job: String, val code: Int, override val robot: String = "") :
-      PushMessage
+  data class NotResumed(
+      override val job: String,
+      val code: Int,
+      override val robot: String = "",
+      override val alert: String? = null,
+  ) : PushMessage
 
   /** The robot still had error [code] after [tries] resumes; it needs someone. */
   data class GaveUp(
@@ -57,6 +69,7 @@ sealed interface PushMessage {
       val code: Int,
       val tries: Int,
       override val robot: String = "",
+      override val alert: String? = null,
   ) : PushMessage
 
   /** Reads the data of a push; null for a type or field this app does not know. */
@@ -64,6 +77,7 @@ sealed interface PushMessage {
     fun of(data: Map<String, String>): PushMessage? {
       val job = data["job"] ?: return null
       val robot = data["robot"].orEmpty()
+      val alert = data["alert"]?.takeIf { it.isNotBlank() }
       fun number(key: String) = data[key]?.toIntOrNull()
       return when (data["type"]) {
         "finished" ->
@@ -73,7 +87,7 @@ sealed interface PushMessage {
                 number("seconds") ?: return null,
                 robot,
             )
-        "error" -> Error(job, number("code") ?: return null, robot)
+        "error" -> Error(job, number("code") ?: return null, robot, alert)
         "resumed" ->
             Resumed(
                 job,
@@ -91,10 +105,16 @@ sealed interface PushMessage {
                 robot,
             )
         "low_battery" ->
-            LowBattery(job, number("code") ?: return null, number("battery") ?: return null, robot)
-        "not_resumed" -> NotResumed(job, number("code") ?: return null, robot)
+            LowBattery(
+                job,
+                number("code") ?: return null,
+                number("battery") ?: return null,
+                robot,
+                alert,
+            )
+        "not_resumed" -> NotResumed(job, number("code") ?: return null, robot, alert)
         "gave_up" ->
-            GaveUp(job, number("code") ?: return null, number("tries") ?: return null, robot)
+            GaveUp(job, number("code") ?: return null, number("tries") ?: return null, robot, alert)
         else -> null
       }
     }

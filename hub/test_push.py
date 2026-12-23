@@ -36,8 +36,11 @@ class PushContractTest(unittest.TestCase):
     def test_given_every_fixture_when_read_then_each_is_a_built_message(self):
         self.assertEqual(
             sorted(path.stem for path in CONTRACT.glob("*.json")),
-            ["docking", "error", "finished", "gave_up", "low_battery", "not_resumed", "resumed"],
+            ["docking", "error", "error_alert", "finished", "gave_up", "low_battery", "not_resumed", "resumed"],
         )
+
+    def test_given_an_error_with_its_alert_when_built_then_matches_the_contract(self):
+        self.assertEqual(push.with_alert(push.error("did-1", "1700000000", 105, 1766316000), "alert-1"), fixture("error_alert"))
 
     def test_given_any_message_when_built_then_every_data_value_is_a_string(self):
         for value in push.finished("r", "j", 1, 2, 3)["message"]["data"].values():

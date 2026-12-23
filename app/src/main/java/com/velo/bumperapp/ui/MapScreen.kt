@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.map.ImagePoint
 import com.velo.bumperapp.map.MapCamera
+import com.velo.bumperapp.map.MapColors
 import com.velo.bumperapp.map.MapGesture
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Release
@@ -90,21 +91,9 @@ private class ZoneEditing(
     val onDelete: () -> Unit,
 )
 
-private val ROOM_COLORS =
-    listOf(
-            0xFF4E79A7,
-            0xFFF28E2B,
-            0xFF59A14F,
-            0xFFB07AA1,
-            0xFFEDC948,
-            0xFF76B7B2,
-            0xFFFF9DA7,
-            0xFF9C755F,
-        )
-        .map { Color(it) }
 private val NO_GO = Color(0xFFE15759)
-private val DOCK = Color(0xFF2CA02C)
-private val ROBOT = Color(0xFF1F5FBF)
+private val DOCK = Color(MapColors.DOCK)
+private val ROBOT = Color(MapColors.ROBOT)
 private const val HANDLE_REACH_DP = 24
 private const val HANDLE_RADIUS_DP = 6
 private const val NUDGE_MM = 50
@@ -477,8 +466,7 @@ private fun MapCanvas(
       drawImage(ui.image, filterQuality = FilterQuality.None)
     }
     ui.map.rooms.forEachIndexed { index, room ->
-      val color =
-          ROOM_COLORS[room.mssid.toIntOrNull()?.mod(ROOM_COLORS.size) ?: index % ROOM_COLORS.size]
+      val color = Color(MapColors.room(room, index))
       val path = shape(room, ::toScreen)
       drawPath(path, color.copy(alpha = if (room.mssid in selected) 0.65f else 0.3f))
       if (room.area.isEmpty()) {

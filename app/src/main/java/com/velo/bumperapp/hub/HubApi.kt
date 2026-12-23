@@ -11,6 +11,8 @@ interface HubApi {
 
   @RequestLine("GET /api/v1/robots") fun robots(): JsonObject?
 
+  @RequestLine("GET /api/v1/alerts/{id}") fun alert(@Param("id") id: String): JsonObject?
+
   @RequestLine("GET /api/v1/robots/{id}/status") fun status(@Param("id") id: String): JsonObject?
 
   @RequestLine("POST /api/v1/robots/{id}/clean")

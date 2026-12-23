@@ -28,6 +28,7 @@ Every call needs `Authorization: Bearer <token>`. A missing, unknown or revoked 
 
 - `GET /api/v1/hub`: `{"public_url": ...}`.
 - `GET /api/v1/robots`: Bumper's robots, then the ROIDMI when one is configured, each with `id`, `kind` (`ecovacs`, `roidmi`), `name`, `model`, `online` and `capabilities`: `map`, `rooms`, `area`, `spot`, `zones`, `schedules`, `dnd`, `consumables`. The ROIDMI lists `map`, `rooms`, `area` and `spot` only while it has its [static map](#roidmi) and map memory is on. When Bumper doesn't answer, `502` with `unreachable`.
+- `GET /api/v1/alerts/{id}`: an alert's snapshot, `alert.json`, or `404` with `unknown_alert`. See [Alerts](#alerts).
 - Any other path: `404` with `unsupported`. A body over 64 KB gets `413`.
 
 ### Robots
@@ -64,6 +65,15 @@ Each call below is under `/api/v1/robots/{id}/`, and the hub makes the same Bump
 - **Room names.** Names are kept in `rooms.json` on the state volume, by robot, map and room: at most 8 maps a robot, the oldest dropped first, and 128 named rooms a map, with ids and names of at most 64 characters. When `rooms.json` can't be read, the hub answers `500` and leaves the file as it is.
 
 The watcher's pushes carry `robot`, the robot's id.
+
+### Alerts
+
+The pushes that need the owner (`error`, `low_battery`, `not_resumed` and `gave_up`) are alerts. `finished`, `resumed` and `docking` stay as they are.
+
+- **Snapshot.** Before an alert goes out, the hub reads the robot's position as `GET positions` does and keeps it, with the map id, the type, the code and the time, in `alerts.json` on the state volume. It keeps the newest 50 for at most a week. A position it can't read within 5 s is kept as `null`, and the push still goes out. When the alert can't be kept at all, for example on a read-only volume, the push goes out without `alert`.
+- **Push.** The push gains only `alert`, the snapshot's random id (`contract/push/error_alert.json`). The floor plan and the position never go through FCM, and no image URL is sent for Google to fetch.
+- **Phone.** The app shows the text at once. It then reads the snapshot and the robot's map over this API, draws about 4 × 4 m around the robot, and posts the same notification again, silently, with the picture and the room and square, for example `Kitchen · B10`. Squares are 1 m, with A1 at the south-west corner of the rooms. When the hub can't answer within 15 s, the position is `null`, or the map changed since, the text stays.
+- **ROIDMI.** Its alerts take the same path. Its position is always `null` today, so they stay text.
 
 ### ROIDMI
 

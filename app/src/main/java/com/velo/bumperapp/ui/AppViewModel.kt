@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.velo.bumperapp.map.MapGrid
+import com.velo.bumperapp.map.MapColors
 import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.robot.Network
 import com.velo.bumperapp.store.AppStore
@@ -31,19 +31,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
   private fun render(map: RobotMap): MapUi? {
     val frame = map.grid.frame() ?: return null
-    val pixels = map.grid.pixels(frame, PALETTE, UNKNOWN_CELL)
+    val pixels = map.grid.pixels(frame, MapColors.CELLS, MapColors.UNKNOWN_CELL)
     val bitmap = Bitmap.createBitmap(pixels, frame.width, frame.height, Bitmap.Config.ARGB_8888)
     return MapUi(map, frame, bitmap.asImageBitmap())
-  }
-
-  private companion object {
-    const val UNKNOWN_CELL = 0xFFFF00FF.toInt()
-    val PALETTE =
-        IntArray(4).also {
-          it[MapGrid.EMPTY] = 0x00000000
-          it[MapGrid.FLOOR] = 0xFFD6E2F0.toInt()
-          it[MapGrid.WALL] = 0xFF3C4048.toInt()
-          it[MapGrid.CARPET] = 0xFFAA8CC8.toInt()
-        }
   }
 }
