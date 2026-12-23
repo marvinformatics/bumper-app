@@ -1,10 +1,11 @@
 ---
 type: decision
 title: The next pre-release, v0.1.0-rc.3, waits to bundle the no-go editor with the ROIDMI work
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
   - owner dialog 2026-12-21 "Wait"
   - owner dialog 2026-12-22 "After the ROIDMI test (Recommended)"
+  - owner dialog 2026-12-23 "Publish now (Recommended)"
   - https://github.com/marvinformatics/bumper-app/pull/16
 ---
 
@@ -19,6 +20,12 @@ with the ROIDMI work later."
 Dialog 2026-12-22, "rc.3 is the app update that talks to the hub ... Should
 I publish it for Obtainium?": "After the ROIDMI test (Recommended)".
 
+Dialog 2026-12-23, "rc.3 is the app update that brings the hub pairing, both
+robots in one app, the map picture in stuck/error alerts, the T9 live trail
+and the ROIDMI normal/deep switch. You said to publish it after the ROIDMI
+test, which passed today. Publish it now for Obtainium?": "Publish now
+(Recommended)".
+
 ## Reason
 
 One update on the owner's phone brings the no-go editor and the ROIDMI
@@ -30,9 +37,15 @@ support together, as with [rc.2](rc2-after-schedules.md).
   [#16](https://github.com/marvinformatics/bumper-app/pull/16) is not
   released on its own.
 - `v0.1.0-rc.3` comes with the [ROIDMI work](roidmi-feasibility.md) and
-  follows the ROIDMI live test of 2026-12-22. The owner's answer approves
-  publishing it once that test passes; the manager confirms with the owner
-  once more before publishing (manager reading, not an owner order).
+  follows the ROIDMI live test, which passed 2026-12-23. The manager
+  confirmed with the owner once more, as planned, and the owner said "Publish
+  now (Recommended)".
+- It brings the hub pairing, both robots in one app, the map picture in
+  stuck and error alerts, the T9 live trail and the ROIDMI normal or deep
+  switch.
+- Once the owner pairs the phone with the hub, hub step 5, retiring the
+  app's direct use of Bumper, becomes possible
+  ([hub](single-gateway.md)).
 
 ## Replaced
 
@@ -40,4 +53,5 @@ Nothing.
 
 ## Applied
 
-Not yet ([master plan](../plan/master-plan.md)).
+Being released on the owner's word, 2026-12-23
+([master plan](../plan/master-plan.md)).

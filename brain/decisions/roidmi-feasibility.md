@@ -45,6 +45,7 @@ sources:
   - owner 2026-12-23 "You can keep tokens in file. Never know when the information going to become relevant"
   - https://github.com/marvinformatics/bumper-app/pull/26
   - https://github.com/marvinformatics/bumper-app/pull/29
+  - owner dialog 2026-12-23 "Turn it on (Recommended)"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -267,12 +268,15 @@ Locate and pause work too.
   property-and-value pairs, a whole-home clean always sends the whole-home
   task, and deep or normal follows the double-clean setting, the app's
   choice per the owner's "Let the app choose". The hub now shows the ROIDMI's
-  map, rooms, area and spot capabilities, and double clean on. Map cleaning
-  and auto-resume stay off.
+  map, rooms, area and spot capabilities, and double clean on. Auto-resume
+  stays off.
+- Dialog 2026-12-23, "...Should the hub let the app start room, area and spot
+  cleans on the ROIDMI?": "Turn it on (Recommended)". So map cleaning is
+  being turned on in the hub.
 - Room, area and spot cleans all started over local miio in the pairs shape,
   with the clean details sent as a JSON string (2026-12-23).
 - An unknown map id is not refused: the robot cleaned anyway. So the hub
-  guards against a stale map itself; that guard is folded into #29.
+  guards against a stale map itself; that guard merged with #29.
 - Locate answered.
 - Another action id started a clean over local miio. It was a deep clean
   because "double clean" is switched on in the owner's Mi Home settings, and
@@ -343,7 +347,8 @@ So the ROIDMI goes fully local:
 - The [lockdown trial](../plan/master-plan.md) (hub step 11) stays on the
   plan.
 - The start fix for the static map with room, area and spot cleaning is
-  deployed (#29); map cleaning stays off. The saved map still matches the
+  deployed (#29), and map cleaning is being turned on on the owner's "Turn
+  it on (Recommended)". The saved map still matches the
   robot (see the [emulator experiment](#mi-home-emulator-experiment)).
 
 Owner questions on 2026-12-23, with no decision in them:
@@ -457,8 +462,9 @@ The static map with room, area and spot cleaning merged as `7f3bb13`
 ([#25](https://github.com/marvinformatics/bumper-app/pull/25)) after two
 reviews. The map decoder matches the reference exactly and refuses malformed
 files safely. The saved map is now on the hub's state volume (2026-12-23),
-and with #29 the hub shows the map, rooms, area and spot capabilities, but
-map cleaning stays off. Map memory is on since 2026-12-22.
+and with #29 the hub shows the map, rooms, area and spot capabilities. Map
+cleaning is being turned on (owner 2026-12-23). Map memory is on since
+2026-12-22.
 
 Dialog 2026-12-22, when the first-writes test should run: "[a morning hour]
 today (Recommended)". Asked which extras join the same session: "Resume tests

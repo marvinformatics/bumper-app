@@ -1,7 +1,7 @@
 ---
 type: decision
 title: One hub service is the app's only API and the only service reachable from the internet
-updated: 2026-12-22
+updated: 2026-12-23
 sources:
   - owner 2026-12-21 "Can we make and adapter between bumper and roidmi"
   - owner dialog 2026-12-21 "One hub service (Recommended)"
@@ -189,3 +189,7 @@ switched off; step 7 has started ([ROIDMI EVE](roidmi-feasibility.md),
 Pushes through the hub are proven: asked on 2026-12-22 whether the T9's
 "cleaning finished" push, the first sent by the hub, reached the phone, the
 owner answered "Yes, got it".
+
+rc.3, with the hub pairing, is being released on the owner's word
+(2026-12-23, [rc.3](rc3-with-roidmi.md)). Step 5, retiring the app's direct
+use of Bumper, becomes possible once the owner pairs the phone with the hub.
