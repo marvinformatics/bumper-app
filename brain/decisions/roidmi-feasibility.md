@@ -42,6 +42,7 @@ sources:
   - owner 2026-12-23 "you can pilot the emulator, can't you"
   - owner dialog 2026-12-23 "Start, pause, dock, locate (Recommended)", "One room clean (Recommended)", "Deep-clean toggle, restored", "Hub start tries too", "[the owner away from home], use vacuum as needed in this next hour"
   - owner dialog 2026-12-23 "Yes, docked"
+  - owner 2026-12-23 "You can keep tokens in file. Never know when the information going to become relevant"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -389,6 +390,11 @@ Results, 2026-12-23:
   inputs only as property-and-value pairs
   ([live test findings](#live-test-findings)).
 - Next, in the owner's hour: live room, area and spot tries.
+
+The owner, 2026-12-23: "You can keep tokens in file. Never know when the
+information going to become relevant". So future Mi Home captures may keep
+raw tokens, in private files outside the repo, never printed. The brain
+records only this policy, never a value.
 
 ## Replaced
 
