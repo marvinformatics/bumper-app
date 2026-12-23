@@ -380,7 +380,7 @@ class HubSessionTest {
     val trail = underTest.state.value.map?.map?.trail
     assertThat(trail?.points?.map { it.at })
         .containsExactly(PointMm(100, 200), PointMm(150, 200), PointMm(400, 600), PointMm(500, 600))
-    assertThat(trail?.lines())
+    assertThat(trail?.lines)
         .containsExactly(
             listOf(PointMm(100, 200), PointMm(150, 200)),
             listOf(PointMm(400, 600), PointMm(500, 600)),
@@ -389,6 +389,47 @@ class HubSessionTest {
             hub.requests.map { URI(it.url()).rawQuery }.filter { it?.startsWith("since") == true }
         )
         .containsExactly("since=0", "since=3&trace=trace-1")
+  }
+
+  @Test
+  fun givenATraceReadFailing_whenPolled_thenTheRobotStillMovesAndTheTrailStays() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    var underTest: Session? = null
+    var failing = false
+    var robotWhenTraceAsked: PointMm? = null
+    val hub = FakeHub {
+      when {
+        !failing -> null
+        it.endsWith("/positions") -> Answer(200, """{"map":"mid-1","robot_mm":[700,800]}""")
+        it.endsWith("/trace") -> {
+          robotWhenTraceAsked = underTest?.state?.value?.map?.map?.positions?.robot
+          FakeHub.error(502, "unreachable")
+        }
+        else -> null
+      }
+    }
+    val io = StandardTestDispatcher(testScheduler)
+    underTest =
+        Session(backgroundScope, io, store, Network(store, hub = hub, io = io, compute = io)) {
+          MapUi(it, it.grid.frame()!!, BlankImage)
+        }
+    underTest.start()
+    underTest.setForeground(true)
+    runCurrent()
+    underTest.loadMap()
+    runCurrent()
+    advanceTimeBy(3_001)
+    val before = underTest.state.value.map?.map?.trail
+
+    failing = true
+    advanceTimeBy(3_000)
+
+    val state = underTest.state.value
+    assertThat(robotWhenTraceAsked).isEqualTo(PointMm(700, 800))
+    assertThat(state.map?.map?.positions?.robot).isEqualTo(PointMm(700, 800))
+    assertThat(state.map?.map?.trail).isEqualTo(before)
+    assertThat(before?.points).hasSize(3)
+    assertThat(state.statusError).isNull()
   }
 
   @Test

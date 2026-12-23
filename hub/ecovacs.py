@@ -21,6 +21,7 @@ TIMEOUT = re.compile(r"time[d ]?\s*out", re.IGNORECASE)
 CAPABILITIES = ["map", "rooms", "area", "zones", "schedules", "dnd", "consumables", "trace"]
 TRACE_PAGE = 200
 TRACE_POINTS = 1000
+TRACE_SECONDS = 10
 FANS = {"quiet": 1000, "standard": 0, "max": 1, "max_plus": 2}
 WATERS = {"low": 1, "medium": 2, "high": 3, "ultra": 4}
 CONSUMABLES = {"main_brush": "brush", "side_brush": "sideBrush", "filter": "heap", "unit_care": "unitCare", "fragrance": "dModule"}
@@ -266,12 +267,13 @@ def _plan(existing, schedule):
 class Ecovacs:
     """One Ecovacs robot behind Bumper."""
 
-    def __init__(self, link, device, names, pool=None, clock=time.time, new_sid=None):
+    def __init__(self, link, device, names, pool=None, clock=time.time, new_sid=None, monotonic=time.monotonic):
         self._link = link
         self.device = device
         self._names = names
         self._pool = pool or ThreadPoolExecutor(PARALLEL_CALLS)
         self._clock = clock
+        self._monotonic = monotonic
         self._new_sid = new_sid or (lambda: f"{int(clock() * 1000)}{random.randrange(10)}")
         self._writing = threading.Lock()
 
@@ -438,19 +440,32 @@ class Ecovacs:
         return {"map": mid, "robot_mm": positions.get("robot"), "dock_mm": positions.get("dock")}
 
     def trace(self, since, trace=None):
+        deadline = self._monotonic() + TRACE_SECONDS
         page = self._trace_page(since)
+        if since and page["trace"] is None:
+            return {"trace": trace, "start": since, "total": since, "points": []}
         if since and (since > page["total"] or trace not in (None, page["trace"])):
             since, page = 0, self._trace_page(0)
         first, points, total = page, page["points"], page["total"]
-        while page["points"] and since + len(points) < total and len(points) < TRACE_POINTS:
-            page = self._trace_page(since + len(points))
+        while page["points"] and since + len(points) < total and len(points) < TRACE_POINTS and self._monotonic() < deadline:
+            try:
+                page = self._trace_page(since + len(points))
+            except errors.ApiError as e:
+                log.warning("trace of %s cut short at %d points: %s", self.id, since + len(points), e.detail)
+                break
             if page["trace"] != first["trace"]:
                 break
             points, total = points + page["points"], page["total"]
         return {"trace": first["trace"], "start": since, "total": total, "points": points}
 
     def _trace_page(self, start):
-        data = self._optional_object("getMapTrace", {"pointCount": TRACE_PAGE, "traceStart": start}) or {}
+        try:
+            data = self._call("getMapTrace", {"pointCount": TRACE_PAGE, "traceStart": start})
+        except errors.ApiError as e:
+            if e.code == "unreachable":
+                raise
+            data = None
+        data = data if isinstance(data, dict) else {}
         value = data.get("traceValue")
         try:
             points = ecovacs_map.trace_points(ecovacs_map.decode(str(value), TRACE_PAGE * ecovacs_map.TRACE_POINT_BYTES)) if value else []

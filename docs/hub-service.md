@@ -65,7 +65,8 @@ Each call below is under `/api/v1/robots/{id}/`, and the hub makes the same Bump
 - **Trace.** The T9's path in the current job, read from the robot in pages of 200 points, at most 1000 points an answer.
   - Each point is `[x_mm, y_mm, connected]`. `connected` is false where the path breaks off before the point.
   - `start` is the index of the first point sent and `total` the count the robot has. Ask again from `start` plus the points received until it reaches `total`.
-  - `trace` is the job's path id. When it differs from the one asked for, or `since` is past `total`, the answer starts again from 0.
+  - `trace` is the job's path id. When the robot sends another id, or `since` is past the `total` of the same id, the answer starts again from 0.
+  - After point 0, a robot that refuses the read or sends no id gives no new points at the same `since`, so a hiccup never resets the path. A robot that doesn't answer gets `502` with `unreachable`. One answer spends at most 10 s reading pages and sends what it has.
   - With no path, `points` is empty and `trace` is `null`. A bad `since` gets `400`. The ROIDMI gets `404` with `unsupported`, and only robots listing the `trace` capability have one.
 - **Settings.** `network` (SSID, IP, MAC and signal) is read-only, as are `mop_attached` and `volume_max`.
 - **Room names.** Names are kept in `rooms.json` on the state volume, by robot, map and room: at most 8 maps a robot, the oldest dropped first, and 128 named rooms a map, with ids and names of at most 64 characters. When `rooms.json` can't be read, the hub answers `500` and leaves the file as it is.

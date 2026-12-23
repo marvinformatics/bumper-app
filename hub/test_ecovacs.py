@@ -404,6 +404,54 @@ class TraceTest(unittest.TestCase):
         self.assertEqual((answer["total"], len(answer["points"])), (900, 250))
         self.assertEqual(self.starts(fake), [0, 200, 250])
 
+    def test_given_the_robot_timing_out_mid_job_when_the_trace_is_read_then_unreachable_and_the_trail_is_not_restarted(self):
+        fake = FakeBumper({"getMapTrace": Fail("wait for response timed out")})
+
+        with self.assertRaises(errors.ApiError) as raised:
+            robot(fake).trace(400, "trace-1")
+
+        self.assertEqual(raised.exception.code, "unreachable")
+        self.assertEqual(self.starts(fake), [400])
+
+    def test_given_a_later_page_timing_out_when_read_then_the_pages_before_it_are_sent(self):
+        pages = trace_answers(walk(450))["getMapTrace"]
+        fake = FakeBumper({"getMapTrace": lambda d: Fail("wait for response timed out") if d["traceStart"] == 200 else pages(d)})
+
+        answer = robot(fake).trace(0)
+
+        self.assertEqual((answer["start"], len(answer["points"])), (0, 200))
+
+    def test_given_the_app_caught_up_when_the_robot_refuses_or_drops_the_id_then_nothing_new_at_the_same_point(self):
+        pages = trace_answers(walk(600))["getMapTrace"]
+        for label, at_end in (
+            ("refused", lambda d: Fail("no data")),
+            ("no id", lambda d: {k: v for k, v in pages(d).items() if k != "tid"}),
+        ):
+            with self.subTest(label):
+                fake = FakeBumper({"getMapTrace": lambda d, at_end=at_end: at_end(d) if d["traceStart"] >= 600 else pages(d)})
+
+                answer = robot(fake).trace(600, "trace-1")
+
+                self.assertEqual(answer, {"trace": "trace-1", "start": 600, "total": 600, "points": []})
+                self.assertEqual(self.starts(fake), [600])
+
+    def test_given_the_app_caught_up_when_the_robot_answers_with_its_id_then_nothing_new_and_no_restart(self):
+        fake = FakeBumper(trace_answers(walk(600)))
+
+        answer = robot(fake).trace(600, "trace-1")
+
+        self.assertEqual(answer, {"trace": "trace-1", "start": 600, "total": 600, "points": []})
+
+    def test_given_bumper_slow_to_answer_when_many_pages_are_due_then_the_answer_has_what_was_read_within_the_budget(self):
+        ticks = iter(range(0, 1000, 4))
+        fake = FakeBumper(trace_answers(walk(1000)))
+        underTest = ecovacs.Ecovacs(fake.link(), DEVICE, Names(), monotonic=lambda: next(ticks))
+
+        answer = underTest.trace(0)
+
+        self.assertEqual((answer["start"], len(answer["points"]), answer["total"]), (0, 600, 1000))
+        self.assertEqual(self.starts(fake), [0, 200, 400])
+
     def test_given_a_trace_shorter_than_since_when_read_without_its_id_then_starts_again_from_zero(self):
         fake = FakeBumper(trace_answers(walk(30)))
 

@@ -66,6 +66,7 @@ import com.velo.bumperapp.map.ImagePoint
 import com.velo.bumperapp.map.MapCamera
 import com.velo.bumperapp.map.MapColors
 import com.velo.bumperapp.map.MapGesture
+import com.velo.bumperapp.map.MmToScreen
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.Release
 import com.velo.bumperapp.map.Room
@@ -358,6 +359,15 @@ private fun MapCanvas(
   val currentOnRectangle by rememberUpdatedState(onRectangle)
   val currentOnDropped by rememberUpdatedState(onDropped)
   var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+  val trail =
+      remember(ui.map.trail) {
+        Path().apply {
+          ui.map.trail.lines.forEach { line ->
+            moveTo(line[0].x.toFloat(), line[0].y.toFloat())
+            line.drop(1).forEach { lineTo(it.x.toFloat(), it.y.toFloat()) }
+          }
+        }
+      }
   LaunchedEffect(frame, canvasSize) {
     if (canvasSize != IntSize.Zero) {
       camera.layout(frame, canvasSize.width.toFloat(), canvasSize.height.toFloat())
@@ -498,12 +508,13 @@ private fun MapCanvas(
           topLeft = center - Offset(text.size.width / 2f, text.size.height / 2f),
       )
     }
-    ui.map.trail.lines().forEach { line ->
-      drawPath(
-          polyline(line.map(::toScreen)),
-          TRAIL,
-          style = Stroke(TRAIL_WIDTH_DP.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-      )
+    val mm = MmToScreen.of(viewport, frame)
+    withTransform({
+      translate(mm.x0, mm.y0)
+      scale(mm.perMm, -mm.perMm, pivot = Offset.Zero)
+    }) {
+      val width = TRAIL_WIDTH_DP.dp.toPx() / mm.perMm
+      drawPath(trail, TRAIL, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
     ui.map.positions.dock?.let { drawCircle(DOCK, radius = 10f, center = toScreen(it)) }
     ui.map.positions.robot?.let {
@@ -563,12 +574,11 @@ private fun shape(room: Room, toScreen: (PointMm) -> Offset): Path {
   }
 }
 
-private fun polygon(points: List<Offset>) = polyline(points).apply { close() }
-
-private fun polyline(points: List<Offset>) =
+private fun polygon(points: List<Offset>) =
     Path().apply {
       points.firstOrNull()?.let { moveTo(it.x, it.y) }
       points.drop(1).forEach { lineTo(it.x, it.y) }
+      close()
     }
 
 private fun DrawScope.drawZone(path: Path, chosen: Boolean = false, readOnly: Boolean = false) {

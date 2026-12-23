@@ -290,10 +290,9 @@ class Session(
               val mid = _state.value.map?.map?.mid
               if (mid != null && status.activity.busy) {
                 val positions = robot.positions(mid)
-                val trace = newTrace(robot, mid)
-                updateMapIfStillShowing(mid) { map ->
-                  val moved = map.withPositions(positions)
-                  if (trace == null) moved else moved.withTrail(map.trail.with(trace))
+                updateMapIfStillShowing(mid) { it.withPositions(positions) }
+                newTrace(robot, mid)?.let { trace ->
+                  updateMapIfStillShowing(mid) { it.withTrail(it.trail.with(trace)) }
                 }
               }
             } catch (e: BumperException) {
