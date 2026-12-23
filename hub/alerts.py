@@ -65,9 +65,11 @@ class Alerts:
 
     def _snapshot(self, robot):
         empty = {"map": None, "robot_mm": None, "dock_mm": None}
+        read = self._reads.submit(self._where, robot)
         try:
-            found = self._reads.submit(self._where, robot).result(timeout=self._limit)
+            found = read.result(timeout=self._limit)
         except TimeoutError:
+            read.cancel()
             log.warning("no position for the alert of %s within %ss", robot, self._limit)
             return empty
         except errors.ApiError as e:

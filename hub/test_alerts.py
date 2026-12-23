@@ -181,5 +181,42 @@ class AlertsTest(unittest.TestCase):
         self.assertEqual((alert["map"], alert["robot_mm"], alert["dock_mm"]), (None, None, None))
 
 
+class BumperHangTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.recovered = threading.Event()
+        self.addCleanup(self.recovered.set)
+        self.started = []
+        self.finished = threading.Semaphore(0)
+        self.underTest = alerts.Alerts(self.directory.name, self.where, limit=0.1)
+        self.sent = []
+        self.send = self.underTest.sending(self.sent.append)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def where(self, robot):
+        self.started.append(robot)
+        self.recovered.wait(10)
+        self.finished.release()
+        return {"map": "mid-1", "robot_mm": [10, 20], "dock_mm": [0, 0]}
+
+    def snapshot(self):
+        return self.underTest.get(self.sent[-1]["message"]["data"]["alert"])["robot_mm"]
+
+    def test_given_bumper_hanging_when_alerts_time_out_then_only_the_readers_run_and_the_next_alert_after_recovery_has_a_position(self):
+        for job in range(5):
+            self.send(push.error("did-1", str(job), 105, STUCK_AT))
+            self.assertIsNone(self.snapshot())
+
+        self.recovered.set()
+        for _ in range(alerts.READERS):
+            self.assertTrue(self.finished.acquire(timeout=5))
+        self.send(push.error("did-1", "after", 105, STUCK_AT))
+
+        self.assertEqual(self.snapshot(), [10, 20])
+        self.assertEqual(len(self.started), alerts.READERS + 1)
+
+
 if __name__ == "__main__":
     unittest.main()
