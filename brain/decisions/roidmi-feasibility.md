@@ -46,6 +46,7 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/26
   - https://github.com/marvinformatics/bumper-app/pull/29
   - owner dialog 2026-12-23 "Turn it on (Recommended)"
+  - owner dialog 2026-12-23 "Both"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -363,6 +364,25 @@ Owner questions on 2026-12-23, with no decision in them:
 - "Robot take over the air firmware. Any chance we can replace what is
   there?" The manager proposed, with no decision yet: inspect the official
   over-the-air package, plus read-only probes of the update status.
+- "How is the ota plan?" and "Did robot reached over network after ota
+  request?"
+
+Over-the-air findings, 2026-12-23:
+
+- The update-status methods are silent locally, and the robot sent nothing
+  to the network after them.
+- Xiaomi's official update package is signed, and the robot checks the
+  signature before installing, so a modified firmware will not go in.
+- The robot runs Linux.
+
+Dialog 2026-12-23, "OTA analysis: Xiaomi's update package is signed
+[...], and the robot checks the signature before installing, so a modified
+firmware won't go in. The robot runs Linux [...]. Two possible ways in
+remain. Which should we pursue?": "Both". The two ways, pursued together:
+
+- a static study of how the robot handles voice packs;
+- photos of the robot's board, taken by the owner later, to look for a
+  serial port.
 
 ## Mi Home emulator experiment
 
