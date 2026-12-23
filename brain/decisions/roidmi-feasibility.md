@@ -262,10 +262,13 @@ Locate and pause work too.
   and the one Mi Home itself sends to the cloud), got no reply and no effect
   over local miio, twice, on 2026-12-22. Sent as property-and-value pairs on
   2026-12-23, it started a clean locally.
-- The driver's whole-house start still sends the bare value, so it must
-  change before the app relies on it (manager call). The driver fix is
-  [#29](https://github.com/marvinformatics/bumper-app/pull/29), together with
-  the double-clean app setting from the owner's "Let the app choose".
+- The driver fix ([#29](https://github.com/marvinformatics/bumper-app/pull/29))
+  merged as `644d76e` after review and was deployed 2026-12-23: actions send
+  property-and-value pairs, a whole-home clean always sends the whole-home
+  task, and deep or normal follows the double-clean setting, the app's
+  choice per the owner's "Let the app choose". The hub now shows the ROIDMI's
+  map, rooms, area and spot capabilities, and double clean on. Map cleaning
+  and auto-resume stay off.
 - Room, area and spot cleans all started over local miio in the pairs shape,
   with the clean details sent as a JSON string (2026-12-23).
 - An unknown map id is not refused: the robot cleaned anyway. So the hub
@@ -339,9 +342,19 @@ So the ROIDMI goes fully local:
 - No cloud-login route.
 - The [lockdown trial](../plan/master-plan.md) (hub step 11) stays on the
   plan.
-- The static map with room, area and spot cleaning still depends on the
-  start fix in the driver. The saved map still matches the robot (see the
-  [emulator experiment](#mi-home-emulator-experiment)).
+- The start fix for the static map with room, area and spot cleaning is
+  deployed (#29); map cleaning stays off. The saved map still matches the
+  robot (see the [emulator experiment](#mi-home-emulator-experiment)).
+
+Owner questions on 2026-12-23, with no decision in them:
+
+- "Can't we figure out key by observing upload from robot and download from
+  app?"
+- "And does robot exposes any port that we could access?" A scan found no
+  open TCP ports, only miio over UDP.
+- "Is there a YouTube video showing how to open it?"
+- "Warranty is long gone. What else can we try?" Proposed in reply: photos
+  of the robot's board first.
 
 ## Mi Home emulator experiment
 
@@ -444,7 +457,8 @@ The static map with room, area and spot cleaning merged as `7f3bb13`
 ([#25](https://github.com/marvinformatics/bumper-app/pull/25)) after two
 reviews. The map decoder matches the reference exactly and refuses malformed
 files safely. The saved map is now on the hub's state volume (2026-12-23),
-but map cleaning stays off. Map memory is on since 2026-12-22.
+and with #29 the hub shows the map, rooms, area and spot capabilities, but
+map cleaning stays off. Map memory is on since 2026-12-22.
 
 Dialog 2026-12-22, when the first-writes test should run: "[a morning hour]
 today (Recommended)". Asked which extras join the same session: "Resume tests
