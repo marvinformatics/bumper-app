@@ -1,5 +1,3 @@
-"""The pushes that need the owner, kept with where the robot was; the push itself carries only the id."""
-
 import json
 import logging
 import os
