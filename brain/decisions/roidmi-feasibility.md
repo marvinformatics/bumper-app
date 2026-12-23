@@ -250,17 +250,20 @@ recorded here. Nothing was written to the robot.
 
 ## Live test findings
 
-Open finding, 2026-12-22: locate, a start and pause work locally; the
-plugin-format start gets no reply, and a start in the cloud's format is being
-tried.
+Found 2026-12-23: over local miio the robot accepts action inputs only as
+property-and-value pairs. In that shape the whole-house start works locally.
+Locate and pause work too.
 
 - A property write works over local miio: map memory was turned on that way.
 - Reads and settings work over Wi-Fi.
-- The start action, sent in the plugin's own format, got no reply and no
-  effect, twice. The robot stayed docked and unchanged. The coding agent is
-  looking into why, read-only. The driver's whole-house start still uses
-  that format, so it must change to whatever today's tries prove before the
-  app relies on it (manager call).
+- The start action, sent with a bare value as input (the plugin's format,
+  and the one Mi Home itself sends to the cloud), got no reply and no effect
+  over local miio, twice, on 2026-12-22. Sent as property-and-value pairs on
+  2026-12-23, it started a clean locally.
+- The driver's whole-house start still sends the bare value, so it must
+  change before the app relies on it (manager call). The driver fix PR is
+  starting, together with the double-clean app setting from the owner's "Let
+  the app choose".
 - Locate answered.
 - Another action id started a clean over local miio. It was a deep clean
   because "double clean" is switched on in the owner's Mi Home settings, and
@@ -331,7 +334,8 @@ So the ROIDMI goes fully local:
 - The [lockdown trial](../plan/master-plan.md) (hub step 11) stays on the
   plan.
 - The static map with room, area and spot cleaning still depends on the
-  start fix in the driver and on the old map matching the robot.
+  start fix in the driver. The saved map still matches the robot (see the
+  [emulator experiment](#mi-home-emulator-experiment)).
 
 ## Mi Home emulator experiment
 
@@ -368,6 +372,23 @@ the agent:
 - the robot used as needed while the owner is away.
 
 Outside that hour, every robot action needs the owner's OK again.
+
+Results, 2026-12-23:
+
+- Every Mi Home command goes through Xiaomi's cloud; there is no traffic
+  between Mi Home and the robot on the LAN.
+- Mi Home's whole-house start sends the same bare-value input the hub used.
+- The live map is a cloud file in the same format as the saved map, and its
+  map id matches the saved one, so the saved map is still valid.
+- The room clean sent from Mi Home stopped by itself after about 40 s, with
+  no error.
+- The double-clean toggle was turned off and set back; it is on again.
+- The emulator is stopped and still signed in. The instrumentation tool was
+  removed. The captures are kept private and redacted, outside the repo.
+- The key finding came from the hub's tries: locally, the robot takes action
+  inputs only as property-and-value pairs
+  ([live test findings](#live-test-findings)).
+- Next, in the owner's hour: live room, area and spot tries.
 
 ## Replaced
 
