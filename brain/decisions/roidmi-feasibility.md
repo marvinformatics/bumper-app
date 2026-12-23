@@ -47,6 +47,7 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/29
   - owner dialog 2026-12-23 "Turn it on (Recommended)"
   - owner dialog 2026-12-23 "Both"
+  - owner dialog 2026-12-23 "Finish desk checks, then a harmless test (Recommended)"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -383,6 +384,22 @@ remain. Which should we pursue?": "Both". The two ways, pursued together:
 - a static study of how the robot handles voice packs;
 - photos of the robot's board, taken by the owner later, to look for a
   serial port.
+
+2026-12-23: "What if you request update using the app? Does that cause any
+extra traffic in the robot?" and "Any 0-day on the signature that could help
+us?" The robot rejects firmware-update requests sent locally; it only takes
+them from the cloud.
+
+The voice-pack study found that path much weaker than the firmware update,
+and the promising way in; the details are kept private. Two links in it are
+not confirmed yet. Dialog 2026-12-23, "Voice-pack study result: this is a
+much weaker spot than the firmware update. [...] Two links aren't confirmed
+yet. What next?": "Finish desk checks, then a harmless test (Recommended)".
+So:
+
+- first the two desk checks;
+- then, with the owner's OK, a harmless live test: an unmodified official
+  voice pack, served locally, installed on the robot.
 
 ## Mi Home emulator experiment
 
