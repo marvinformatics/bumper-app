@@ -5,6 +5,7 @@ updated: 2026-12-23
 sources:
   - owner 2026-12-23 "vc consgue acompanhar onde o robo estah no mapa durante a navegacao?"
   - owner dialog 2026-12-23 "Sim, adicionar, mas o mais importante, eh quando houver qualquer notificacao de robo preso ou qualquer coisa q eu precise interferir, que a notificacao inclua a imagem de onde estah o robo, pra ficar facil de encontrar"
+  - https://github.com/marvinformatics/bumper-app/pull/27
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -45,4 +46,12 @@ image in pushes.
 
 ## Applied
 
-Not yet ([master plan](../plan/master-plan.md)).
+The map image in pushes merged as `33bd76c`
+([#27](https://github.com/marvinformatics/bumper-app/pull/27)) after two
+reviews. The fixes: an attention push is never dropped or delayed, and the
+position read is capped at 5 s and can be cancelled. The hub deploy is in
+progress; the phone side reaches the owner with
+[rc.3](rc3-with-roidmi.md).
+
+The T9 live trail has started: the hub's trace endpoint is written, and the
+app's line on the map comes next ([master plan](../plan/master-plan.md)).
