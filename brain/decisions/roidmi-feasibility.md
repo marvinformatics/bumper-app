@@ -39,6 +39,9 @@ sources:
   - owner dialog 2026-12-23 "Tudo local, sem mapa"
   - owner 2026-12-23 "can't we run Mi Home on an rooted android simulator?"
   - owner 2026-12-23 "well, let's see what we can learn from it, we never know"
+  - owner 2026-12-23 "you can pilot the emulator, can't you"
+  - owner dialog 2026-12-23 "Start, pause, dock, locate (Recommended)", "One room clean (Recommended)", "Deep-clean toggle, restored", "Hub start tries too", "[the owner away from home], use vacuum as needed in this next hour"
+  - owner dialog 2026-12-23 "Yes, docked"
   - https://github.com/marvinformatics/bumper-app/pull/26
 ---
 
@@ -347,6 +350,24 @@ from it, we never know".
 - Every robot action in it needs the owner's OK first.
 - It does not change the owner's "Tudo local, sem mapa": the ROIDMI stays
   fully local.
+
+2026-12-23, in order: "signed in", Mi Home on the emulator; "do you need me
+next hour?"; "you can pilot the emulator, can't you". In the actions dialog
+the owner picked "Start, pause, dock, locate (Recommended)", "One room clean
+(Recommended)", "Deep-clean toggle, restored", "Hub start tries too", and
+"[the owner away from home], use vacuum as needed in this next hour". Asked
+whether the robot was docked: "Yes, docked".
+
+So, for that hour only, the owner gave the OK for these actions, piloted by
+the agent:
+
+- start, pause, dock and locate in Mi Home;
+- one room clean;
+- one double-clean toggle, set back to the owner's setting afterwards;
+- the hub's start tries too;
+- the robot used as needed while the owner is away.
+
+Outside that hour, every robot action needs the owner's OK again.
 
 ## Replaced
 
