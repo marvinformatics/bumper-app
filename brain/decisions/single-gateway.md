@@ -190,6 +190,6 @@ Pushes through the hub are proven: asked on 2026-12-22 whether the T9's
 "cleaning finished" push, the first sent by the hub, reached the phone, the
 owner answered "Yes, got it".
 
-rc.3, with the hub pairing, is being released on the owner's word
-(2026-12-23, [rc.3](rc3-with-roidmi.md)). Step 5, retiring the app's direct
-use of Bumper, becomes possible once the owner pairs the phone with the hub.
+rc.3, with the hub pairing, was published 2026-12-23 on the owner's word
+([rc.3](rc3-with-roidmi.md)). Step 5, retiring the app's direct use of
+Bumper, comes next, once the owner pairs the phone with the hub.

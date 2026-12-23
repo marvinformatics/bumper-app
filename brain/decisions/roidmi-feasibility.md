@@ -271,8 +271,8 @@ Locate and pause work too.
   map, rooms, area and spot capabilities, and double clean on. Auto-resume
   stays off.
 - Dialog 2026-12-23, "...Should the hub let the app start room, area and spot
-  cleans on the ROIDMI?": "Turn it on (Recommended)". So map cleaning is
-  being turned on in the hub.
+  cleans on the ROIDMI?": "Turn it on (Recommended)". Map cleaning is on in
+  the hub since 2026-12-23: after a restart its log says "map cleaning on".
 - Room, area and spot cleans all started over local miio in the pairs shape,
   with the clean details sent as a JSON string (2026-12-23).
 - An unknown map id is not refused: the robot cleaned anyway. So the hub
@@ -347,8 +347,8 @@ So the ROIDMI goes fully local:
 - The [lockdown trial](../plan/master-plan.md) (hub step 11) stays on the
   plan.
 - The start fix for the static map with room, area and spot cleaning is
-  deployed (#29), and map cleaning is being turned on on the owner's "Turn
-  it on (Recommended)". The saved map still matches the
+  deployed (#29), and map cleaning is on since 2026-12-23, on the owner's
+  "Turn it on (Recommended)". The saved map still matches the
   robot (see the [emulator experiment](#mi-home-emulator-experiment)).
 
 Owner questions on 2026-12-23, with no decision in them:
@@ -360,6 +360,9 @@ Owner questions on 2026-12-23, with no decision in them:
 - "Is there a YouTube video showing how to open it?"
 - "Warranty is long gone. What else can we try?" Proposed in reply: photos
   of the robot's board first.
+- "Robot take over the air firmware. Any chance we can replace what is
+  there?" The manager proposed, with no decision yet: inspect the official
+  over-the-air package, plus read-only probes of the update status.
 
 ## Mi Home emulator experiment
 
@@ -463,8 +466,7 @@ The static map with room, area and spot cleaning merged as `7f3bb13`
 reviews. The map decoder matches the reference exactly and refuses malformed
 files safely. The saved map is now on the hub's state volume (2026-12-23),
 and with #29 the hub shows the map, rooms, area and spot capabilities. Map
-cleaning is being turned on (owner 2026-12-23). Map memory is on since
-2026-12-22.
+cleaning is on since 2026-12-23. Map memory is on since 2026-12-22.
 
 Dialog 2026-12-22, when the first-writes test should run: "[a morning hour]
 today (Recommended)". Asked which extras join the same session: "Resume tests

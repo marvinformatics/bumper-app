@@ -53,5 +53,6 @@ Nothing.
 
 ## Applied
 
-Being released on the owner's word, 2026-12-23
-([master plan](../plan/master-plan.md)).
+Published 2026-12-23 on the owner's word as the pre-release `v0.1.0-rc.3`:
+tag at `f201269`, versionCode 10003, signed with the same EC certificate as
+rc.1 and rc.2 ([master plan](../plan/master-plan.md)).
