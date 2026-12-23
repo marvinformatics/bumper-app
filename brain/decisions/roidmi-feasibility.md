@@ -49,6 +49,7 @@ sources:
   - owner dialog 2026-12-23 "Both"
   - owner dialog 2026-12-23 "Finish desk checks, then a harmless test (Recommended)"
   - owner dialog 2026-12-23 "Run the safe test (Recommended)"
+  - owner dialog 2026-12-23 "Plan it first, show me (Recommended)"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -407,6 +408,14 @@ connection, so the download always fails and nothing is installed or
 deleted. A download that succeeded would erase the robot's only factory
 voice, and Xiaomi's voice server no longer exists to restore it. This
 replaces the earlier idea of installing an unmodified official voice pack.
+
+The safe test succeeded on 2026-12-23: one local command made the robot
+fetch from a local address, and nothing on the robot changed.
+
+Dialog 2026-12-23, offering a read-only first step (copy the robot's cloud
+identity and settings and back up its voice, leaving the robot as it was):
+"Plan it first, show me (Recommended)". The plan is being written privately,
+outside the repo, for the owner to review before anything runs.
 
 ## Mi Home emulator experiment
 
