@@ -4,6 +4,7 @@ import os
 import secrets
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import errors
 import push
@@ -12,23 +13,30 @@ from phones import _write_atomically
 ATTENTION = {"error", "low_battery", "not_resumed", "gave_up"}
 KEPT = 50
 MAX_AGE = 7 * 24 * 3600
+WHERE_SECONDS = 5
+READERS = 2
 
 log = logging.getLogger("hub.alerts")
 
 
 class Alerts:
-    def __init__(self, directory, where, clock=time.time, new_id=lambda: secrets.token_urlsafe(12)):
+    def __init__(self, directory, where, clock=time.time, new_id=lambda: secrets.token_urlsafe(12), limit=WHERE_SECONDS):
         self._path = os.path.join(directory, "alerts.json")
         self._where = where
         self._clock = clock
         self._new_id = new_id
+        self._limit = limit
         self._lock = threading.Lock()
+        self._reads = ThreadPoolExecutor(READERS, thread_name_prefix="alert-position")
 
     def sending(self, send):
         def send_with_alert(message):
             data = message["message"]["data"]
             if data.get("type") in ATTENTION:
-                message = push.with_alert(message, self.take(data))
+                try:
+                    message = push.with_alert(message, self.take(data))
+                except Exception:
+                    log.exception("alert not kept, sending the push without it")
             return send(message)
 
         return send_with_alert
@@ -44,7 +52,7 @@ class Alerts:
             **self._snapshot(robot),
         }
         with self._lock:
-            kept = [a for a in self._read() if a.get("at", 0) > self._clock() - MAX_AGE]
+            kept = [a for a in self._read() if _recent(a.get("at"), self._clock() - MAX_AGE)]
             _write_atomically(self._path, (kept + [alert])[-KEPT:])
         return alert["id"]
 
@@ -58,7 +66,10 @@ class Alerts:
     def _snapshot(self, robot):
         empty = {"map": None, "robot_mm": None, "dock_mm": None}
         try:
-            found = self._where(robot)
+            found = self._reads.submit(self._where, robot).result(timeout=self._limit)
+        except TimeoutError:
+            log.warning("no position for the alert of %s within %ss", robot, self._limit)
+            return empty
         except errors.ApiError as e:
             log.warning("no position for the alert of %s: %s", robot, e.detail)
             return empty
@@ -77,6 +88,10 @@ class Alerts:
             log.warning("%s unreadable, starting a new list: %s", self._path, e)
             return []
         return [a for a in stored if isinstance(a, dict)] if isinstance(stored, list) else []
+
+
+def _recent(at, since):
+    return isinstance(at, int) and not isinstance(at, bool) and at > since
 
 
 def _number(value):

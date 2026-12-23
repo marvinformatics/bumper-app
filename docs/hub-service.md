@@ -70,7 +70,7 @@ The watcher's pushes carry `robot`, the robot's id.
 
 The pushes that need the owner (`error`, `low_battery`, `not_resumed` and `gave_up`) are alerts. `finished`, `resumed` and `docking` stay as they are.
 
-- **Snapshot.** Before an alert goes out, the hub reads the robot's position as `GET positions` does and keeps it, with the map id, the type, the code and the time, in `alerts.json` on the state volume. It keeps the newest 50 for at most a week. A position it can't read is kept as `null`, and the push still goes out.
+- **Snapshot.** Before an alert goes out, the hub reads the robot's position as `GET positions` does and keeps it, with the map id, the type, the code and the time, in `alerts.json` on the state volume. It keeps the newest 50 for at most a week. A position it can't read within 5 s is kept as `null`, and the push still goes out. When the alert can't be kept at all, for example on a read-only volume, the push goes out without `alert`.
 - **Push.** The push gains only `alert`, the snapshot's random id (`contract/push/error_alert.json`). The floor plan and the position never go through FCM, and no image URL is sent for Google to fetch.
 - **Phone.** The app shows the text at once. It then reads the snapshot and the robot's map over this API, draws about 4 × 4 m around the robot, and posts the same notification again, silently, with the picture and the room and square, for example `Kitchen · B10`. Squares are 1 m, with A1 at the south-west corner of the rooms. When the hub can't answer within 15 s, the position is `null`, or the map changed since, the text stays.
 - **ROIDMI.** Its alerts take the same path. Its position is always `null` today, so they stay text.

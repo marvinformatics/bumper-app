@@ -3,6 +3,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import alerts
 import ecovacs
@@ -148,6 +149,36 @@ class AlertsTest(unittest.TestCase):
         self.send(push.error("did-1", "j", 105, STUCK_AT))
 
         self.assertEqual(self.underTest.get("a-0")["code"], 105)
+
+    def test_given_a_state_folder_it_cannot_write_when_an_error_is_sent_then_the_plain_push_still_goes_out(self):
+        message = push.error("did-1", "j", 105, STUCK_AT)
+
+        with mock.patch.object(alerts, "_write_atomically", side_effect=PermissionError("read-only")):
+            self.send(message)
+
+        self.assertEqual(self.sent, [message])
+
+    def test_given_kept_alerts_with_a_bad_time_when_an_error_is_sent_then_they_go_and_the_alert_is_kept(self):
+        stored = [{"id": "bad", "at": "soon"}, {"id": "none", "at": None}, {"id": "flag", "at": True}, {"id": "old", "at": STUCK_AT - 60}]
+        Path(self.directory.name, "alerts.json").write_text(json.dumps(stored))
+
+        self.send(push.error("did-1", "j", 105, STUCK_AT))
+
+        kept = json.loads(Path(self.directory.name, "alerts.json").read_text())
+        self.assertEqual([a["id"] for a in kept], ["old", "a-0"])
+        self.assertEqual(self.sent[-1]["message"]["data"]["alert"], "a-0")
+
+    def test_given_a_position_read_slower_than_the_limit_when_an_error_is_sent_then_it_goes_out_with_an_empty_snapshot(self):
+        released = threading.Event()
+        self.addCleanup(released.set)
+        self.where = lambda robot: released.wait(10) and {"map": "mid-1", "robot_mm": [10, 20], "dock_mm": [0, 0]}
+        underTest = alerts.Alerts(self.directory.name, lambda robot: self.where(robot), clock=lambda: self.now[0], new_id=lambda: "slow", limit=0.05)
+
+        underTest.sending(self.sent.append)(push.error("did-1", "j", 105, STUCK_AT))
+
+        self.assertFalse(released.is_set())
+        alert = underTest.get(self.sent[-1]["message"]["data"]["alert"])
+        self.assertEqual((alert["map"], alert["robot_mm"], alert["dock_mm"]), (None, None, None))
 
 
 if __name__ == "__main__":
