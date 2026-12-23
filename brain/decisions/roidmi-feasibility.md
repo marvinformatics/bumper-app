@@ -44,6 +44,7 @@ sources:
   - owner dialog 2026-12-23 "Yes, docked"
   - owner 2026-12-23 "You can keep tokens in file. Never know when the information going to become relevant"
   - https://github.com/marvinformatics/bumper-app/pull/26
+  - https://github.com/marvinformatics/bumper-app/pull/29
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -262,9 +263,13 @@ Locate and pause work too.
   over local miio, twice, on 2026-12-22. Sent as property-and-value pairs on
   2026-12-23, it started a clean locally.
 - The driver's whole-house start still sends the bare value, so it must
-  change before the app relies on it (manager call). The driver fix PR is
-  starting, together with the double-clean app setting from the owner's "Let
-  the app choose".
+  change before the app relies on it (manager call). The driver fix is
+  [#29](https://github.com/marvinformatics/bumper-app/pull/29), together with
+  the double-clean app setting from the owner's "Let the app choose".
+- Room, area and spot cleans all started over local miio in the pairs shape,
+  with the clean details sent as a JSON string (2026-12-23).
+- An unknown map id is not refused: the robot cleaned anyway. So the hub
+  guards against a stale map itself; that guard is folded into #29.
 - Locate answered.
 - Another action id started a clean over local miio. It was a deep clean
   because "double clean" is switched on in the owner's Mi Home settings, and
@@ -389,7 +394,9 @@ Results, 2026-12-23:
 - The key finding came from the hub's tries: locally, the robot takes action
   inputs only as property-and-value pairs
   ([live test findings](#live-test-findings)).
-- Next, in the owner's hour: live room, area and spot tries.
+- Then, in the owner's hour, the hub's room, area and spot tries all started
+  cleans locally ([live test findings](#live-test-findings)). The robot was
+  left docked and charging, settings untouched, well within the hour.
 
 The owner, 2026-12-23: "You can keep tokens in file. Never know when the
 information going to become relevant". So future Mi Home captures may keep
@@ -436,8 +443,8 @@ word.
 The static map with room, area and spot cleaning merged as `7f3bb13`
 ([#25](https://github.com/marvinformatics/bumper-app/pull/25)) after two
 reviews. The map decoder matches the reference exactly and refuses malformed
-files safely. It is deployed with no map file and map cleaning off. The
-robot's map memory reads off, so its map capabilities stay hidden.
+files safely. The saved map is now on the hub's state volume (2026-12-23),
+but map cleaning stays off. Map memory is on since 2026-12-22.
 
 Dialog 2026-12-22, when the first-writes test should run: "[a morning hour]
 today (Recommended)". Asked which extras join the same session: "Resume tests
