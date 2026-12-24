@@ -134,6 +134,10 @@
     <string name="schedule_switch">Agendamento às %1$s, %2$s</string>
     <string name="settings_network">Rede</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
+    <string name="settings_app">Aplicativo</string>
+    <string name="settings_version">Versão</string>
+    <string name="settings_via_hub">Hub</string>
+    <string name="settings_via_bumper">Bumper</string>
 
     <string name="consumable_main_brush">Escova principal</string>
     <string name="consumable_side_brush">Escova lateral</string>

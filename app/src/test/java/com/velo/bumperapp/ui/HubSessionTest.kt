@@ -9,6 +9,7 @@ import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.Activity
+import com.velo.bumperapp.model.ConsumableType
 import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.LanLogin
 import com.velo.bumperapp.model.Link
@@ -624,6 +625,59 @@ class HubSessionTest {
       assertThat(state.overview!!.consumables).describedAs(case).isEmpty()
     }
   }
+
+  @Test
+  fun givenATokenTheHubNoLongerKnows_whenAWriteOrItsFollowUpRead_thenTheAppGoesBackToPairing() =
+      runTest {
+        val draft = ZoneDraft("mid-1", emptyList(), MmRect(0, 0, 1, 1), etag = "etag-1")
+        val schedules = "PUT /api/v1/robots/did-1/schedules"
+        val zones = "PUT /api/v1/robots/did-1/zones"
+        val pause = "POST /api/v1/robots/did-1/pause"
+        val reset = "POST /api/v1/robots/did-1/consumables/main_brush/reset"
+        val writes =
+            listOf<Triple<String, Boolean, (Session) -> Unit>>(
+                Triple(schedules, false) { s ->
+                  s.switchSchedule(s.state.value.overview!!.schedules.first(), false)
+                },
+                Triple(schedules, true) { s ->
+                  s.switchSchedule(s.state.value.overview!!.schedules.first(), false)
+                },
+                Triple(schedules, false) { s ->
+                  s.deleteSchedule(s.state.value.overview!!.schedules.first().sid)
+                },
+                Triple(zones, false) { s -> s.saveZones(draft) },
+                Triple(zones, true) { s -> s.saveZones(draft) },
+                Triple(pause, true) { s -> s.pause() },
+                Triple("PATCH /api/v1/robots/did-1/settings", false) { s -> s.setPasses(2) },
+                Triple(reset, false) { s -> s.resetConsumable(ConsumableType.MAIN_BRUSH) },
+                Triple(reset, true) { s -> s.resetConsumable(ConsumableType.MAIN_BRUSH) },
+            )
+        writes.forEach { (write, afterIt, action) ->
+          val case = if (afterIt) "the read after $write" else write
+          val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+          var armed = false
+          var written = false
+          val hub = FakeHub {
+            val revoked = armed && if (afterIt) written && it.startsWith("GET ") else it == write
+            if (armed && it == write) written = true
+            if (revoked) Answer(401, FakeHub.example("api", "unauthorized")) else null
+          }
+          val underTest = session(backgroundScope, store, hub)
+          underTest.start()
+          runCurrent()
+
+          armed = true
+          action(underTest)
+          runCurrent()
+
+          val state = underTest.state.value
+          assertThat(written).describedAs(case).isTrue()
+          assertThat(store.hub).describedAs(case).isNull()
+          assertThat(state.link).describedAs(case).isNull()
+          assertThat(state.device).describedAs(case).isNull()
+          assertThat(state.message).describedAs(case).isEqualTo(Message.Done(R.string.pairing_lost))
+        }
+      }
 
   @Test
   fun givenAStatusPollThatFailsAfterASwitch_whenItEnds_thenTheNewRobotHasNoStatusError() = runTest {

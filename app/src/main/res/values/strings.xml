@@ -135,6 +135,10 @@
     <string name="schedule_switch">Schedule at %1$s, %2$s</string>
     <string name="settings_network">Network</string>
     <string name="settings_network_line">%1$s · %2$s · RSSI %3$s</string>
+    <string name="settings_app">App</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_via_hub">Hub</string>
+    <string name="settings_via_bumper">Bumper</string>
 
     <string name="consumable_main_brush">Main brush</string>
     <string name="consumable_side_brush">Side brush</string>

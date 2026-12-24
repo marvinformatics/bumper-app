@@ -415,6 +415,7 @@ class Session(
             try {
               robot.saveZones(draft)?.let { Message.ZonesNotSaved(it.text) }
             } catch (e: BumperException) {
+              if (unpaired(e.reason)) return@launchForRobot
               Message.Failure(e.reason)
             }
         if (failure != mapChanged) readBackZones(robot, draft.mid)
@@ -444,7 +445,7 @@ class Session(
       val read = robot.zones(mid)
       updateMapIfStillShowing(mid) { it.withZones(read.zones, read.etag) }
     } catch (e: BumperException) {
-      if (!stillRunning()) return
+      if (unpaired(e.reason) || !stillRunning()) return
       _state.update { s ->
         if (s.map?.map?.mid != mid) s else s.copy(map = null, mapError = e.reason)
       }
@@ -541,7 +542,7 @@ class Session(
         robot.write()
         written = true
       } catch (e: BumperException) {
-        if (stillRunning()) fail(e.reason)
+        if (!unpaired(e.reason) && stillRunning()) fail(e.reason)
       } finally {
         if (shows(robot)) {
           onEnd(written)
@@ -551,7 +552,9 @@ class Session(
       if (!shows(robot)) return@launchForRobot
       try {
         loadOverview()
-      } catch (_: BumperException) {}
+      } catch (e: BumperException) {
+        unpaired(e.reason)
+      }
     }
   }
 
@@ -605,7 +608,8 @@ class Session(
       val status =
           try {
             robot.status()
-          } catch (_: BumperException) {
+          } catch (e: BumperException) {
+            unpaired(e.reason)
             return@launchForRobot
           }
       _state.update { it.copy(status = status, statusError = null) }

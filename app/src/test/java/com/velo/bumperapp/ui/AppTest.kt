@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -50,6 +51,14 @@ abstract class AppTest {
 
   protected lateinit var session: Session
   protected lateinit var activity: ComponentActivity
+  private var controller: ActivityController<ComponentActivity>? = null
+
+  protected fun newActivity() {
+    controller?.pause()?.stop()?.destroy()
+    val next = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+    controller = next
+    activity = next.get()
+  }
 
   protected open fun store() = MemoryStore(Server("http://bumper.test"), FakeBumper.DEVICE.did)
 
@@ -76,7 +85,7 @@ abstract class AppTest {
     compose.registerIdlingResource(work)
     session = newSession()
     session.start()
-    activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+    newActivity()
     activity.setContent { App(session) }
     assertShown(R.string.home_clean_all)
   }

@@ -18,11 +18,11 @@ The password is used only to pair and is never kept. The hub answers with a toke
 
 The app follows a new public URL only when it is `https` and under the same parent domain as the LAN address; any other answer leaves the URL as it is.
 
-The app goes back to pairing when the hub no longer knows the token (the phone was revoked) or when the Keystore key is gone (after a restore, for example). Any other Keystore failure keeps the pairing and says so; reopening the app tries again. The Bumper login an earlier version kept stays until you pair, so updating away from home never cuts the app off. The room names kept on the phone for each robot's current map go to the hub right after pairing; the phone forgets them only once the hub has them, and tries again at each start until then.
+The app goes back to pairing when the hub no longer knows the token (the phone was revoked), whatever call finds it out, a write included, or when the Keystore key is gone (after a restore, for example). Any other Keystore failure keeps the pairing and says so; reopening the app tries again. The Bumper login an earlier version kept stays until you pair, so updating away from home never cuts the app off. The room names kept on the phone for each robot's current map go to the hub right after pairing; the phone forgets them only once the hub has them, and tries again at each start until then.
 
 Until the hub takes over, **Connect straight to Bumper instead** still offers the Bumper server URL, user and password. Picking a Bumper robot drops the pairing, and pairing drops the Bumper login.
 
-The pencil at the top switches hub, server or robot. With two or more robots, the robot's name at the top opens a menu of them, each marked online or offline, with a check by the one shown; one tap switches, and nothing is sent to either robot. The app stays on the same tab when the new robot has it, otherwise it goes to **Home**, and it opens on that robot at the next start. Switching drops what was shown for the robot left: its map, path, position, room selection, and any unsaved no-go edits, as leaving the **No-go** mode does. The menu is off while no-go zones or a schedule are being saved.
+The pencil at the top switches hub, server or robot. With two or more robots, the robot's name at the top opens a menu of them, each marked online or offline, with a check by the one shown; one tap switches, and nothing is sent to either robot. Whichever way a robot is picked, from this menu or with the pencil, the app stays on the same tab when the new robot has it, otherwise it goes to **Home**, and it opens on that robot at the next start. Switching drops what was shown for the robot left: its map, path, position, room selection, and any unsaved no-go edits, as leaving the **No-go** mode does. The menu is off while no-go zones or a schedule are being saved.
 
 ## Home
 
@@ -66,6 +66,8 @@ With the hub paired, a notification that needs you (stuck, low battery, not resu
 ## Settings
 
 Do-not-disturb (on or off, start and end), volume, continuous cleaning, advanced mode, TrueDetect, auto-empty, consumables with the life left and a reset (confirmed first, for after replacing the part), lifetime totals, schedules and the robot's network. Settings a robot does not report are hidden.
+
+**App**, at the bottom: the app's version, and what it is connected through, **Hub** or **Bumper**, with that server's host name only.
 
 **Paired phones**, when paired with the hub and at home: enter the LAN address, username and password to list the phones the hub knows, then **Revoke** one, after confirming. A revoked phone loses access at once; revoking this phone sends it back to pairing. Nothing typed here is kept but the LAN address; the username and password are forgotten when you tap **Done** or leave Settings.
 

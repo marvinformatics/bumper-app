@@ -1,6 +1,5 @@
 package com.velo.bumperapp.ui
 
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
@@ -32,7 +31,6 @@ import com.velo.bumperapp.robot.Remote
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Test
-import org.robolectric.Robolectric
 
 /** The robot menu on the top bar's title, through a fake hub with the T9 and the ROIDMI. */
 class RobotSwitcherTest : AppTest() {
@@ -95,8 +93,7 @@ class RobotSwitcherTest : AppTest() {
   private fun tab(id: Int) = compose.onNodeWithText(activity.getString(id))
 
   private fun showSaving(session: Session, registry: SaveableStateRegistry) {
-    activity.setContent {}
-    activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+    newActivity()
     activity.setContent {
       CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { App(session) }
     }
