@@ -198,3 +198,4 @@ Append-only. Dates are the owner's local dates.
 ## 2026-12-24
 
 - ROIDMI local tracker: a tracker service in the owner's cluster receives the robot's map and position uploads on the local network, about every 60 s, from firmware the manufacturer updated. The tracker's address is a secret, set out-of-band; it gets its own local-only DNS name with no public record, and the owner points the robot at it from the app. A read-only device-info check comes first. Address, IP, robot access details and file paths left out ([ROIDMI EVE](decisions/roidmi-feasibility.md#local-tracker)).
+- Owner "cool, I want to see roidmi on bumper-app too": with the tracker, the ROIDMI shows its map and live position in the app like the T9, replacing the app view of "Tudo local, sem mapa"; its pushes stay text only unless the owner says otherwise ([ROIDMI EVE](decisions/roidmi-feasibility.md#local-tracker)).

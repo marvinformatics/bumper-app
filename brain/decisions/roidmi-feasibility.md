@@ -54,6 +54,7 @@ sources:
   - owner 2026-12-24 "yes, make that configurable as a secret, probably safer to use an dns entry just for this service, if you setup one for me, I can update the robot using the app"
   - owner dialog 2026-12-24 "yes", a local-only DNS name for the tracker
   - owner dialog 2026-12-24 "yes", a read-only device-info check first
+  - owner 2026-12-24 "cool, I want to see roidmi on bumper-app too"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -349,8 +350,10 @@ later.
 
 So the ROIDMI goes fully local:
 
-- No live map and no live position. The app shows its status only, and its
-  pushes are text only, with no [map image](robot-location-in-alerts.md).
+- Its pushes are text only, with no [map image](robot-location-in-alerts.md),
+  unless the owner says otherwise. The app view with no map and status only
+  was replaced on 2026-12-24 by the [local tracker](#local-tracker): the app
+  now shows the ROIDMI's map and live position like the T9.
 - No cloud-login route.
 - The [lockdown trial](../plan/master-plan.md) (hub step 11) stays on the
   plan.
@@ -444,6 +447,12 @@ So:
   at it from the app.
 - A read-only device-info check runs first.
 
+The owner, 2026-12-24: "cool, I want to see roidmi on bumper-app too". With
+the tracker's map and position, the ROIDMI shows its map and live position
+in the app, like the T9. Its pushes stay text only unless the owner says
+otherwise. This replaces the app-view part of the 2026-12-23 choice "Tudo
+local, sem mapa"; the robot stays local, with no cloud-login route.
+
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
 about eCapture (eBPF TLS capture), with "could this help?"; "can't we run Mi
@@ -504,6 +513,10 @@ records only this policy, never a value.
 
 ## Replaced
 
+- The app-view part of "Tudo local, sem mapa" (2026-12-23), where the ROIDMI
+  showed status only with no map or position: the owner's "cool, I want to
+  see roidmi on bumper-app too" (2026-12-24), with the local tracker, shows
+  its map and live position like the T9.
 - "You extract the token yourself", from the feasibility option: the owner
   asked the manager to run the extractor.
 - The feasibility-only stage, where the scope was not widened: the owner's

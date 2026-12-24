@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Every attention push shows on the map where the robot is, then a live trail for the T9
-updated: 2026-12-23
+updated: 2026-12-24
 sources:
   - owner 2026-12-23 "vc consgue acompanhar onde o robo estah no mapa durante a navegacao?"
   - owner dialog 2026-12-23 "Sim, adicionar, mas o mais importante, eh quando houver qualquer notificacao de robo preso ou qualquer coisa q eu precise interferir, que a notificacao inclua a imagem de onde estah o robo, pra ficar facil de encontrar"
@@ -32,10 +32,9 @@ image in the push shows where to go.
 
 - First, and the priority: every push that needs the owner (stuck, error,
   anything to step in for) carries a map image showing where the robot is.
-- The T9 gets it. The ROIDMI gives no position on the local network, and the
-  owner chose to keep it fully local without a map ("Tudo local, sem mapa",
-  2026-12-23), so its pushes stay text only
-  ([local cloud replacement](roidmi-feasibility.md#local-cloud-replacement)).
+- The T9 gets it. The ROIDMI's pushes stay text only unless the owner says
+  otherwise, even though since 2026-12-24 the app shows its map and live
+  position from the [local tracker](roidmi-feasibility.md#local-tracker).
 - Then the T9's live trail: the path drawn on the app's map during a clean.
   The T9 already moves on the map, its position refreshed about every 3 s.
 
