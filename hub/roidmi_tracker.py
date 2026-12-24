@@ -1,4 +1,4 @@
-"""The ROIDMI's position and path from the LAN tracker the robot posts to about every 60 s, read in the background and kept."""
+"""The ROIDMI's position and path from the LAN tracker the robot posts to, read in the background and kept."""
 
 import calendar
 import hashlib
@@ -6,6 +6,7 @@ import http.client
 import json
 import logging
 import math
+import re
 import struct
 import threading
 import time
@@ -33,10 +34,29 @@ COORDINATE_LIMIT_MM = 1_000_000
 FETCH_SECONDS = 15
 CHUNK = 64 << 10
 NAME_FORMAT = "%Y%m%d-%H%M%S"
+POSE_KIND = b"roidmi-pose "
+POSE_TAG = POSE_KIND + b"1 "
+POSE_LIMIT = 96
+POSE_NUMBER = re.compile(rb"-?[0-9]{1,4}(\.[0-9]{1,6})?")
+HEADING_LIMIT = 7
+ALERT_POSE_SECONDS = 120
+ALERT_READ_SECONDS = 3
 
 
 class TrackerError(ValueError):
     pass
+
+
+def decode_pose(data):
+    if len(data) > POSE_LIMIT or not data.startswith(POSE_TAG) or not data.endswith(b"\n"):
+        raise TrackerError("the live pose isn't one roidmi-pose 1 line")
+    fields = data[len(POSE_TAG) : -1].split(b" ")
+    if len(fields) != 3 or not all(POSE_NUMBER.fullmatch(f) for f in fields):
+        raise TrackerError("the live pose doesn't hold x, y and heading")
+    x, y, heading = map(float, fields)
+    if max(abs(x), abs(y)) * 1000 > COORDINATE_LIMIT_MM or abs(heading) > HEADING_LIMIT:
+        raise TrackerError("the live pose is out of range")
+    return {"robot_mm": [round(x * 1000), round(y * 1000)]}
 
 
 def decode_pos(data):
@@ -80,10 +100,10 @@ def _opener():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
 
 
-def _get(url, limit, fetch_seconds=FETCH_SECONDS, monotonic=time.monotonic):
+def _get(url, limit, fetch_seconds=FETCH_SECONDS, monotonic=time.monotonic, timeout=TIMEOUT_SECONDS):
     deadline = monotonic() + fetch_seconds
     chunks, size = [], 0
-    with _opener().open(url, timeout=TIMEOUT_SECONDS) as response:
+    with _opener().open(url, timeout=timeout) as response:
         while chunk := response.read1(CHUNK):
             size += len(chunk)
             if size > limit:
@@ -112,14 +132,16 @@ def usable_url(url):
 class Tracker:
     """The tracker's newest position and the robot's map, refreshed by `run`; requests read only what is kept."""
 
-    def __init__(self, url, get=_get, clock=time.time):
+    def __init__(self, url, get=_get, clock=time.time, monotonic=time.monotonic):
         self._url = url.rstrip("/")
         self._get = get
         self._clock = clock
+        self._monotonic = monotonic
         self._lock = threading.Lock()
         self._pos_name = None
         self._map_name = None
         self._pos = None
+        self._pose = None
         self._map = None
         self._map_at = None
         self._generation = 0
@@ -138,6 +160,35 @@ class Tracker:
         if pos is None or self._clock() - pos["posted_at"] > STALE_SECONDS:
             return None, mid
         return pos, mid
+
+    def where(self):
+        with self._lock:
+            newest = self._pose or self._pos
+        if newest is None or self._clock() - newest["posted_at"] > STALE_SECONDS:
+            return None
+        return newest
+
+    def alert_pose(self, seconds=ALERT_READ_SECONDS):
+        self._refresh_pos(seconds)
+        with self._lock:
+            pose = self._pose
+        if pose is None or self._clock() - pose["posted_at"] > ALERT_POSE_SECONDS:
+            return None
+        return pose["robot_mm"]
+
+    def _refresh_pos(self, seconds):
+        deadline = self._monotonic() + seconds
+
+        def get(url, limit):
+            left = deadline - self._monotonic()
+            if left <= 0:
+                raise TrackerError(f"no answer within {seconds} s")
+            return self._get(url, limit, fetch_seconds=left, timeout=left)
+
+        listing = self._step(lambda: json.loads(get(self._url + "/", LISTING_LIMIT)))
+        name = _newest(listing, "pos") if listing is not None else None
+        if name and name != self._pos_name:
+            self._step(lambda: self._take_pos(name, get))
 
     def refresh(self):
         listing = self._step(lambda: json.loads(self._get(self._url + "/", LISTING_LIMIT)))
@@ -163,14 +214,19 @@ class Tracker:
             self._failing = failure
             return None
 
-    def _take_pos(self, name):
-        data = self._get(self._url + "/pos/", POS_LIMIT)
+    def _take_pos(self, name, get=None):
+        data = (get or self._get)(self._url + "/pos/", POS_LIMIT)
         try:
-            pos = {**decode_pos(data), "posted_at": _posted_at(name)}
+            pos = {**(decode_pose if data.startswith(POSE_KIND) else decode_pos)(data), "posted_at": _posted_at(name)}
         except TrackerError:
             self._pos_name = name
             raise
+        if "session" not in pos:
+            with self._lock:
+                self._pose, self._pos_name = pos, name
+            return True
         with self._lock:
+            self._pose = None
             old = self._pos
             if old is None or old["session"] != pos["session"]:
                 self._generation = 0

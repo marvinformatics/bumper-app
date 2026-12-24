@@ -19,6 +19,10 @@ def path_and_pos(x_m=-0.85, y_m=-1.85, heading=1.5, session=SESSION, points=POIN
     return body + hashlib.md5(body).hexdigest().encode() + b"\0"
 
 
+def live_pose(x_m=-0.4, y_m=-1.2, heading=0.75):
+    return f"roidmi-pose 1 {x_m:.6f} {y_m:.6f} {heading:.6f}\n".encode()
+
+
 def map_upload(map_id=MAP_ID):
     return upload(members(map_id))
 

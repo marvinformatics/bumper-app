@@ -155,10 +155,11 @@ Without the [tracker](#tracker) and the cloud there is no live map. In step 7, t
 
 ## Tracker
 
-The robot posts its map and position, about every 60 s, to a tracker on the owner's LAN, a small receiver that keeps the uploads. The hub reads the newest ones over HTTP from `ROIDMI_TRACKER_URL` and never asks the robot; see the [hub service](hub-service.md#roidmi).
+The robot posts its map and its `PathAndPos` when they change, which is at the end of a job, to a tracker on the owner's LAN, a small receiver that keeps the uploads. It can also post its live pose, read from its own log, while it moves. The hub reads the newest ones over HTTP from `ROIDMI_TRACKER_URL` and never asks the robot; see the [hub service](hub-service.md#roidmi).
 
-- **Listing.** `GET /` answers `{"maps": [...], "pos": [...]}`, the newest names last, each named for its UTC post time, `YYYYMMDD-HHMMSS.tar.gz` or `.bin`.
-- **Position.** `GET /pos/` answers the newest `PathAndPos` upload, little-endian:
+- **Listing.** `GET /` answers `{"maps": [...], "pos": [...]}`, the newest names last, each named for its UTC post time, `YYYYMMDD-HHMMSS.tar.gz` or `.bin`. Live poses and `PathAndPos` uploads share `pos`.
+- **Live pose.** One ASCII line, `roidmi-pose 1 <x> <y> <heading>` and a newline, at most 96 bytes: x and y in metres in the map's frame and the heading in radians, each an optional minus, 1 to 4 digits and at most 6 decimals, separated by single spaces. `1` is the format's version; any other line is refused. The robot posts one only when its pose changed, at most every 5 s, or the same pose again after a minute while its log still reports it. It posts none for 25 s after a `PathAndPos`, so the hub's 20 s read sees that upload before a pose replaces it as the newest.
+- **Position.** `GET /pos/` answers the newest post: a live pose or a `PathAndPos` upload, little-endian:
   - bytes 0–11: x and y in metres, then the heading in radians, as 32-bit floats;
   - bytes 12–15: the clean's session id, a 32-bit unsigned integer;
   - bytes 16–19: the number of path points; bytes 20–23 are 0;

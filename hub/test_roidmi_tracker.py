@@ -3,13 +3,14 @@ import logging
 import os
 import struct
 import threading
+import time
 import unittest
 from unittest import mock
 
 import roidmi_tracker
 from roidmi_map_fake import MAP_ID
 from roidmi_robot_map import decode_upload
-from roidmi_tracker_fake import POINTS, SESSION, FakeTracker, map_upload, path_and_pos
+from roidmi_tracker_fake import POINTS, SESSION, FakeTracker, live_pose, map_upload, path_and_pos
 
 NOW = 1766316000
 
@@ -43,6 +44,33 @@ class DecodeTest(unittest.TestCase):
         for why, data in cases.items():
             with self.subTest(why=why), self.assertRaises(roidmi_tracker.TrackerError):
                 roidmi_tracker.decode_pos(data)
+
+    def test_given_a_live_pose_when_decoded_then_the_position_in_mm(self):
+        self.assertEqual(roidmi_tracker.decode_pose(b"roidmi-pose 1 -0.4 1.25 -3.1\n"), {"robot_mm": [-400, 1250]})
+
+    def test_given_a_broken_live_pose_when_decoded_then_refused(self):
+        cases = {
+            "empty": b"",
+            "no newline": b"roidmi-pose 1 0.5 0.5 0.5",
+            "crlf": b"roidmi-pose 1 0.5 0.5 0.5\r\n",
+            "two lines": b"roidmi-pose 1 0.5 0.5 0.5\nroidmi-pose 1 0.5 0.5 0.5\n",
+            "another version": b"roidmi-pose 2 0.5 0.5 0.5\n",
+            "no version": b"roidmi-pose 0.5 0.5 0.5\n",
+            "missing heading": b"roidmi-pose 1 0.5 0.5\n",
+            "extra field": b"roidmi-pose 1 0.5 0.5 0.5 0.5\n",
+            "double space": b"roidmi-pose 1 0.5  0.5 0.5\n",
+            "trailing space": b"roidmi-pose 1 0.5 0.5 0.5 \n",
+            "exponent": b"roidmi-pose 1 1e3 0.5 0.5\n",
+            "not finite": b"roidmi-pose 1 nan 0.5 0.5\n",
+            "plus sign": b"roidmi-pose 1 +0.5 0.5 0.5\n",
+            "far away": b"roidmi-pose 1 1000.5 0.5 0.5\n",
+            "heading out of range": b"roidmi-pose 1 0.5 0.5 7.5\n",
+            "too many digits": b"roidmi-pose 1 0.1234567 0.5 0.5\n",
+            "too long": b"roidmi-pose 1 0.5 0.5 0.5" + b"0" * roidmi_tracker.POSE_LIMIT + b"\n",
+        }
+        for why, data in cases.items():
+            with self.subTest(why=why), self.assertRaises(roidmi_tracker.TrackerError):
+                roidmi_tracker.decode_pose(data)
 
 
 class TrackerTest(unittest.TestCase):
@@ -258,6 +286,78 @@ class TrackerTest(unittest.TestCase):
             self.underTest.refresh()
 
         self.assertEqual(self.underTest.latest()[1], str(MAP_ID))
+
+    def test_given_a_path_and_pos_when_a_live_pose_follows_then_it_is_the_position_and_the_trail_stays(self):
+        self.underTest.refresh()
+        trail = self.underTest.latest()[0]
+        self.fake.post(NOW, pos=live_pose(x_m=-0.4, y_m=-1.2))
+
+        self.underTest.refresh()
+
+        self.assertEqual(self.underTest.where(), {"robot_mm": [-400, -1200], "posted_at": NOW})
+        self.assertEqual(self.underTest.latest()[0], trail)
+        self.assertEqual(self.underTest.fresh()[0], trail)
+
+    def test_given_only_live_poses_when_refreshed_then_a_position_and_no_trail(self):
+        self.fake.bodies["/pos/"] = live_pose(x_m=0.25, y_m=0.5)
+
+        self.underTest.refresh()
+
+        self.assertEqual(self.underTest.where()["robot_mm"], [250, 500])
+        self.assertIsNone(self.underTest.fresh()[0])
+
+    def test_given_a_live_pose_when_a_path_and_pos_follows_then_it_is_the_position_again(self):
+        self.fake.post(NOW - 10, pos=live_pose())
+        self.underTest.refresh()
+        self.fake.post(NOW, pos=path_and_pos(x_m=1.0, y_m=2.0))
+
+        self.underTest.refresh()
+
+        self.assertEqual(self.underTest.where()["robot_mm"], [1000, 2000])
+
+    def test_given_a_job_ended_and_live_poses_on_the_way_home_when_an_alert_comes_then_the_last_pose_not_the_job_end(self):
+        self.underTest.refresh()
+        self.fake.post(NOW + 100, pos=live_pose(x_m=-0.6, y_m=-1.4))
+        self.underTest.refresh()
+        self.fake.post(NOW + 250, pos=live_pose(x_m=-0.3, y_m=-1.1))
+        self.now = NOW + 260
+
+        robot = self.underTest.alert_pose()
+
+        self.assertEqual(robot, [-300, -1100])
+        self.assertNotEqual(robot, self.underTest.latest()[0]["robot_mm"])
+
+    def test_given_no_live_pose_since_the_job_ended_when_an_alert_comes_then_no_robot(self):
+        self.fake.post(NOW - 10, pos=live_pose())
+        self.underTest.refresh()
+        self.fake.post(NOW, pos=path_and_pos())
+        self.underTest.refresh()
+        self.now = NOW + 5
+
+        self.assertIsNone(self.underTest.alert_pose())
+
+    def test_given_a_live_pose_when_an_alert_comes_then_it_counts_for_two_minutes(self):
+        self.fake.post(NOW, pos=live_pose())
+        for age, robot in ((roidmi_tracker.ALERT_POSE_SECONDS, [-400, -1200]), (roidmi_tracker.ALERT_POSE_SECONDS + 1, None)):
+            with self.subTest(age=age):
+                self.now = NOW + age
+                self.assertEqual(self.underTest.alert_pose(), robot)
+
+    def test_given_the_tracker_down_or_hanging_when_an_alert_comes_then_it_answers_within_the_read_limit(self):
+        self.fake.post(NOW, pos=live_pose())
+        self.underTest.refresh()
+        self.now = NOW + 10
+        for why, down in (("hanging", lambda: setattr(self.fake, "delay", roidmi_tracker.ALERT_READ_SECONDS + 2)), ("down", self.fake.close)):
+            with self.subTest(why=why):
+                down()
+                started = time.monotonic()
+
+                with self.assertLogs("hub.roidmi", "WARNING"):
+                    robot = self.underTest.alert_pose()
+
+                self.assertLess(time.monotonic() - started, roidmi_tracker.ALERT_READ_SECONDS + 1)
+                self.assertEqual(robot, [-400, -1200])
+                self.underTest._failing = None
 
     def test_given_a_stop_when_running_then_the_loop_ends(self):
         stopping = threading.Event()
