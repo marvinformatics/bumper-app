@@ -1,4 +1,4 @@
-"""The ROIDMI EVE driver over miio: status, the controls, fan, mode and water, the static map and its cleaning, and the poller that finds jobs."""
+"""The ROIDMI EVE driver over miio: status, the controls, fan, mode and water, its map and the map's cleaning, and the poller that finds jobs."""
 
 import json
 import logging
@@ -171,40 +171,44 @@ class Roidmi:
             "name": self._name,
             "model": MODEL,
             "online": self._watch.online(),
-            "capabilities": (MAP_CAPABILITIES + (["trace"] if self._tracker else [])) if self._usable_map() else [],
+            "capabilities": self._capabilities(),
             "map": self._map_file(),
         }
 
-    def _map_file(self):
+    def _capabilities(self):
+        found = self._usable_map()
+        if not found:
+            return []
+        return [c for c in MAP_CAPABILITIES if c != "rooms" or found["rooms"]] + (["trace"] if self._tracker else [])
+
+    def _found(self):
+        if self._tracker:
+            return self._tracker.robot_map()
         found = self._static_map.load() if self._static_map else None
-        return {"id": found["map"], "saved_at": self._static_map.saved_at} if found else None
+        return (found, self._static_map.saved_at) if found else None
+
+    def _map_file(self):
+        found = self._found()
+        return {"id": found[0]["map"], "saved_at": found[1]} if found else None
 
     def _usable_map(self):
-        found = self._static_map.load() if self._static_map else None
-        return found if found and self._watch.memory is True and not self._remapped() and not self._elsewhere(found) else None
+        found = self._found()
+        return found[0] if found and self._watch.memory is True and not self._remapped(found[1]) else None
 
-    def _elsewhere(self, found):
-        robot_map = self._tracker.latest()[1] if self._tracker else None
-        return robot_map is not None and robot_map != found["map"]
-
-    def _remapped(self):
+    def _remapped(self, saved_at):
         remapped_at = self._watch.remapped_at
-        return remapped_at is not None and (self._static_map.saved_at or 0) <= remapped_at
+        return remapped_at is not None and (saved_at or 0) <= remapped_at
 
-    def _map(self, cleaning=False):
+    def _map(self):
         found = self._usable_map()
         if found:
             return found
-        loaded = self._static_map.load() if self._static_map else None
-        if loaded and self._elsewhere(loaded):
-            if cleaning:
-                raise errors.changed("map_changed")
-            raise errors.unsupported(f"the robot's map is now {self._tracker.latest()[1]}, not the map file's {loaded['map']}")
-        if loaded:
+        source = "the robot uploads a newer one" if self._tracker else "the file is replaced"
+        if self._found():
             if self._watch.memory is True:
-                raise errors.unsupported("map memory (13.5) went off and on again after the map file was saved, so the map isn't used until the file is replaced")
+                raise errors.unsupported(f"map memory (13.5) went off and on again after the map was saved, so the map isn't used until {source}")
             raise errors.unsupported("map memory (13.5) is off on the robot, or not read yet, so the map isn't used")
-        raise errors.unsupported("this robot has no map yet")
+        raise errors.unsupported("the tracker has no map upload from the robot yet" if self._tracker else "this robot has no map yet")
 
     def read(self, names, tries=READ_TRIES):
         keys = [PROPERTIES[n] for n in names]
@@ -248,7 +252,7 @@ class Roidmi:
             return self._send("start", [WHOLE_HOME, ""])
         if mode not in ("rooms", "area", "spot"):
             raise errors.bad_request("mode is auto, rooms, area or spot")
-        found = self._map(cleaning=True)
+        found = self._map()
         mid = int(found["map"])
         if mode == "rooms":
             task, info = ROOMS_TASK, {"mapId": mid, "segmentId": _rooms(request.get("rooms"), found)}
@@ -258,8 +262,6 @@ class Roidmi:
             task, info = SPOT_TASK, {"MapId": mid, "ExtraAreas": _extra(SPOT, _spot(request.get("spot_mm")))}
         if not self._map_cleaning:
             raise errors.refused(f"{mode} cleaning is off until its first live try; ROIDMI_MAP_CLEANING turns it on")
-        if self._tracker and self._tracker.latest()[1] is None:
-            raise errors.refused(f"{mode} cleaning waits until the tracker gives the robot's map id")
         with self._gate.rest():
             return self._send("start", [task, _clean_info(info)])
 
