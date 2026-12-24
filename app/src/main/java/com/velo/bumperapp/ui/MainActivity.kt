@@ -109,6 +109,7 @@ internal fun App(session: Session) {
   val device = state.device
   val tabs = Tab.entries.filter { it != Tab.MAP || device?.can(Device.MAP) == true }
   val shown = tab.takeIf { it in tabs } ?: Tab.HOME
+  LaunchedEffect(state.device?.did) { tab = shown }
   fun back() = AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME)
   BackHandler(enabled = back() != null) {
     when (back() ?: return@BackHandler) {
@@ -128,10 +129,8 @@ internal fun App(session: Session) {
                     state.devices,
                     enabled = !state.zonesSaving && state.schedulesSaving.isEmpty(),
                     onOpen = session::refreshRobots,
-                ) {
-                  if (shown == Tab.MAP && !it.can(Device.MAP)) tab = Tab.HOME
-                  session.select(it)
-                }
+                    onPick = session::select,
+                )
               } else {
                 Text(
                     device?.label

@@ -314,7 +314,7 @@ class Session(
                 }
               }
             } catch (e: BumperException) {
-              if (unpaired(e.reason) || !stillShown()) return@launch
+              if (unpaired(e.reason) || !stillRunning()) return@launch
               _state.update { it.copy(statusError = e.reason) }
             }
             delay(POLL_MILLIS)
@@ -353,11 +353,11 @@ class Session(
       } catch (e: CancellationException) {
         throw e
       } catch (e: BumperException) {
-        if (!unpaired(e.reason) && stillShown()) mapFailed(e.reason)
+        if (!unpaired(e.reason) && stillRunning()) mapFailed(e.reason)
       } catch (e: RuntimeException) {
-        if (stillShown()) mapFailed(BumperException.Reason.BadResponse(e.toString()))
+        if (stillRunning()) mapFailed(BumperException.Reason.BadResponse(e.toString()))
       } finally {
-        if (stillShown()) _state.update { it.copy(mapLoading = false) }
+        if (stillRunning()) _state.update { it.copy(mapLoading = false) }
       }
     }
   }
@@ -420,13 +420,13 @@ class Session(
         if (failure != mapChanged) readBackZones(robot, draft.mid)
         outcome = failure ?: Message.Done(R.string.done_zones_saved)
       } finally {
-        if (this@Session.robot === robot) {
+        if (shows(robot)) {
           _state.update {
             it.copy(zonesSaving = false, zoneDraft = null, message = outcome ?: it.message)
           }
         }
       }
-      if (outcome == mapChanged && this@Session.robot === robot) loadMap(force = true)
+      if (outcome == mapChanged && shows(robot)) loadMap(force = true)
     }
   }
 
@@ -444,7 +444,7 @@ class Session(
       val read = robot.zones(mid)
       updateMapIfStillShowing(mid) { it.withZones(read.zones, read.etag) }
     } catch (e: BumperException) {
-      if (!stillShown()) return
+      if (!stillRunning()) return
       _state.update { s ->
         if (s.map?.map?.mid != mid) s else s.copy(map = null, mapError = e.reason)
       }
@@ -541,14 +541,14 @@ class Session(
         robot.write()
         written = true
       } catch (e: BumperException) {
-        if (stillShown()) fail(e.reason)
+        if (stillRunning()) fail(e.reason)
       } finally {
-        if (this@Session.robot === robot) {
+        if (shows(robot)) {
           onEnd(written)
           _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
         }
       }
-      if (this@Session.robot !== robot) return@launchForRobot
+      if (!shows(robot)) return@launchForRobot
       try {
         loadOverview()
       } catch (_: BumperException) {}
@@ -625,13 +625,15 @@ class Session(
         try {
           block()
         } catch (e: BumperException) {
-          if (!unpaired(e.reason) && stillShown()) fail(e.reason)
+          if (!unpaired(e.reason) && stillRunning()) fail(e.reason)
         } catch (e: IllegalArgumentException) {
-          if (stillShown()) fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
+          if (stillRunning()) fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
         }
       }
 
-  private suspend fun stillShown() = currentCoroutineContext().isActive
+  private suspend fun stillRunning() = currentCoroutineContext().isActive
+
+  private fun shows(robot: CleaningRobot) = this.robot === robot
 
   private fun unpaired(reason: Reason): Boolean {
     if (reason != Reason.Unauthorized || _state.value.link !is Link.Hub) return false

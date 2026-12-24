@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
@@ -232,8 +233,8 @@ class RobotSwitcherTest : AppTest() {
         .performClick()
     settle()
 
-    compose.onNodeWithText("Robot 1 · online").assertIsSelected()
-    compose.onNodeWithText("Robot 2 · offline").assertIsNotSelected()
+    compose.onNodeWithText("Robot 1, online").assertIsSelected()
+    compose.onNodeWithText("Robot 2, offline").assertIsNotSelected()
     assertThat(hub.calls.filter { it == "GET /api/v1/robots" }).hasSize(2)
   }
 
@@ -332,6 +333,26 @@ class RobotSwitcherTest : AppTest() {
             compose.onAllNodes(hasText(activity.getString(R.string.tab_map))).fetchSemanticsNodes()
         )
         .isEmpty()
+
+    switchTo("Robot 2", "Robot 1")
+
+    assertTitle("Robot 1")
+    tab(R.string.tab_home).assertIsSelected()
+  }
+
+  @Test
+  fun givenTheMap_whenARobotWithoutOneIsPickedOnTheConnectionScreen_thenHomeStaysOnTheWayBack() {
+    roidmiMap = false
+    compose.runOnUiThread { session.refreshRobots() }
+    tab(R.string.tab_map).performClick()
+    settle()
+
+    compose
+        .onNodeWithContentDescription(activity.getString(R.string.connection_change))
+        .performClick()
+    settle()
+    compose.onNodeWithText("Robot 2").performScrollTo().performClick()
+    assertTitle("Robot 2")
 
     switchTo("Robot 2", "Robot 1")
 

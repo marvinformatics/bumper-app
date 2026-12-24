@@ -23,7 +23,7 @@
     <string name="connection_offline">offline</string>
     <string name="connection_change">Change server or robot</string>
     <string name="robot_switch">Switch robot, %1$s shown</string>
-    <string name="robot_entry">%1$s · %2$s</string>
+    <string name="robot_entry">%1$s, %2$s</string>
     <string name="robot_online">online</string>
 
     <string name="activity_cleaning">Cleaning</string>
