@@ -64,6 +64,7 @@ sources:
   - owner dialog 2026-12-24 "Is almost [a late-morning hour], [the scheduled] run is long gone"
   - owner dialog 2026-12-24 "Restore and restart (Recommended)"
   - owner dialog 2026-12-24 "Run only if restored (Recommended)"
+  - owner 2026-12-24 "ok"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -526,9 +527,12 @@ Likely cause, an inference: map memory was set only in the robot's running
 settings, so a restart lost it, and the next scheduled clean began an empty
 map. Lesson: after changing a ROIDMI setting, check that it is also saved.
 
-Known gap: the robot's uploader tries once and does not retry, so an upload
-can be missed right after a restart. The restored map was sent to the
-tracker by hand once.
+The robot's uploader used to try once with no retry, so an upload could be
+missed right after a restart; the restored map was sent to the tracker by
+hand once. On the owner's "ok" (2026-12-24), the robot's uploader now
+retries failed uploads, which closes that gap, and a leftover open access on
+the robot was closed. Both were backed up first. Not yet tested across a
+robot restart.
 
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
