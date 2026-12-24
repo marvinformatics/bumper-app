@@ -635,4 +635,47 @@ class HubSessionTest {
     assertThat(state.devices.single { it.did == FakeHub.ROIDMI }.online).isFalse()
     assertThat(state.device).isSameAs(device)
   }
+
+  @Test
+  fun givenTheRobotListFailsOrIsMalformed_whenListedAgain_thenNothingChangesAndNothingIsShown() =
+      runTest {
+        val answers = listOf(FakeHub.error(503, "busy"), Answer(200, """{"robots":[{}]}"""))
+        answers.forEach { failure ->
+          val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+          var failing = false
+          val hub = FakeHub { if (it == "GET /api/v1/robots" && failing) failure else null }
+          val underTest = session(backgroundScope, store, hub)
+          underTest.start()
+          runCurrent()
+          val before = underTest.state.value
+
+          failing = true
+          underTest.refreshRobots()
+          runCurrent()
+
+          assertThat(underTest.state.value).describedAs(failure.body).isEqualTo(before)
+          assertThat(store.hub).isEqualTo(paired)
+        }
+      }
+
+  @Test
+  fun givenThePhoneWasRevoked_whenTheRobotsAreListedAgain_thenThePairingIsDropped() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    var revoked = false
+    val hub = FakeHub {
+      if (it == "GET /api/v1/robots" && revoked) Answer(401, FakeHub.example("api", "unauthorized"))
+      else null
+    }
+    val underTest = session(backgroundScope, store, hub)
+    underTest.start()
+    runCurrent()
+
+    revoked = true
+    underTest.refreshRobots()
+    runCurrent()
+
+    assertThat(store.hub).isNull()
+    assertThat(underTest.state.value.device).isNull()
+    assertThat(underTest.state.value.message).isEqualTo(Message.Done(R.string.pairing_lost))
+  }
 }

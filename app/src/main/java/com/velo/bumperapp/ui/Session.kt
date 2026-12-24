@@ -242,13 +242,15 @@ class Session(
   /** Lists the robots again, so the robot menu shows which are online now; nothing else changes. */
   fun refreshRobots() {
     val link = _state.value.link ?: return
-    launchSafely {
+    scope.launch {
       val devices =
           try {
             listed(link)
           } catch (e: BumperException) {
-            if (e.reason == Reason.Unauthorized) throw e
-            return@launchSafely
+            unpaired(e.reason)
+            return@launch
+          } catch (_: IllegalArgumentException) {
+            return@launch
           }
       _state.update { if (it.link == link && it.device != null) it.copy(devices = devices) else it }
     }
