@@ -7,6 +7,7 @@ import time
 
 import errors
 import push
+import roidmi_tracker
 from miot import UNKNOWN_OUTCOME, MiioError, NoAnswer
 from phones import _read, _write_atomically
 
@@ -150,7 +151,7 @@ def status_of(reading, now):
 class Roidmi:
     """The ROIDMI behind its miio client; every call holds the Gate."""
 
-    def __init__(self, robot_id, name, client, gate, watch, clock=time.time, configured_firmware=None, static_map=None, names=None, map_cleaning=False):
+    def __init__(self, robot_id, name, client, gate, watch, clock=time.time, configured_firmware=None, static_map=None, names=None, map_cleaning=False, tracker=None):
         self.id = robot_id
         self._name = name
         self._client = client
@@ -161,6 +162,7 @@ class Roidmi:
         self._static_map = static_map
         self._names = names
         self._map_cleaning = map_cleaning
+        self._tracker = tracker
 
     def summary(self):
         return {
@@ -169,7 +171,7 @@ class Roidmi:
             "name": self._name,
             "model": MODEL,
             "online": self._watch.online(),
-            "capabilities": MAP_CAPABILITIES if self._usable_map() else [],
+            "capabilities": (MAP_CAPABILITIES + (["trace"] if self._tracker else [])) if self._usable_map() else [],
             "map": self._map_file(),
         }
 
@@ -179,17 +181,26 @@ class Roidmi:
 
     def _usable_map(self):
         found = self._static_map.load() if self._static_map else None
-        return found if found and self._watch.memory is True and not self._remapped() else None
+        return found if found and self._watch.memory is True and not self._remapped() and not self._elsewhere(found) else None
+
+    def _elsewhere(self, found):
+        robot_map = self._tracker.latest()[1] if self._tracker else None
+        return robot_map is not None and robot_map != found["map"]
 
     def _remapped(self):
         remapped_at = self._watch.remapped_at
         return remapped_at is not None and (self._static_map.saved_at or 0) <= remapped_at
 
-    def _map(self):
+    def _map(self, cleaning=False):
         found = self._usable_map()
         if found:
             return found
-        if self._static_map and self._static_map.load():
+        loaded = self._static_map.load() if self._static_map else None
+        if loaded and self._elsewhere(loaded):
+            if cleaning:
+                raise errors.changed("map_changed")
+            raise errors.unsupported(f"the robot's map is now {self._tracker.latest()[1]}, not the map file's {loaded['map']}")
+        if loaded:
             if self._watch.memory is True:
                 raise errors.unsupported("map memory (13.5) went off and on again after the map file was saved, so the map isn't used until the file is replaced")
             raise errors.unsupported("map memory (13.5) is off on the robot, or not read yet, so the map isn't used")
@@ -237,7 +248,7 @@ class Roidmi:
             return self._send("start", [WHOLE_HOME, ""])
         if mode not in ("rooms", "area", "spot"):
             raise errors.bad_request("mode is auto, rooms, area or spot")
-        found = self._map()
+        found = self._map(cleaning=True)
         mid = int(found["map"])
         if mode == "rooms":
             task, info = ROOMS_TASK, {"mapId": mid, "segmentId": _rooms(request.get("rooms"), found)}
@@ -357,14 +368,36 @@ class Roidmi:
     def map(self):
         found = self._map()
         names = self._names.get(self.id, found["map"]) if self._names else {}
-        return {**found, "rooms": [{**room, "name": names.get(room["id"], room["name"])} for room in found["rooms"]]}
+        live = self._live()
+        rooms = [{**room, "name": names.get(room["id"], room["name"])} for room in found["rooms"]]
+        return {**found, "rooms": rooms, "robot_mm": live["robot_mm"] if live else None}
+
+    def _live(self):
+        return self._tracker.fresh()[0] if self._tracker else None
+
+    def _cadence(self, live):
+        return {"posted_at": live["posted_at"] if live else None, "cadence_s": roidmi_tracker.CADENCE_SECONDS} if self._tracker else {}
 
     def positions(self):
+        found = self._map()
+        live = self._live()
+        return {"map": found["map"], "robot_mm": live["robot_mm"] if live else None, "dock_mm": found["dock_mm"], **self._cadence(live)}
+
+    def alert_positions(self):
         found = self._map()
         return {"map": found["map"], "robot_mm": None, "dock_mm": found["dock_mm"]}
 
     def trace(self, since, trace=None):
-        raise errors.unsupported("this robot has no trace yet")
+        if not self._tracker:
+            raise errors.unsupported("this robot has no trace without the tracker")
+        self._map()
+        live = self._live()
+        if live is None:
+            return {"trace": trace if since else None, "start": since, "total": since, "points": [], **self._cadence(live)}
+        points = live["points"]
+        if since > len(points) or trace not in (None, live["trace"]):
+            since = 0
+        return {"trace": live["trace"], "start": since, "total": len(points), "points": points[since : since + roidmi_tracker.TRACE_POINTS], **self._cadence(live)}
 
     def zones(self):
         raise errors.unsupported("this robot has no zones yet")

@@ -80,7 +80,7 @@ The pushes that need the owner (`error`, `low_battery`, `not_resumed` and `gave_
 - **Snapshot.** Before an alert goes out, the hub reads the robot's position as `GET positions` does and keeps it, with the map id, the type, the code and the time, in `alerts.json` on the state volume. It keeps the newest 50 for at most a week. A position it can't read within 5 s is kept as `null`, and the push still goes out. When the alert can't be kept at all, for example on a read-only volume, the push goes out without `alert`.
 - **Push.** The push gains only `alert`, the snapshot's random id (`contract/push/error_alert.json`). The floor plan and the position never go through FCM, and no image URL is sent for Google to fetch.
 - **Phone.** The app shows the text at once. It then reads the snapshot and the robot's map over this API, draws about 4 × 4 m around the robot, and posts the same notification again, silently, with the picture and the room and square, for example `Kitchen · B10`. Squares are 1 m, with A1 at the south-west corner of the rooms. When the hub can't answer within 15 s, the position is `null`, or the map changed since, the text stays.
-- **ROIDMI.** Its alerts take the same path. Its position is always `null` today, so they stay text.
+- **ROIDMI.** Its alerts take the same path, with its position left out, as `null`, even with the tracker set, so they stay text.
 
 ### ROIDMI
 
@@ -92,12 +92,19 @@ The hub speaks miio to the ROIDMI itself, as the [ROIDMI driver](roidmi.md#miio-
 | `POST clean` | `clean_auto_request.json`, `clean_rooms_request.json`, `clean_area_request.json`, or `{"mode": "spot", "spot_mm": [x, y]}` | the status |
 | `POST pause`, `resume`, `stop`, `dock` | | the status |
 | `GET settings`, `PATCH settings` | `roidmi_settings_request.json`, only the keys that change | `roidmi_settings.json` |
-| `GET map` | | the [map model](hub.md#map-model) from the static map, `live` false |
-| `GET positions` | | the dock from the static map; `robot_mm` is null |
+| `GET map` | | the [map model](hub.md#map-model) from the static map, `live` false; `robot_mm` from the tracker |
+| `GET positions` | | `roidmi_positions.json`: the dock from the static map and the robot from the tracker, below |
+| `GET trace?since=n&trace=id` | | `roidmi_trace.json`, the path the tracker last got, paged as for the T9 |
 | `PUT rooms/{room}`, `POST room-names` | as for the T9 | the map's names, kept in the hub only |
 
-- **Static map.** The hub reads the map file once downloaded from the cloud, at `ROIDMI_MAP_FILE`, or `roidmi-map.gz` on the state volume, and reads it again when it changes. `GET /api/v1/robots` gives the ROIDMI a `map` of the file's `id` and `saved_at` (its modified time, in Unix seconds), or null without a readable file, so a stale file can be seen: the robot can't be asked which map it holds. Rooms are the map's room cells, drawn as cells 4 and up. A room's name is the hub's, or the map's own until the hub has one. The map's no-go zones are listed read-only, with `editable` false. Its deep-clean areas, and no-go kinds whose mapping isn't proven, are left out.
+- **Static map.** The hub reads the map file once downloaded from the cloud, at `ROIDMI_MAP_FILE`, or `roidmi-map.gz` on the state volume, and reads it again when it changes. `GET /api/v1/robots` gives the ROIDMI a `map` of the file's `id` and `saved_at` (its modified time, in Unix seconds), or null without a readable file, so a stale file can be seen: the robot can't be asked which map it holds, and only the tracker's uploads tell. Rooms are the map's room cells, drawn as cells 4 and up. A room's name is the hub's, or the map's own until the hub has one. The map's no-go zones are listed read-only, with `editable` false. Its deep-clean areas, and no-go kinds whose mapping isn't proven, are left out.
 - **Map memory.** The poll reads map memory (13.5). While it is off, or not read yet, the map capabilities are left out, and the map routes and map cleaning get `404` `unsupported`. The same holds after it goes from off to on, until the map file is replaced with one saved later, since the robot may have started a new map. The hub keeps that change in its state, so a restart doesn't forget it.
+- **Tracker.** With `ROIDMI_TRACKER_URL` set, the hub reads the robot's newest uploads from the LAN tracker it posts to, about every 60 s, as [roidmi.md](roidmi.md#tracker) describes. It never asks the robot.
+  - A background thread reads the tracker's listing every 20 s, with a 5 s timeout, and fetches a position or map upload only when the listing names a newer one. Requests read only what it kept, so a slow or down tracker never holds one up; the last position stays until a new one is read.
+  - `positions` and `trace` carry `posted_at`, when the robot posted the position, in Unix seconds, and `cadence_s`, 60: the robot moves on the map in steps of a minute, and the hub doesn't smooth them. A position older than 5 minutes is left out, as `null`, with no trail.
+  - The trail is the upload's path, all `connected`, with its clean's session id as `trace`. The ROIDMI lists `trace` while the tracker is set.
+  - Each map upload carries the robot's map id. When it isn't the map file's, the map capabilities are left out, the map routes get `404` `unsupported`, and map cleans get `409` `changed` with `map_changed`, with nothing sent.
+  - Alerts keep the ROIDMI's position out, so its pushes stay text.
 - **Map cleaning.** `rooms` cleans the map's rooms in the order given. `area` cleans one rectangle. `spot` cleans a 1.6 m square around the point. Each goes to action 14.1 with the map's id. Until `ROIDMI_MAP_CLEANING` is `true`, each gets `409` `refused` and nothing is sent; see [First writes](roidmi.md#first-writes).
 
 - **Values.** `fan` is `off` (mop only), `quiet`, `standard`, `max` or `max_plus`; `mode` is `sweep`, `mop` or `sweep_and_mop`; `water` is `off`, `low`, `medium`, `high` or `ultra`. `double_clean` (8.20) is `true` or `false`, or `null` while unread; with it on, the robot runs a whole-home clean as a double clean, though the hub always starts it as task 1. `mop_attached` and `firmware` are read-only.
@@ -158,6 +165,7 @@ The manifests hold no addresses, hostnames or credentials. Create these first, o
   - `bumper-ca.pem`: Bumper's CA certificate, its `ca.crt`, which holds that single certificate. Never `ca.pem`, which is a bundle, and never a `*.key` file. The broker's certificate is checked against it, but not its name;
   - `pair-user` and `pair-hash`: the pairing username and its bcrypt hash;
   - `roidmi-token`, optional: the ROIDMI's 32-hex-digit miio token. The hub never logs it.
+- Secret `hub-roidmi-tracker`, optional: `url`, the ROIDMI tracker's address as the cluster reaches it, such as `http://<tracker service>.<namespace>.svc:<port>/`. `api` gets it as `ROIDMI_TRACKER_URL`. Without it the ROIDMI has no position and no trace. The hub never logs it.
 - A TLS Secret, `tls.crt` and `tls.key`, whose certificate covers `<lan-name>`. The manifest names it `hub-tls`. The owner points it at the existing wildcard certificate's Secret, by patching the `tls` volume's `secretName` in their deploy overlay as the [example](#overlay) does, so no second certificate is issued. `lan` is the only container that mounts it, without `subPath`, so the kubelet's update on renewal reaches the container, and `lan` loads the new files at the next connection.
 - The node label `bumper-app/hub=true`, on the node that receives the LAN traffic.
 

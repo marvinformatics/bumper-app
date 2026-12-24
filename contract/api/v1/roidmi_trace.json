@@ -1,0 +1,12 @@
+{
+  "trace": "1700000100",
+  "start": 0,
+  "total": 3,
+  "points": [
+    [100, 200, true],
+    [150, 200, true],
+    [150, 250, true]
+  ],
+  "posted_at": 1766315970,
+  "cadence_s": 60
+}

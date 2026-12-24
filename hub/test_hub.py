@@ -116,6 +116,21 @@ class RunApiTest(unittest.TestCase):
         self.assertEqual(("roidmi-1", "gave_up"), (answer["robot"], answer["type"]))
 
 
+class AlertWhereTest(unittest.TestCase):
+    def test_given_a_robot_with_its_own_alert_position_when_an_alert_is_taken_then_that_is_used(self):
+        robot = mock.Mock()
+        robot.alert_positions.return_value = {"robot_mm": None}
+        underTest = hub.alert_where(lambda: {"roidmi-1": robot})
+
+        self.assertEqual(underTest("roidmi-1"), {"robot_mm": None})
+        robot.positions.assert_not_called()
+
+    def test_given_a_robot_without_one_when_an_alert_is_taken_then_its_positions(self):
+        underTest = hub.alert_where(lambda: {"roidmi-1": FakeRoidmi()})
+
+        self.assertEqual(underTest("roidmi-1")["dock_mm"], [0, 0])
+
+
 class ScriptTest(unittest.TestCase):
     def test_given_the_hubs_modules_when_packed_then_the_config_map_carries_each(self):
         here = Path(__file__).resolve().parent
