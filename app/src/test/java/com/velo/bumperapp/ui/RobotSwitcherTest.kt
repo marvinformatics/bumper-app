@@ -1,5 +1,10 @@
 package com.velo.bumperapp.ui
 
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.FakeBumper
@@ -26,6 +32,7 @@ import com.velo.bumperapp.robot.Remote
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Test
+import org.robolectric.Robolectric
 
 /** The robot menu on the top bar's title, through a fake hub with the T9 and the ROIDMI. */
 class RobotSwitcherTest : AppTest() {
@@ -86,6 +93,14 @@ class RobotSwitcherTest : AppTest() {
   }
 
   private fun tab(id: Int) = compose.onNodeWithText(activity.getString(id))
+
+  private fun showSaving(session: Session, registry: SaveableStateRegistry) {
+    activity.setContent {}
+    activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+    activity.setContent {
+      CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { App(session) }
+    }
+  }
 
   private fun assertTitle(name: String) {
     settle()
@@ -232,8 +247,8 @@ class RobotSwitcherTest : AppTest() {
         .performClick()
     settle()
 
-    compose.onNodeWithText("Robot 1 · online").assertIsSelected()
-    compose.onNodeWithText("Robot 2 · offline").assertIsNotSelected()
+    compose.onNodeWithText("Robot 1, online").assertIsSelected()
+    compose.onNodeWithText("Robot 2, offline").assertIsNotSelected()
     assertThat(hub.calls.filter { it == "GET /api/v1/robots" }).hasSize(2)
   }
 
@@ -337,6 +352,45 @@ class RobotSwitcherTest : AppTest() {
 
     assertTitle("Robot 1")
     tab(R.string.tab_home).assertIsSelected()
+  }
+
+  @Test
+  fun givenTheMap_whenARobotWithoutOneIsPickedOnTheConnectionScreen_thenHomeStaysOnTheWayBack() {
+    roidmiMap = false
+    compose.runOnUiThread { session.refreshRobots() }
+    tab(R.string.tab_map).performClick()
+    settle()
+
+    compose
+        .onNodeWithContentDescription(activity.getString(R.string.connection_change))
+        .performClick()
+    settle()
+    compose.onNodeWithText("Robot 2").performScrollTo().performClick()
+    assertTitle("Robot 2")
+
+    switchTo("Robot 2", "Robot 1")
+
+    assertTitle("Robot 1")
+    tab(R.string.tab_home).assertIsSelected()
+  }
+
+  @Test
+  fun givenTheMap_whenTheAppIsRestoredBeforeTheRobotIsListed_thenTheMapComesBack() {
+    val saving = SaveableStateRegistry(null) { true }
+    showSaving(session, saving)
+    tab(R.string.tab_map).performClick()
+    assertShown(R.string.map_hint_rooms)
+
+    val restored = newSession()
+    showSaving(
+        restored,
+        SaveableStateRegistry(compose.runOnUiThread { saving.performSave() }) { true },
+    )
+    settle()
+    compose.runOnUiThread { restored.start() }
+
+    assertShown(R.string.map_hint_rooms)
+    tab(R.string.tab_map).assertIsSelected()
   }
 
   @Test
