@@ -8,6 +8,7 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/27
   - https://github.com/marvinformatics/bumper-app/pull/28
   - owner 2026-12-24 "On error I would like a notification, with map so I can help the robot. Roidmi just errored on me"
+  - owner dialog 2026-12-24 "Yes, change it (Recommended)"
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -72,10 +73,17 @@ a token. The phone side ships with [rc.3](rc3-with-roidmi.md)
 ([master plan](../plan/master-plan.md)).
 
 ROIDMI error pushes, 2026-12-24: the hub saw two ROIDMI errors that day and
-sent no push, because ROIDMI pushes were off. They are being turned on in the
-owner's cluster, text at first; not yet confirmed. They carry no map picture
-yet: the hub gives no robot position for ROIDMI alerts, and the app draws the
-picture only with one. A fresh position at error time is still open: the
-robot rewrote its position at the end of the job, with no position upload
-seen during it. So the ROIDMI's live position and trail during a clean are
-not confirmed either. Auto-resume stays off.
+sent no push, because ROIDMI pushes were off. They are now on in the running
+hub, text only for now; no real ROIDMI push has been seen on the phone yet.
+They carry no map picture yet: the hub gives no robot position for ROIDMI
+alerts, and the app draws the picture only with one. The robot uploads its
+position only when a job ends, so the ROIDMI's live position and trail
+during a clean are not confirmed either. Auto-resume stays off.
+
+The fresh position at error time now has a chosen source, the robot's own
+log, which records its position as it drives. Dialog 2026-12-24, "Robot
+script": after the ROIDMI stopped with a fault near the dock, the question
+asked to change the robot's upload script to also send the last logged
+position every few seconds while it moves, keeping a backup, with the
+tracker service unchanged. Answer: "Yes, change it (Recommended)". The
+hub side and the script are being built; neither is deployed or installed.

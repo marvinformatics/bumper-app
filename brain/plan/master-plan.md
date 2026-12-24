@@ -88,7 +88,7 @@ only API, installed on the phone through Obtainium
 | Hub step 8: ROIDMI no-go zones and walls ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
 | Hub step 9: ROIDMI schedules, do-not-disturb, consumables and settings ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
 | Hub step 10: a ROIDMI cleaning log kept by the hub ([decision](../decisions/roidmi-feasibility.md)) | waiting for the ROIDMI live tests | |
-| ROIDMI EVE in the app, through the hub: in steps, basic first: status, start, pause, dock, fan and mode, pushes (finished, stuck) and the T9's auto-resume rule; then room, zone and spot cleaning on the static map, no-go zones and walls, room rename, schedule editing, do-not-disturb, consumables and a cleaning log kept by the hub; fully local, no cloud login; its map and live position shown in the app like the T9, from the local tracker (owner 2026-12-24, "cool, I want to see roidmi on bumper-app too", replacing the app view of "Tudo local, sem mapa"); error pushes with the map picture (owner 2026-12-24, "On error I would like a notification, with map so I can help the robot"); ROIDMI pushes being turned on, text at first, not yet confirmed; no map picture yet, since the hub gives no robot position for ROIDMI alerts; a fresh position at error time is open, no position upload was seen during a job; the static map with room, area and spot cleaning has its driver fix deployed (#29, `644d76e`); the robot's old map was lost and restored 2026-12-24, and the hub has read it from the robot's own uploads; #31, deployed 2026-12-24, reads the robot's own uploads instead; map cleaning on since 2026-12-23 (owner's word) | in progress through the hub steps above; built and verified before the internet block | |
+| ROIDMI EVE in the app, through the hub: in steps, basic first: status, start, pause, dock, fan and mode, pushes (finished, stuck) and the T9's auto-resume rule; then room, zone and spot cleaning on the static map, no-go zones and walls, room rename, schedule editing, do-not-disturb, consumables and a cleaning log kept by the hub; fully local, no cloud login; its map and live position shown in the app like the T9, from the local tracker (owner 2026-12-24, "cool, I want to see roidmi on bumper-app too", replacing the app view of "Tudo local, sem mapa"); error pushes with the map picture (owner 2026-12-24, "On error I would like a notification, with map so I can help the robot"); ROIDMI pushes on in the running hub, text only for now, no real ROIDMI push seen on the phone yet; no map picture yet, since the hub gives no robot position for ROIDMI alerts; the robot uploads its position only when a job ends; the fresh position at error time will come from the robot's own log, sent every few seconds while it moves, on the owner's "Yes, change it (Recommended)" 2026-12-24, the robot's script backed up first and the tracker service unchanged; the hub side and the script are being built, neither deployed nor installed; the static map with room, area and spot cleaning has its driver fix deployed (#29, `644d76e`); the robot's old map was lost and restored 2026-12-24, and the hub has read it from the robot's own uploads; #31, deployed 2026-12-24, reads the robot's own uploads instead; map cleaning on since 2026-12-23 (owner's word) | in progress through the hub steps above; built and verified before the internet block | |
 | Hub step 11, the lockdown trial: cut the ROIDMI EVE off the internet with REJECT rules, letting only NTP (UDP 123) out, after a 24-hour trial covering a scheduled run and a power cycle; Mi Home, the live map, history and event pushes stop working, the schedules on the robot keep running | planned, after steps 8 to 10 and only once local control is proven (manager calls) | |
 | Integration tests against a fake Bumper server ([decision](../decisions/integration-tests.md)) | planned, after the no-go editor and the four gap rows above | |
 | Docs site ([decision](../decisions/docs-site.md)) | started: `docs/` pages exist, no Jekyll site or Pages deploy yet | [#3](https://github.com/marvinformatics/bumper-app/pull/3) |
@@ -97,11 +97,12 @@ only API, installed on the phone through Obtainium
 ## Next
 
 1. The owner installs rc.4.
-2. ROIDMI error pushes on, then with the map picture, which needs a fresh
-   robot position at error time
+2. ROIDMI error pushes with the map picture: pushes are on, text only; the
+   hub side and the robot's script, sending its last logged position while
+   it moves, are being built
    ([alerts](../decisions/robot-location-in-alerts.md)).
 3. The ROIDMI's live position and trail seen in the app during a real clean;
-   not confirmed, no position upload was seen during a job.
+   not confirmed, the robot uploads its position only when a job ends.
 4. Hub step 5: remove the app's direct Bumper path
    ([hub](../decisions/single-gateway.md)).
 
