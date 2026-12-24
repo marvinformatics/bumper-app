@@ -7,6 +7,7 @@ sources:
   - owner dialog 2026-12-23 "Sim, adicionar, mas o mais importante, eh quando houver qualquer notificacao de robo preso ou qualquer coisa q eu precise interferir, que a notificacao inclua a imagem de onde estah o robo, pra ficar facil de encontrar"
   - https://github.com/marvinformatics/bumper-app/pull/27
   - https://github.com/marvinformatics/bumper-app/pull/28
+  - https://github.com/marvinformatics/bumper-app/pull/35
   - owner 2026-12-24 "On error I would like a notification, with map so I can help the robot. Roidmi just errored on me"
   - owner dialog 2026-12-24 "Yes, change it (Recommended)"
 ---
@@ -85,5 +86,15 @@ log, which records its position as it drives. Dialog 2026-12-24, "Robot
 script": after the ROIDMI stopped with a fault near the dock, the question
 asked to change the robot's upload script to also send the last logged
 position every few seconds while it moves, keeping a backup, with the
-tracker service unchanged. Answer: "Yes, change it (Recommended)". The
-hub side and the script are being built; neither is deployed or installed.
+tracker service unchanged. Answer: "Yes, change it (Recommended)".
+
+The hub side merged as `265362d`
+([#35](https://github.com/marvinformatics/bumper-app/pull/35)) after an
+approving review and green CI, and is live on the hub. It takes the live
+position from the robot's upload script and puts it in an error alert only
+if it is the newest one and at most 2 minutes old; otherwise the push goes
+out without a picture. The robot's upload script now also sends its last
+logged position while it moves; it is installed on the robot, with a backup
+kept. The app needs no change. Not confirmed yet: a live position arriving
+during a real clean, how often the log writes one while cleaning, and a
+real ROIDMI error push with the picture on the phone.
