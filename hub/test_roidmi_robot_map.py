@@ -1,4 +1,5 @@
 import base64
+import gzip
 import io
 import json
 import struct
@@ -100,6 +101,13 @@ class DecodeTest(unittest.TestCase):
                 self.assertIn("rooms are left out", logs.output[0])
         self.assertIn(f"larger than {roidmi_robot_map.CELL_LIMIT} cells", logs.output[0])
 
+    def test_given_broken_area_settings_when_decoded_then_the_grid_is_kept_without_rooms_and_zones(self):
+        for why, areas in {"not json": b"{", "nan": b'{"value": NaN}'}.items():
+            with self.subTest(why=why), self.assertLogs("hub.roidmi", "INFO") as logs:
+                underTest = roidmi_robot_map.decode_upload(upload({**members(), "LastRecord/AreaSetting": areas}))
+                self.assertEqual((underTest["rooms"], underTest["zones"], cells(underTest)), ([], [], [2, 1, 1, 1, 1, 1, 1, 2]))
+                self.assertIn("rooms and zones are left out", logs.output[0])
+
     def test_given_no_listed_rooms_when_decoded_then_room_cells_are_floor(self):
         areas = json.dumps({**AREAS, "autoAreaValue": []}).encode()
 
@@ -155,8 +163,6 @@ class RefusedTest(unittest.TestCase):
             "too many cells": upload({"LastRecord/Grid.map": grid_map(width=roidmi_robot_map.CELL_LIMIT, height=2)}),
             "no width": upload({"LastRecord/Grid.map": grid_map(width=0)}),
             "cells cut": upload({"LastRecord/Grid.map": grid_map(width=7)}),
-            "areas not json": upload({**members(), "LastRecord/AreaSetting": b"{"}),
-            "areas with nan": upload({**members(), "LastRecord/AreaSetting": b'{"value": NaN}'}),
         }
         for why, data in cases.items():
             with self.subTest(why=why):
@@ -171,6 +177,15 @@ class RefusedTest(unittest.TestCase):
             archive.addfile(folder)
 
         self.assertIn("no LastRecord/Grid.map", self.refused(out.getvalue()))
+
+    def test_given_an_upload_inflating_past_the_limit_when_decoded_then_refused_before_the_tar_is_read(self):
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w|", format=tarfile.PAX_FORMAT) as archive:
+            info = tarfile.TarInfo("LastRecord/Grid.map")
+            info.pax_headers = {"comment": "x" * roidmi_robot_map.INFLATE_LIMIT}
+            archive.addfile(info)
+
+        self.assertIn("larger than", self.refused(gzip.compress(out.getvalue())))
 
     def test_given_a_member_over_its_limit_when_decoded_then_refused(self):
         large = bytes(roidmi_robot_map.LIMITS["LastRecord/Charger"] + 1)

@@ -7,6 +7,7 @@ import logging
 import math
 import struct
 import tarfile
+import zlib
 
 from ecovacs_map import zones_etag
 from roidmi_map import FIRST_ROOM, FLOOR, ORIGIN_LIMIT_M, ROOM_IDS, UNKNOWN, WALL, MapError, _constant, _int, _list, _number, _zones
@@ -20,6 +21,7 @@ DOCK = "LastRecord/Charger"
 LIMITS = {GRID: 8 << 20, ROOMS: 4 << 20, AREAS: 1 << 20, DOCK: 64}
 MEMBERS = 64
 SKIP_LIMIT = 16 << 20
+INFLATE_LIMIT = sum(LIMITS.values()) + SKIP_LIMIT + (MEMBERS << 10)
 CELL_LIMIT = 4 << 20
 GRID_MARK = b"This is GridMap2D!"
 MARK_WITHIN = 4096
@@ -58,7 +60,7 @@ def lz4_block(block, size):
         match += 4
         if not 0 < offset <= len(out) or len(out) + match > size:
             raise MapError("the map's compressed cells point outside them")
-        run = out[-offset:][:match]
+        run = out[len(out) - offset : len(out) - offset + match]
         out += (run * (match // len(run) + 1))[:match]
     if len(out) != size:
         raise MapError(f"the map's compressed cells give {len(out)} cells, not {size}")
@@ -105,10 +107,21 @@ def _dock(data):
     return [round(x * 1000), round(y * 1000)]
 
 
+def _inflate(data):
+    try:
+        inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        raw = inflater.decompress(data, INFLATE_LIMIT)
+    except zlib.error as e:
+        raise MapError(f"the map upload isn't gzip: {e}") from e
+    if not inflater.eof:
+        raise MapError(f"the map upload is cut off or larger than {INFLATE_LIMIT} bytes inflated")
+    return raw
+
+
 def _members(data):
     found, skipped = {}, 0
     try:
-        with tarfile.open(fileobj=io.BytesIO(data), mode="r|gz") as archive:
+        with tarfile.open(fileobj=io.BytesIO(_inflate(data)), mode="r|") as archive:
             for _ in range(MEMBERS):
                 member = archive.next() if len(found) < len(LIMITS) else None
                 if member is None:
@@ -153,7 +166,11 @@ def decode_upload(data):
 def _decode(data):
     found = _members(data)
     mid, frame, grid = _grid(found[GRID])
-    areas = _areas(found.get(AREAS))
+    try:
+        areas = _areas(found.get(AREAS))
+    except MapError as e:
+        log.info("the map upload's rooms and zones are left out: %s", e)
+        areas = {}
     listed = {}
     for area in _list(areas.get("autoAreaValue")):
         room = _int(area.get("id")) if isinstance(area, dict) else None
