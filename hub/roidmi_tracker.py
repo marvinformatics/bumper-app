@@ -39,7 +39,7 @@ POSE_TAG = POSE_KIND + b"1 "
 POSE_LIMIT = 96
 POSE_NUMBER = re.compile(rb"-?[0-9]{1,4}(\.[0-9]{1,6})?")
 HEADING_LIMIT = 7
-ALERT_POSE_SECONDS = 120
+ALERT_POSE_SECONDS = 180
 ALERT_READ_SECONDS = 3
 
 
@@ -226,8 +226,11 @@ class Tracker:
                 self._pose, self._pos_name = pos, name
             return True
         with self._lock:
-            self._pose = None
             old = self._pos
+            if old is not None and all(old[k] == pos[k] for k in ("session", "robot_mm", "points")):
+                self._pos_name = name
+                return True
+            self._pose = None
             if old is None or old["session"] != pos["session"]:
                 self._generation = 0
             elif pos["points"][: len(old["points"])] != old["points"]:

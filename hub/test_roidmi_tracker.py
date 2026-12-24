@@ -336,7 +336,48 @@ class TrackerTest(unittest.TestCase):
 
         self.assertIsNone(self.underTest.alert_pose())
 
-    def test_given_a_live_pose_when_an_alert_comes_then_it_counts_for_two_minutes(self):
+    def test_given_poses_in_bursts_when_the_last_path_and_pos_is_posted_again_mid_job_then_the_map_and_the_alert_keep_the_pose(self):
+        self.underTest.refresh()
+        trail = self.underTest.latest()[0]
+        for at, x_m in ((NOW + 4, 0.2), (NOW + 9, 0.5), (NOW + 15, 0.9)):
+            self.fake.post(at, pos=live_pose(x_m=x_m, y_m=1.3))
+            self.underTest.refresh()
+        self.fake.post(NOW + 70, pos=path_and_pos())
+        self.underTest.refresh()
+        self.now = NOW + 15 + 150
+
+        self.assertEqual(self.underTest.alert_pose(), [900, 1300])
+        self.assertEqual(self.underTest.where(), {"robot_mm": [900, 1300], "posted_at": NOW + 15})
+        self.assertEqual(self.underTest.latest()[0], trail)
+
+    def test_given_a_live_pose_when_a_different_path_and_pos_follows_then_the_job_ended_and_the_pose_is_dropped(self):
+        self.underTest.refresh()
+        cases = {
+            "a new session": path_and_pos(session=SESSION + 1),
+            "the same session, its path grown": path_and_pos(points=POINTS + [[-800, -1850]]),
+            "the same session, another position": path_and_pos(x_m=-0.75),
+        }
+        for i, (why, ended) in enumerate(cases.items()):
+            with self.subTest(why=why):
+                self.fake.post(NOW + 10 * i + 1, pos=live_pose(x_m=0.6, y_m=1.1))
+                self.underTest.refresh()
+                self.fake.post(NOW + 10 * i + 5, pos=ended)
+                self.underTest.refresh()
+                self.now = NOW + 10 * i + 6
+
+                self.assertIsNone(self.underTest.alert_pose())
+                self.assertEqual(self.underTest.where()["posted_at"], NOW + 10 * i + 5)
+
+    def test_given_a_hub_restart_mid_job_when_a_path_and_pos_comes_before_any_other_then_it_still_ends_the_job(self):
+        self.fake.post(NOW, pos=live_pose(x_m=0.6, y_m=1.1))
+        self.underTest.refresh()
+        self.fake.post(NOW + 60, pos=path_and_pos())
+        self.underTest.refresh()
+        self.now = NOW + 61
+
+        self.assertIsNone(self.underTest.alert_pose())
+
+    def test_given_a_live_pose_when_an_alert_comes_then_it_counts_for_three_minutes(self):
         self.fake.post(NOW, pos=live_pose())
         for age, robot in ((roidmi_tracker.ALERT_POSE_SECONDS, [-400, -1200]), (roidmi_tracker.ALERT_POSE_SECONDS + 1, None)):
             with self.subTest(age=age):

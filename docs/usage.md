@@ -61,7 +61,7 @@ After an error the watcher waits five minutes and resumes the job, at most twice
 
 Each push names its robot. Each robot's jobs have their own notifications, under the robot's name once the app has listed the robots. Error texts are Ecovacs ones; a ROIDMI error shows its code.
 
-With the hub paired, a notification that needs you (stuck, low battery, not resumed, still stuck) then shows a picture of the map around the robot, about 4 × 4 m, with the robot ringed in red, and names its room and its 1 m square, such as `Kitchen · B10`. Squares count from A1 at the south-west corner of the rooms, letters going east and numbers going north. The picture comes from the hub, never through the push service. Without the hub in 15 s the notification stays text. The ROIDMI's picture needs its live pose from the last 2 minutes, which the robot posts while it moves; without one, its notification stays text too.
+With the hub paired, a notification that needs you (stuck, low battery, not resumed, still stuck) then shows a picture of the map around the robot, about 4 × 4 m, with the robot ringed in red, and names its room and its 1 m square, such as `Kitchen · B10`. Squares count from A1 at the south-west corner of the rooms, letters going east and numbers going north. The picture comes from the hub, never through the push service. Without the hub in 15 s the notification stays text. The ROIDMI's picture needs its live pose from the last 3 minutes, which the robot posts while it moves; without one, its notification stays text too. The robot logs its pose only now and then, so the picture can show where it was up to 3 minutes before.
 
 ## Settings
 
