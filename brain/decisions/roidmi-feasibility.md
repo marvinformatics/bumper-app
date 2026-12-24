@@ -1,7 +1,7 @@
 ---
 type: decision
 title: The ROIDMI EVE joins the app through the hub, then is cut off the internet
-updated: 2026-12-23
+updated: 2026-12-24
 sources:
   - owner 2026-12-21 "Can you add my other vacuum cleaner to bumper?"
   - owner dialog 2026-12-21 "Feasibility check first (Recommended)"
@@ -50,6 +50,10 @@ sources:
   - owner dialog 2026-12-23 "Finish desk checks, then a harmless test (Recommended)"
   - owner dialog 2026-12-23 "Run the safe test (Recommended)"
   - owner dialog 2026-12-23 "Plan it first, show me (Recommended)"
+  - owner 2026-12-24 "not sure, manufacturer updated my robot. Every 60s"
+  - owner 2026-12-24 "yes, make that configurable as a secret, probably safer to use an dns entry just for this service, if you setup one for me, I can update the robot using the app"
+  - owner dialog 2026-12-24 "yes", a local-only DNS name for the tracker
+  - owner dialog 2026-12-24 "yes", a read-only device-info check first
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -417,7 +421,28 @@ identity and settings and back up its voice, leaving the robot as it was):
 "Plan it first, show me (Recommended)". The plan is being written privately,
 outside the repo, for the owner to review before anything runs.
 
-## Mi Home emulator experiment
+## Local tracker
+
+2026-12-24: the owner pasted a note on a receiver: a tracker service in the
+owner's cluster takes map and position uploads from the robot, on the local
+network only. The robot keeps its live copy in memory only. The owner says
+the manufacturer gave full access.
+
+- Asked which firmware sends the uploads and how often: "not sure,
+  manufacturer updated my robot. Every 60s".
+- Asked to keep the address out of the public repo: "yes, make that
+  configurable as a secret, probably safer to use an dns entry just for this
+  service, if you setup one for me, I can update the robot using the app".
+- In the dialog the owner said "yes" to a DNS name for the tracker alone,
+  answering on the local network only, with no public DNS record, and "yes"
+  to a read-only device-info check first.
+
+So:
+
+- The tracker's address is a secret, set out-of-band, never in the repo.
+- The tracker gets its own DNS name, local only; the owner points the robot
+  at it from the app.
+- A read-only device-info check runs first.
 
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
