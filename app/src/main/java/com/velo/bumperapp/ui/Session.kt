@@ -314,7 +314,7 @@ class Session(
                 }
               }
             } catch (e: BumperException) {
-              if (unpaired(e.reason)) return@launch
+              if (unpaired(e.reason) || !stillShown()) return@launch
               _state.update { it.copy(statusError = e.reason) }
             }
             delay(POLL_MILLIS)
@@ -357,7 +357,7 @@ class Session(
       } catch (e: RuntimeException) {
         if (stillShown()) mapFailed(BumperException.Reason.BadResponse(e.toString()))
       } finally {
-        if (currentCoroutineContext().isActive) _state.update { it.copy(mapLoading = false) }
+        if (stillShown()) _state.update { it.copy(mapLoading = false) }
       }
     }
   }
@@ -627,7 +627,7 @@ class Session(
         } catch (e: BumperException) {
           if (!unpaired(e.reason) && stillShown()) fail(e.reason)
         } catch (e: IllegalArgumentException) {
-          fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
+          if (stillShown()) fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
         }
       }
 

@@ -626,6 +626,36 @@ class HubSessionTest {
   }
 
   @Test
+  fun givenAStatusPollThatFailsAfterASwitch_whenItEnds_thenTheNewRobotHasNoStatusError() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    lateinit var underTest: Session
+    var armed = false
+    val hub = FakeHub {
+      when {
+        armed && it == "GET /api/v1/robots/did-1/status" -> {
+          armed = false
+          underTest.select(underTest.state.value.devices.single { d -> d.did == FakeHub.ROIDMI })
+          underTest.setForeground(false)
+          FakeHub.error(503, "busy")
+        }
+        it == "GET /api/v1/robots/r-1/status" -> FakeHub.error(502, "unreachable")
+        else -> null
+      }
+    }
+    underTest = session(backgroundScope, store, hub)
+    underTest.start()
+    runCurrent()
+
+    armed = true
+    underTest.setForeground(true)
+    runCurrent()
+
+    assertThat(armed).isFalse()
+    assertThat(underTest.state.value.device?.did).isEqualTo(FakeHub.ROIDMI)
+    assertThat(underTest.state.value.statusError).isNull()
+  }
+
+  @Test
   fun givenAMapThatFailsToDrawAfterASwitch_whenItEnds_thenTheNewRobotShowsNoError() = runTest {
     val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
     lateinit var underTest: Session
