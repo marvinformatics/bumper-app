@@ -75,11 +75,11 @@ a token. The phone side ships with [rc.3](rc3-with-roidmi.md)
 
 ROIDMI error pushes, 2026-12-24: the hub saw two ROIDMI errors that day and
 sent no push, because ROIDMI pushes were off. They are now on in the running
-hub, text only for now; no real ROIDMI push has been seen on the phone yet.
-They carry no map picture yet: the hub gives no robot position for ROIDMI
-alerts, and the app draws the picture only with one. The robot uploads its
-position only when a job ends, so the ROIDMI's live position and trail
-during a clean are not confirmed either. Auto-resume stays off.
+hub; no real ROIDMI push has been seen on the phone yet. The app draws the
+picture only with a robot position. Until #35 below, the hub gave none for
+ROIDMI alerts and the robot uploaded its position only when a job ended, so
+the ROIDMI's live position and trail during a clean are not confirmed
+either. Auto-resume stays off.
 
 The fresh position at error time now has a chosen source, the robot's own
 log, which records its position as it drives. Dialog 2026-12-24, "Robot
