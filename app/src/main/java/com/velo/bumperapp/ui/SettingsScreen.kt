@@ -389,9 +389,11 @@ private fun AppSection(link: Link?) {
         is Link.Bumper -> R.string.settings_via_bumper to link.server.url
         null -> return
       }
+  val host = runCatching { URI(url).host }.getOrNull()
+  if (host.isNullOrBlank()) return
   ListItem(
       headlineContent = { Text(stringResource(via)) },
-      supportingContent = { Text(runCatching { URI(url).host }.getOrNull().orEmpty()) },
+      supportingContent = { Text(host) },
   )
 }
 
