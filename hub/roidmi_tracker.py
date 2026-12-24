@@ -39,7 +39,7 @@ POSE_TAG = POSE_KIND + b"1 "
 POSE_LIMIT = 96
 POSE_NUMBER = re.compile(rb"-?[0-9]{1,4}(\.[0-9]{1,6})?")
 HEADING_LIMIT = 7
-ALERT_POSE_SECONDS = 180
+ALERT_POSE_SECONDS = 120
 ALERT_READ_SECONDS = 3
 
 
@@ -51,10 +51,10 @@ def decode_pose(data):
     if len(data) > POSE_LIMIT or not data.startswith(POSE_TAG) or not data.endswith(b"\n"):
         raise TrackerError("the live pose isn't one roidmi-pose 1 line")
     fields = data[len(POSE_TAG) : -1].split(b" ")
-    if len(fields) != 3 or not all(POSE_NUMBER.fullmatch(f) for f in fields):
-        raise TrackerError("the live pose doesn't hold x, y and heading")
-    x, y, heading = map(float, fields)
-    if max(abs(x), abs(y)) * 1000 > COORDINATE_LIMIT_MM or abs(heading) > HEADING_LIMIT:
+    if len(fields) not in (2, 3) or not all(POSE_NUMBER.fullmatch(f) for f in fields):
+        raise TrackerError("the live pose doesn't hold x, y and maybe a heading")
+    x, y, *heading = map(float, fields)
+    if max(abs(x), abs(y)) * 1000 > COORDINATE_LIMIT_MM or any(abs(h) > HEADING_LIMIT for h in heading):
         raise TrackerError("the live pose is out of range")
     return {"robot_mm": [round(x * 1000), round(y * 1000)]}
 

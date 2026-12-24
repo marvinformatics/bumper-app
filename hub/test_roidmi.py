@@ -1316,11 +1316,11 @@ class AlertPositionTest(unittest.TestCase):
 
         self.assertEqual(self.error_push()["robot_mm"], [-300, -1100])
 
-    def test_given_a_pose_burst_then_the_old_path_posted_again_mid_job_when_the_error_comes_150_s_later_then_the_alert_has_the_pose(self):
-        for at, x_m in ((NOW - 162, -0.5), (NOW - 156, -0.45), (NOW - 150, -0.4)):
-            self.fake.post(at, pos=live_pose(x_m=x_m, y_m=-1.2))
+    def test_given_a_pose_burst_then_the_old_path_posted_again_mid_job_when_the_error_comes_45_s_later_then_the_alert_has_the_pose(self):
+        for at, pose in ((NOW - 55, live_pose(x_m=-0.5, y_m=-1.2)), (NOW - 50, live_pose(x_m=-0.45, y_m=-1.2)), (NOW - 45, b"roidmi-pose 1 -0.4 -1.2\n")):
+            self.fake.post(at, pos=pose)
             self.tracker.refresh()
-        self.fake.post(NOW - 90, pos=path_and_pos())
+        self.fake.post(NOW - 20, pos=path_and_pos())
 
         self.assertEqual(self.error_push()["robot_mm"], [-400, -1200])
 
