@@ -7,6 +7,7 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/32
   - https://github.com/marvinformatics/bumper-app/pull/33
   - https://github.com/marvinformatics/bumper-app/pull/34
+  - https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.4
 ---
 
 # Pre-release v0.1.0-rc.4 with the robot switch and the App section in Settings
@@ -45,5 +46,8 @@ is now decided.
 Merged in [#32](https://github.com/marvinformatics/bumper-app/pull/32)
 (`e063f28`), [#33](https://github.com/marvinformatics/bumper-app/pull/33)
 (`df2571c`) and [#34](https://github.com/marvinformatics/bumper-app/pull/34)
-(`32ba8ce`). Approved for publishing 2026-12-24; publishing in progress, not
-yet confirmed ([master plan](../plan/master-plan.md)).
+(`32ba8ce`). Published 2026-12-24 on the owner's word as the
+[pre-release `v0.1.0-rc.4`](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.4):
+tag at `32ba8ce`, versionCode 10004, signed with the same EC certificate as
+rc.1 to rc.3. Not yet confirmed installed on the owner's phone
+([master plan](../plan/master-plan.md)).

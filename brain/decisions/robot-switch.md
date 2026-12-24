@@ -45,5 +45,6 @@ follow-up `df2571c`
 ([#33](https://github.com/marvinformatics/bumper-app/pull/33)); not
 released. The small follow-up
 [#34](https://github.com/marvinformatics/bumper-app/pull/34) merged as
-`32ba8ce`. The owner approved [rc.4](rc4-robot-switch.md) 2026-12-24;
-publishing in progress ([master plan](../plan/master-plan.md)).
+`32ba8ce`. Published 2026-12-24 in the pre-release
+[rc.4](rc4-robot-switch.md), on the owner's word; not yet confirmed
+installed ([master plan](../plan/master-plan.md)).

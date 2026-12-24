@@ -218,3 +218,5 @@ Append-only. Dates are the owner's local dates.
 - Owner messages about an unrelated home device; nothing recorded.
 - Owner "ok": the robot's uploader now retries failed uploads, closing the known gap, and a leftover open access on the robot was closed; both backed up first, not yet tested across a robot restart. The "App" section in Settings stays proposed, not decided ([ROIDMI EVE](decisions/roidmi-feasibility.md#local-tracker)).
 - #34 merged as `32ba8ce`. Owner "Publish now (Recommended)" for `v0.1.0-rc.4`: the robot switch, the App section in Settings, now decided, and the return to pairing; publishing in progress ([rc.4](decisions/rc4-robot-switch.md)).
+- `v0.1.0-rc.4` published as a pre-release from `32ba8ce`, versionCode 10004, same EC certificate as rc.1 to rc.3; not yet confirmed installed. Next: the owner installs it, the ROIDMI's live position and trail during a real clean, then hub step 5 ([master plan](plan/master-plan.md#next)).
+- An unrelated casual owner message; nothing recorded.
