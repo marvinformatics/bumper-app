@@ -1,6 +1,7 @@
 package com.velo.bumperapp.ui
 
 import com.velo.bumperapp.R
+import com.velo.bumperapp.bumper.BumperException.Reason
 import com.velo.bumperapp.bumper.FakeBumper
 import com.velo.bumperapp.bumper.Robot
 import com.velo.bumperapp.map.PointMm
@@ -8,6 +9,7 @@ import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.ClockTime
+import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Server
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -136,6 +138,8 @@ class SessionTest {
   private class MapRobot {
     var mid = "mid-1"
     var writesThrow = false
+    var unauthorizedAfterWrite = false
+    private var written = false
 
     private fun offset(mid: String) = if (mid == "mid-1") 0 else 5_000
 
@@ -143,9 +147,10 @@ class SessionTest {
       val asked = data.get("mid")?.asString ?: mid
       val o = offset(asked)
       when {
+        unauthorizedAfterWrite && written -> 401 to "{}"
         name == "getCleanInfo_V2" -> FakeBumper.ok("""{"state":"clean"}""")
         name == "setMapSubSet" && writesThrow -> throw IllegalArgumentException("unexpected")
-        name == "setMapSubSet" -> FakeBumper.ok("{}")
+        name == "setMapSubSet" -> FakeBumper.ok("{}").also { written = true }
         name == "getCachedMapInfo" -> FakeBumper.ok("""{"info":[{"mid":"$mid","using":1}]}""")
         name == "getMapSubSet" && data.get("type").asString == "vw" ->
             FakeBumper.ok("""{"value":"[$o,0,$o,100,${o + 100},100,${o + 100},0]"}""")
@@ -567,6 +572,27 @@ class SessionTest {
 
     assertThat(underTest.state.value.zonesSaving).isFalse()
     assertThat(underTest.state.value.message).isInstanceOf(Message.Failure::class.java)
+  }
+
+  @Test
+  fun givenABumperLogin_whenTheZonesReadBackIsRefused_thenTheMapSaysSoAndTheLoginStays() = runTest {
+    val robot = MapRobot()
+    val network = HeldDispatcher()
+    val underTest = session(backgroundScope, robot.fake, network, drawn)
+    underTest.select(deviceA)
+    underTest.loadMap()
+    settle(network)
+    robot.unauthorizedAfterWrite = true
+
+    underTest.saveZones(underTest.draft().deleted(0))
+    settle(network)
+
+    val state = underTest.state.value
+    assertThat(state.link).isEqualTo(Link.Bumper(Server("http://bumper.test")))
+    assertThat(state.device).isEqualTo(deviceA)
+    assertThat(state.zonesSaving).isFalse()
+    assertThat(state.map).isNull()
+    assertThat(state.mapError).isEqualTo(Reason.Unauthorized)
   }
 
   private fun Session.draft() =
