@@ -60,6 +60,8 @@ sources:
   - owner dialog 2026-12-24 "Turn it back on (Recommended)"
   - owner 2026-12-24 "I would prefer you read the gz and be cloud independent"
   - https://github.com/marvinformatics/bumper-app/pull/31
+  - owner dialog 2026-12-24 "Look, read-only (Recommended)"
+  - owner dialog 2026-12-24 "Is almost [a late-morning hour], [the scheduled] run is long gone"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -488,8 +490,22 @@ the robot.
 The coding agent found that while map memory was off, the robot started a
 new map with a different id, no rooms and no zones; the id the hub read
 until now came from a stale file. [#31](https://github.com/marvinformatics/bumper-app/pull/31),
-the hub drawing the ROIDMI map from the robot's own uploads, is open and in
-review, not merged or deployed (2026-12-24).
+the hub drawing the ROIDMI map from the robot's own uploads, merged as
+`42e0ebb` and the hub was deployed 2026-12-24, with no release. The hub now
+reads the robot's own uploads; the map stays hidden until the robot's next
+upload.
+
+On 2026-12-24 the robot lost its rooms and no-go zones that morning, around
+its scheduled clean, and is on a new, empty map; private copies of the old
+map exist. Asked whether the robot's own map files may be looked at over the
+access the owner gave, read-only, changing nothing: "Look, read-only
+(Recommended)". Nothing on the robot may be changed without a further OK
+from the owner.
+
+Asked whether that day's scheduled clean ran and whether it should run the
+next day: "Is almost [a late-morning hour], [the scheduled] run is long
+gone". That does not decide whether the next scheduled clean should run; it
+stays open, for the owner.
 
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
