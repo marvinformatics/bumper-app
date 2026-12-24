@@ -109,7 +109,7 @@ internal fun App(session: Session) {
   val device = state.device
   val tabs = Tab.entries.filter { it != Tab.MAP || device?.can(Device.MAP) == true }
   val shown = tab.takeIf { it in tabs } ?: Tab.HOME
-  LaunchedEffect(state.device?.did) { tab = shown }
+  LaunchedEffect(device?.did) { if (device != null) tab = shown }
   fun back() = AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME)
   BackHandler(enabled = back() != null) {
     when (back() ?: return@BackHandler) {

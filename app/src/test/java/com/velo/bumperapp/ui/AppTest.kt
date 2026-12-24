@@ -58,20 +58,23 @@ abstract class AppTest {
         Robot(robot.client(server), device, io = work, compute = work)
       }
 
+  protected fun newSession(): Session {
+    val store = store()
+    return Session(
+        scope = scope,
+        io = work,
+        store = store,
+        remote = remote(store),
+        render = { map ->
+          map.grid.frame()?.let { MapUi(map, it, ImageBitmap(it.width, it.height)) }
+        },
+    )
+  }
+
   @Before
   fun showHome() {
     compose.registerIdlingResource(work)
-    val store = store()
-    session =
-        Session(
-            scope = scope,
-            io = work,
-            store = store,
-            remote = remote(store),
-            render = { map ->
-              map.grid.frame()?.let { MapUi(map, it, ImageBitmap(it.width, it.height)) }
-            },
-        )
+    session = newSession()
     session.start()
     activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
     activity.setContent { App(session) }
