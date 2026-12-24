@@ -6,6 +6,8 @@ sources:
   - owner 2026-12-24 "I uninstalled and installed it again. Works. Need a quick switch between boots"
   - https://github.com/marvinformatics/bumper-app/pull/32
   - https://github.com/marvinformatics/bumper-app/pull/33
+  - https://github.com/marvinformatics/bumper-app/pull/34
+  - owner dialog 2026-12-24 "Publish now (Recommended)"
 ---
 
 # A quick switch between robots in the app
@@ -28,7 +30,8 @@ fast.
 - It was built after
   [#31](https://github.com/marvinformatics/bumper-app/pull/31) and is merged
   (see Applied).
-- Shipping it needs a release, which needs the owner's word.
+- It ships in [rc.4](rc4-robot-switch.md), approved by the owner
+  2026-12-24.
 
 ## Replaced
 
@@ -40,7 +43,7 @@ Merged 2026-12-24 as `e063f28`
 ([#32](https://github.com/marvinformatics/bumper-app/pull/32)), with the
 follow-up `df2571c`
 ([#33](https://github.com/marvinformatics/bumper-app/pull/33)); not
-released. One more small PR comes first: review leftovers, a pairing fix for
-schedule writes, and an "App" section in Settings with the version and
-connection, a manager proposal the owner has not answered. Then the owner is
-asked about rc.4 ([master plan](../plan/master-plan.md)).
+released. The small follow-up
+[#34](https://github.com/marvinformatics/bumper-app/pull/34) merged as
+`32ba8ce`. The owner approved [rc.4](rc4-robot-switch.md) 2026-12-24;
+publishing in progress ([master plan](../plan/master-plan.md)).
