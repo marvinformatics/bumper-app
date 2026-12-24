@@ -65,6 +65,7 @@ sources:
   - owner dialog 2026-12-24 "Restore and restart (Recommended)"
   - owner dialog 2026-12-24 "Run only if restored (Recommended)"
   - owner 2026-12-24 "ok"
+  - owner 2026-12-24 "On error I would like a notification, with map so I can help the robot. Roidmi just errored on me"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -360,10 +361,12 @@ later.
 
 So the ROIDMI goes fully local:
 
-- Its pushes are text only, with no [map image](robot-location-in-alerts.md),
-  unless the owner says otherwise. The app view with no map and status only
-  was replaced on 2026-12-24 by the [local tracker](#local-tracker): the app
-  now shows the ROIDMI's map and live position like the T9.
+- Its pushes were text only, with no map image; since 2026-12-24 the owner
+  wants its error pushes with the
+  [map picture](robot-location-in-alerts.md). The app view with no map and
+  status only was replaced on 2026-12-24 by the
+  [local tracker](#local-tracker): the app now shows the ROIDMI's map and
+  live position like the T9.
 - No cloud-login route.
 - The [lockdown trial](../plan/master-plan.md) (hub step 11) stays on the
   plan.
@@ -459,8 +462,9 @@ So:
 
 The owner, 2026-12-24: "cool, I want to see roidmi on bumper-app too". With
 the tracker's map and position, the ROIDMI shows its map and live position
-in the app, like the T9. Its pushes stay text only unless the owner says
-otherwise. This replaces the app-view part of the 2026-12-23 choice "Tudo
+in the app, like the T9. Its error pushes carry the map picture, on the
+owner's later order the same day ([alerts](robot-location-in-alerts.md)).
+This replaces the app-view part of the 2026-12-23 choice "Tudo
 local, sem mapa"; the robot stays local, with no cloud-login route.
 
 Dialog 2026-12-24, "PR #30 (ROIDMI position and live trail on its map, from

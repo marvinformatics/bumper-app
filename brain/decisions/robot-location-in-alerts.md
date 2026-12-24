@@ -7,6 +7,7 @@ sources:
   - owner dialog 2026-12-23 "Sim, adicionar, mas o mais importante, eh quando houver qualquer notificacao de robo preso ou qualquer coisa q eu precise interferir, que a notificacao inclua a imagem de onde estah o robo, pra ficar facil de encontrar"
   - https://github.com/marvinformatics/bumper-app/pull/27
   - https://github.com/marvinformatics/bumper-app/pull/28
+  - owner 2026-12-24 "On error I would like a notification, with map so I can help the robot. Roidmi just errored on me"
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -23,6 +24,9 @@ houver qualquer notificacao de robo preso ou qualquer coisa q eu precise
 interferir, que a notificacao inclua a imagem de onde estah o robo, pra ficar
 facil de encontrar".
 
+2026-12-24: "On error I would like a notification, with map so I can help
+the robot. Roidmi just errored on me".
+
 ## Reason
 
 When the robot is stuck or needs the owner, the owner has to find it. A map
@@ -32,9 +36,10 @@ image in the push shows where to go.
 
 - First, and the priority: every push that needs the owner (stuck, error,
   anything to step in for) carries a map image showing where the robot is.
-- The T9 gets it. The ROIDMI's pushes stay text only unless the owner says
-  otherwise, even though since 2026-12-24 the app shows its map and live
-  position from the [local tracker](roidmi-feasibility.md#local-tracker).
+- Both robots get it. Since 2026-12-24 the ROIDMI sends a push on error,
+  with the map picture showing where it is, so the owner can help it. Its
+  map and position come from the
+  [local tracker](roidmi-feasibility.md#local-tracker).
 - Then the T9's live trail: the path drawn on the app's map during a clean.
   The T9 already moves on the map, its position refreshed about every 3 s.
 
@@ -43,6 +48,10 @@ image in the push shows where to go.
 The live cleaning path sat among the later
 [cleaning extras](original-app-gaps.md); the T9 trail now follows the map
 image in pushes.
+
+The owner's 2026-12-24 order replaces "The ROIDMI's pushes stay text only
+unless the owner says otherwise" and the ROIDMI's pushes being off since its
+driver was deployed.
 
 ## Applied
 
@@ -61,3 +70,12 @@ time. The hub side was deployed 2026-12-23: the T9 lists "trace", the
 endpoint returned the last job's trace in pages, and it answers 401 without
 a token. The phone side ships with [rc.3](rc3-with-roidmi.md)
 ([master plan](../plan/master-plan.md)).
+
+ROIDMI error pushes, 2026-12-24: the hub saw two ROIDMI errors that day and
+sent no push, because ROIDMI pushes were off. They are being turned on in the
+owner's cluster, text at first; not yet confirmed. They carry no map picture
+yet: the hub gives no robot position for ROIDMI alerts, and the app draws the
+picture only with one. A fresh position at error time is still open: the
+robot rewrote its position at the end of the job, with no position upload
+seen during it. So the ROIDMI's live position and trail during a clean are
+not confirmed either. Auto-resume stays off.
