@@ -1202,8 +1202,21 @@ class TrackerTest(unittest.TestCase):
             harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
         self.assertEqual((raised.exception.status, raised.exception.code, raised.exception.detail, harness.actions()), (409, "changed", "map_changed", []))
 
-    def test_given_the_tracker_without_a_map_id_yet_when_listed_then_the_map_file_is_used(self):
-        self.assertEqual(self.robot(map_id=None).driver.summary()["capabilities"], ["map", "rooms", "area", "spot", "trace"])
+    def test_given_the_tracker_without_a_map_id_yet_when_listed_then_the_map_file_is_shown_but_cleans_wait(self):
+        harness = self.robot(map_id=None, map_cleaning=True)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot", "trace"])
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+        self.assertEqual((raised.exception.code, harness.actions()), ("refused", []))
+        self.assertIn("map id", raised.exception.detail)
+
+    def test_given_the_trackers_map_id_matching_when_rooms_are_cleaned_then_the_start_is_sent(self):
+        harness = self.robot(map_cleaning=True)
+
+        harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+
+        self.assertEqual([(s, a) for s, a, _ in harness.actions()], [(14, 1)])
 
     def test_given_the_tracker_when_an_alert_takes_its_position_then_the_robot_is_left_out(self):
         self.assertEqual(self.robot().driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": None, "dock_mm": [-950, -1950]})

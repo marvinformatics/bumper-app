@@ -39,7 +39,11 @@ class FakeTracker:
         self.listing = {"maps": [name_at(posted_at, ".tar.gz")], "pos": [name_at(posted_at, ".bin")]}
         self.bodies = {"/pos/": path_and_pos(), "/map/": map_upload()}
         self.status = 200
+        self.statuses = {}
         self.delay = 0
+        self.drip = 0
+        self.piece = 1 << 20
+        self.headers = {}
         self.requests = []
         tracker = self
 
@@ -49,10 +53,15 @@ class FakeTracker:
                 time.sleep(tracker.delay)
                 body = json.dumps(tracker.listing).encode() if self.path == "/" else tracker.bodies.get(self.path, b"")
                 try:
-                    self.send_response(tracker.status)
+                    self.send_response(tracker.statuses.get(self.path, tracker.status))
+                    for name, value in tracker.headers.items():
+                        self.send_header(name, value)
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
-                    self.wfile.write(body)
+                    for i in range(0, len(body), tracker.piece):
+                        self.wfile.write(body[i : i + tracker.piece])
+                        self.wfile.flush()
+                        time.sleep(tracker.drip)
                 except OSError:
                     pass
 

@@ -30,6 +30,10 @@ POINT_BYTES = 8
 TRACE_POINTS = 1000
 COORDINATE_LIMIT_MM = 1_000_000
 MAP_MEMBER = "LastRecord/path_map"
+MAP_MEMBERS = 64
+MAP_SKIP_LIMIT = 16 << 20
+FETCH_SECONDS = 15
+CHUNK = 64 << 10
 NAME_FORMAT = "%Y%m%d-%H%M%S"
 
 
@@ -53,15 +57,22 @@ def decode_pos(data):
     points = [[px, py, True] for px, py in struct.iter_unpack("<2i", body[POS_HEADER:])]
     if any(abs(p[0]) > COORDINATE_LIMIT_MM or abs(p[1]) > COORDINATE_LIMIT_MM for p in points):
         raise TrackerError("a path point is out of range")
-    return {"robot_mm": robot, "trace": str(session), "points": points}
+    return {"robot_mm": robot, "session": str(session), "points": points}
 
 
 def map_id(data):
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode="r|gz") as archive:
-            member = next((m for m in archive if m.name == MAP_MEMBER), None)
-            if member is None or not member.isfile():
-                raise TrackerError(f"the map upload has no {MAP_MEMBER} file")
+            member, skipped = archive.next(), 0
+            for _ in range(MAP_MEMBERS - 1):
+                if member is None or member.name == MAP_MEMBER:
+                    break
+                skipped += member.size
+                if skipped > MAP_SKIP_LIMIT:
+                    raise TrackerError(f"the map upload holds more than {MAP_SKIP_LIMIT} bytes before {MAP_MEMBER}")
+                member = archive.next()
+            if member is None or member.name != MAP_MEMBER or not member.isfile():
+                raise TrackerError(f"the map upload has no {MAP_MEMBER} file in its first {MAP_MEMBERS} members")
             head = archive.extractfile(member).read(4)
     except (tarfile.TarError, OSError, EOFError) as e:
         raise TrackerError(f"the map upload can't be read: {type(e).__name__}") from e
@@ -83,12 +94,27 @@ def _newest(listing, kind):
     return max(names) if names else None
 
 
-def _get(url, limit):
-    with urllib.request.urlopen(url, timeout=TIMEOUT_SECONDS) as response:
-        data = response.read(limit + 1)
-    if len(data) > limit:
-        raise TrackerError(f"the answer is larger than {limit} bytes")
-    return data
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def _opener():
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
+def _get(url, limit, fetch_seconds=FETCH_SECONDS, monotonic=time.monotonic):
+    deadline = monotonic() + fetch_seconds
+    chunks, size = [], 0
+    with _opener().open(url, timeout=TIMEOUT_SECONDS) as response:
+        while chunk := response.read1(CHUNK):
+            size += len(chunk)
+            if size > limit:
+                raise TrackerError(f"the answer is larger than {limit} bytes")
+            if monotonic() > deadline:
+                raise TrackerError(f"the answer took longer than {fetch_seconds} s")
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _failure(e):
@@ -118,6 +144,7 @@ class Tracker:
         self._map_name = None
         self._pos = None
         self._map = None
+        self._generation = 0
         self._failing = None
 
     def latest(self):
@@ -131,28 +158,58 @@ class Tracker:
         return pos, mid
 
     def refresh(self):
+        listing = self._step(lambda: json.loads(self._get(self._url + "/", LISTING_LIMIT)))
+        if listing is None:
+            return
+        pos_name, map_name = _newest(listing, "pos"), _newest(listing, "maps")
+        read = True
+        if pos_name and pos_name != self._pos_name:
+            read = self._step(lambda: self._take_pos(pos_name)) and read
+        if map_name and map_name != self._map_name:
+            read = self._step(lambda: self._take_map(map_name)) and read
+        if read and self._failing:
+            log.info("tracker read again")
+            self._failing = None
+
+    def _step(self, read):
         try:
-            listing = json.loads(self._get(self._url + "/", LISTING_LIMIT))
-            pos_name, map_name = _newest(listing, "pos"), _newest(listing, "maps")
-            if pos_name and pos_name != self._pos_name:
-                pos = {**decode_pos(self._get(self._url + "/pos/", POS_LIMIT)), "posted_at": _posted_at(pos_name)}
-                with self._lock:
-                    self._pos, self._pos_name = pos, pos_name
-            if map_name and map_name != self._map_name:
-                mid = map_id(self._get(self._url + "/map/", MAP_LIMIT))
-                with self._lock:
-                    if mid != self._map:
-                        log.info("tracker map %s", mid)
-                    self._map, self._map_name = mid, map_name
+            return read()
         except (OSError, ValueError, http.client.HTTPException) as e:
             failure = _failure(e)
             if failure != self._failing:
-                log.warning("tracker not read, the last position is kept: %s", failure)
+                log.warning("tracker not read, the last position and map id are kept: %s", failure)
             self._failing = failure
-            return
-        if self._failing:
-            log.info("tracker read again")
-        self._failing = None
+            return None
+
+    def _take_pos(self, name):
+        data = self._get(self._url + "/pos/", POS_LIMIT)
+        try:
+            pos = {**decode_pos(data), "posted_at": _posted_at(name)}
+        except TrackerError:
+            self._pos_name = name
+            raise
+        with self._lock:
+            old = self._pos
+            if old is None or old["session"] != pos["session"]:
+                self._generation = 0
+            elif pos["points"][: len(old["points"])] != old["points"]:
+                self._generation += 1
+            pos["trace"] = pos["session"] + (f".{self._generation}" if self._generation else "")
+            self._pos, self._pos_name = pos, name
+        return True
+
+    def _take_map(self, name):
+        data = self._get(self._url + "/map/", MAP_LIMIT)
+        try:
+            mid = map_id(data)
+        except TrackerError:
+            self._map_name = name
+            raise
+        with self._lock:
+            if mid != self._map:
+                log.info("tracker map %s", mid)
+            self._map, self._map_name = mid, name
+        return True
 
     def run(self, stopping, seconds=POLL_SECONDS):
         while not stopping.is_set():

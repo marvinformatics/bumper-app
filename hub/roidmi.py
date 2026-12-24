@@ -258,6 +258,8 @@ class Roidmi:
             task, info = SPOT_TASK, {"MapId": mid, "ExtraAreas": _extra(SPOT, _spot(request.get("spot_mm")))}
         if not self._map_cleaning:
             raise errors.refused(f"{mode} cleaning is off until its first live try; ROIDMI_MAP_CLEANING turns it on")
+        if self._tracker and self._tracker.latest()[1] is None:
+            raise errors.refused(f"{mode} cleaning waits until the tracker gives the robot's map id")
         with self._gate.rest():
             return self._send("start", [task, _clean_info(info)])
 
