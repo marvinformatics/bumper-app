@@ -33,7 +33,7 @@ import com.velo.bumperapp.model.Device
 
 /** The top bar's title: the shown robot's name, opening a menu of the others when there are any. */
 @Composable
-fun RobotTitle(
+internal fun RobotTitle(
     device: Device,
     devices: List<Device>,
     enabled: Boolean,

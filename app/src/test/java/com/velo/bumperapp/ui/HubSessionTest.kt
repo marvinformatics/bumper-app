@@ -570,6 +570,53 @@ class HubSessionTest {
   }
 
   @Test
+  fun givenCallsThatFailAfterASwitch_whenTheyEnd_thenTheNewRobotShowsNoError() = runTest {
+    val busy = FakeHub.error(503, "busy")
+    val malformed = Answer(200, "{}")
+    val calls =
+        listOf<Triple<String, Answer, (Session) -> Unit>>(
+            Triple("PUT /api/v1/robots/did-1/schedules", busy) { s ->
+              s.switchSchedule(s.state.value.overview!!.schedules.first(), false)
+            },
+            Triple("PATCH /api/v1/robots/did-1/settings", busy) { s -> s.setPasses(2) },
+            Triple("POST /api/v1/robots/did-1/pause", busy) { s -> s.pause() },
+            Triple("GET /api/v1/robots/did-1/settings", malformed) { s -> s.refreshOverview() },
+            Triple("GET /api/v1/robots/did-1/map", busy) { s -> s.loadMap(force = true) },
+            Triple("GET /api/v1/robots/did-1/map", malformed) { s -> s.loadMap(force = true) },
+            Triple("GET /api/v1/robots/did-1/status", busy) { s -> s.setForeground(true) },
+        )
+    calls.forEach { (call, answer, action) ->
+      val case = "$call ${answer.status}"
+      val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+      lateinit var underTest: Session
+      var armed = false
+      val hub = FakeHub {
+        if (armed && it == call) {
+          armed = false
+          underTest.select(underTest.state.value.devices.single { d -> d.did == FakeHub.ROIDMI })
+          answer
+        } else {
+          null
+        }
+      }
+      underTest = session(backgroundScope, store, hub)
+      underTest.start()
+      runCurrent()
+
+      armed = true
+      action(underTest)
+      runCurrent()
+
+      val state = underTest.state.value
+      assertThat(armed).describedAs(case).isFalse()
+      assertThat(state.device?.did).describedAs(case).isEqualTo(FakeHub.ROIDMI)
+      assertThat(state.message).describedAs(case).isNull()
+      assertThat(state.mapError).describedAs(case).isNull()
+      assertThat(state.statusError).describedAs(case).isNull()
+    }
+  }
+
+  @Test
   fun givenNoGoEditsAndAMap_whenAnotherRobotIsSelected_thenNothingOfTheFirstStays() = runTest {
     val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
     val hub = FakeHub()

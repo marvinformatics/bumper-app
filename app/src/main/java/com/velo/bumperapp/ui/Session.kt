@@ -353,7 +353,7 @@ class Session(
       } catch (e: CancellationException) {
         throw e
       } catch (e: BumperException) {
-        if (!unpaired(e.reason)) mapFailed(e.reason)
+        if (!unpaired(e.reason) && stillShown()) mapFailed(e.reason)
       } catch (e: RuntimeException) {
         mapFailed(BumperException.Reason.BadResponse(e.toString()))
       } finally {
@@ -540,7 +540,7 @@ class Session(
         robot.write()
         written = true
       } catch (e: BumperException) {
-        fail(e.reason)
+        if (stillShown()) fail(e.reason)
       } finally {
         if (this@Session.robot === robot) {
           onEnd(written)
@@ -623,11 +623,13 @@ class Session(
         try {
           block()
         } catch (e: BumperException) {
-          if (!unpaired(e.reason)) fail(e.reason)
+          if (!unpaired(e.reason) && stillShown()) fail(e.reason)
         } catch (e: IllegalArgumentException) {
           fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
         }
       }
+
+  private suspend fun stillShown() = currentCoroutineContext().isActive
 
   private fun unpaired(reason: Reason): Boolean {
     if (reason != Reason.Unauthorized || _state.value.link !is Link.Hub) return false
