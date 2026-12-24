@@ -239,6 +239,21 @@ class Session(
     uploadCurrentMapsRoomNames(hub, devices)
   }
 
+  /** Lists the robots again, so the robot menu shows which are online now; nothing else changes. */
+  fun refreshRobots() {
+    val link = _state.value.link ?: return
+    launchSafely {
+      val devices =
+          try {
+            listed(link)
+          } catch (e: BumperException) {
+            if (e.reason == Reason.Unauthorized) throw e
+            return@launchSafely
+          }
+      _state.update { if (it.link == link && it.device != null) it.copy(devices = devices) else it }
+    }
+  }
+
   fun editConnection(editing: Boolean) = _state.update {
     it.copy(editingConnection = editing, candidate = null)
   }

@@ -20,6 +20,8 @@
     <string name="connection_no_robots">O servidor não lista nenhum robô.</string>
     <string name="connection_offline">offline</string>
     <string name="connection_change">Trocar servidor ou robô</string>
+    <string name="robot_switch">Trocar de robô, %1$s em exibição</string>
+    <string name="robot_online">online</string>
 
     <string name="activity_cleaning">Limpando</string>
     <string name="activity_paused">Pausado</string>

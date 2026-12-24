@@ -22,7 +22,7 @@ The app goes back to pairing when the hub no longer knows the token (the phone w
 
 Until the hub takes over, **Connect straight to Bumper instead** still offers the Bumper server URL, user and password. Picking a Bumper robot drops the pairing, and pairing drops the Bumper login.
 
-The pencil at the top switches hub, server or robot.
+The pencil at the top switches hub, server or robot. With two or more robots, the robot's name at the top opens a menu of them, each marked online or offline, with a check by the one shown; one tap switches, and nothing is sent to either robot. The app stays on the same tab when the new robot has it, otherwise it goes to **Home**, and it opens on that robot at the next start. Switching drops what was shown for the robot left: its map, path, position, room selection, and any unsaved no-go edits, as leaving the **No-go** mode does. The menu is off while no-go zones are being saved.
 
 ## Home
 

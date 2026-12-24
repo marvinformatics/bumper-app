@@ -1,0 +1,237 @@
+package com.velo.bumperapp.ui
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import com.velo.bumperapp.R
+import com.velo.bumperapp.bumper.FakeBumper
+import com.velo.bumperapp.hub.Answer
+import com.velo.bumperapp.hub.FakeHub
+import com.velo.bumperapp.map.MmRect
+import com.velo.bumperapp.map.ZoneDraft
+import com.velo.bumperapp.model.HubLink
+import com.velo.bumperapp.robot.Network
+import com.velo.bumperapp.robot.Remote
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.After
+import org.junit.Test
+
+/** The robot menu on the top bar's title, through a fake hub with the T9 and the ROIDMI. */
+class RobotSwitcherTest : AppTest() {
+  override val robot = FakeBumper { _, _ -> error("the robots are reached through the hub") }
+
+  private var roidmiMap = true
+
+  @Volatile private var zonesGate: IdlingDispatcher.Gate? = null
+
+  private val hub = FakeHub {
+    if (it == "PUT /api/v1/robots/did-1/zones") zonesGate?.pass(60_000)
+    if (it == "GET /api/v1/robots") {
+      val robots = if (roidmiMap) FakeHub.robots("map", "rooms", "area", "spot") else FakeHub.ROBOTS
+      Answer(200, robots.replace("\"model-2\",\"online\":true", "\"model-2\",\"online\":false"))
+    } else {
+      null
+    }
+  }
+
+  private lateinit var store: MemoryStore
+
+  override fun store() =
+      MemoryStore(hub = HubLink("https://hub.example.test", "token"), deviceId = FakeHub.ECOVACS)
+          .also { store = it }
+
+  override fun remote(store: MemoryStore): Remote =
+      Network(store, hub = hub, io = work, compute = work)
+
+  private fun switchTo(from: String, to: String) {
+    compose
+        .onNodeWithContentDescription(activity.getString(R.string.robot_switch, from))
+        .performClick()
+    settle()
+    compose.onNodeWithText(to, substring = true).performClick()
+    settle()
+  }
+
+  private fun tab(id: Int) = compose.onNodeWithText(activity.getString(id))
+
+  private fun assertTitle(name: String) {
+    settle()
+    assertThat(
+            compose
+                .onAllNodes(hasContentDescription(activity.getString(R.string.robot_switch, name)))
+                .fetchSemanticsNodes()
+        )
+        .hasSize(1)
+  }
+
+  @After
+  fun openTheGate() {
+    zonesGate?.open()
+  }
+
+  @Test
+  fun givenNoGoZonesBeingSaved_whenTheTitleShows_thenItCannotBeTapped() {
+    zonesGate = work.Gate()
+    compose.runOnUiThread {
+      session.saveZones(ZoneDraft("mid-1", emptyList(), MmRect(0, 0, 1, 1), "mid-1:x"))
+    }
+    settle()
+
+    compose
+        .onNodeWithContentDescription(activity.getString(R.string.robot_switch, "Robot 1"))
+        .assertIsNotEnabled()
+
+    zonesGate!!.open()
+    settle()
+    compose
+        .onNodeWithContentDescription(activity.getString(R.string.robot_switch, "Robot 1"))
+        .assertIsEnabled()
+  }
+
+  @Test
+  fun givenTwoRobots_whenTheMenuIsOpened_thenEachShowsOnlineOrOfflineAndTheShownOneIsChecked() {
+    compose
+        .onNodeWithContentDescription(activity.getString(R.string.robot_switch, "Robot 1"))
+        .performClick()
+    settle()
+
+    compose.onNodeWithText("Robot 1 · online").assertIsSelected()
+    compose.onNodeWithText("Robot 2 · offline").assertIsNotSelected()
+    assertThat(hub.calls.filter { it == "GET /api/v1/robots" }).hasSize(2)
+  }
+
+  @Test
+  fun givenHome_whenSwitchedBothWays_thenEachRobotsHomeIsShownAndTheChoiceIsKept() {
+    switchTo("Robot 1", "Robot 2")
+
+    assertTitle("Robot 2")
+    assertShown(R.string.home_mode)
+    tab(R.string.tab_home).assertIsSelected()
+    assertThat(store.deviceId).isEqualTo(FakeHub.ROIDMI)
+
+    switchTo("Robot 2", "Robot 1")
+
+    assertTitle("Robot 1")
+    tab(R.string.tab_home).assertIsSelected()
+    assertThat(
+            compose
+                .onAllNodes(hasText(activity.getString(R.string.home_mode)))
+                .fetchSemanticsNodes()
+        )
+        .isEmpty()
+    assertThat(store.deviceId).isEqualTo(FakeHub.ECOVACS)
+    assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
+  }
+
+  @Test
+  fun givenTheMap_whenSwitchedBothWaysBetweenRobotsWithMaps_thenTheMapTabStaysAndEachMapIsRead() {
+    tab(R.string.tab_map).performClick()
+    settle()
+
+    switchTo("Robot 1", "Robot 2")
+
+    assertTitle("Robot 2")
+    tab(R.string.tab_map).assertIsSelected()
+    assertThat(hub.calls).contains("GET /api/v1/robots/r-1/map")
+    hub.requests.clear()
+
+    switchTo("Robot 2", "Robot 1")
+
+    assertTitle("Robot 1")
+    tab(R.string.tab_map).assertIsSelected()
+    assertThat(hub.calls).contains("GET /api/v1/robots/did-1/map")
+    assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
+  }
+
+  @Test
+  fun givenARoomPicked_whenSwitchedToARobotWithTheSameMapId_thenNoRoomIsPicked() {
+    tab(R.string.tab_map).performClick()
+    assertShown(R.string.map_hint_rooms)
+    val top = text(R.string.map_hint_rooms).fetchSemanticsNode().boundsInRoot.bottom
+    val bottom =
+        compose
+            .onNodeWithText(activity.getString(R.string.map_clean_selected, 0))
+            .fetchSemanticsNode()
+            .boundsInRoot
+            .top
+    compose.onRoot().performTouchInput { click(Offset(centerX, (top + bottom) / 2)) }
+    compose.onNodeWithText(activity.getString(R.string.map_clean_selected, 1)).assertIsEnabled()
+
+    switchTo("Robot 1", "Robot 2")
+
+    assertShown(R.string.map_hint_rooms)
+    compose.onNodeWithText(activity.getString(R.string.map_clean_selected, 0)).assertIsNotEnabled()
+  }
+
+  @Test
+  fun givenTheZoneMode_whenSwitched_thenTheNewRobotsMapOpensInRoomsMode() {
+    tab(R.string.tab_map).performClick()
+    assertShown(R.string.map_hint_rooms)
+    text(R.string.map_mode_zone).performClick()
+    assertShown(R.string.map_hint_zone)
+
+    switchTo("Robot 1", "Robot 2")
+
+    assertShown(R.string.map_hint_rooms)
+    assertThat(
+            compose
+                .onAllNodes(hasText(activity.getString(R.string.map_hint_zone)))
+                .fetchSemanticsNodes()
+        )
+        .isEmpty()
+  }
+
+  @Test
+  fun givenTheMap_whenSwitchedToARobotWithoutOne_thenHomeIsShownAndStaysOnTheWayBack() {
+    roidmiMap = false
+    tab(R.string.tab_map).performClick()
+    settle()
+
+    switchTo("Robot 1", "Robot 2")
+
+    assertShown(R.string.home_mode)
+    tab(R.string.tab_home).assertIsSelected()
+    assertThat(
+            compose.onAllNodes(hasText(activity.getString(R.string.tab_map))).fetchSemanticsNodes()
+        )
+        .isEmpty()
+
+    switchTo("Robot 2", "Robot 1")
+
+    assertTitle("Robot 1")
+    tab(R.string.tab_home).assertIsSelected()
+  }
+
+  @Test
+  fun givenSettings_whenSwitchedBothWays_thenSettingsStaysWithEachRobotsOwn() {
+    tab(R.string.tab_settings).performClick()
+    assertShown(R.string.settings_consumables)
+
+    switchTo("Robot 1", "Robot 2")
+
+    assertShown(R.string.settings_double_clean)
+    tab(R.string.tab_settings).assertIsSelected()
+    assertThat(
+            compose
+                .onAllNodes(hasText(activity.getString(R.string.settings_consumables)))
+                .fetchSemanticsNodes()
+        )
+        .isEmpty()
+
+    switchTo("Robot 2", "Robot 1")
+
+    assertShown(R.string.settings_consumables)
+    tab(R.string.tab_settings).assertIsSelected()
+    assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
+  }
+}

@@ -22,6 +22,8 @@
     <string name="connection_no_robots">The server lists no robots.</string>
     <string name="connection_offline">offline</string>
     <string name="connection_change">Change server or robot</string>
+    <string name="robot_switch">Switch robot, %1$s shown</string>
+    <string name="robot_online">online</string>
 
     <string name="activity_cleaning">Cleaning</string>
     <string name="activity_paused">Paused</string>

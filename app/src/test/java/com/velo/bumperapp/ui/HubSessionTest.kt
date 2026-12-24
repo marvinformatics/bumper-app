@@ -4,7 +4,9 @@ import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.BumperException.Reason
 import com.velo.bumperapp.hub.Answer
 import com.velo.bumperapp.hub.FakeHub
+import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.PointMm
+import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.LanLogin
@@ -511,5 +513,126 @@ class HubSessionTest {
             "GET /lan/v1/phones",
         )
     assertThat(underTest.state.value.message).isEqualTo(Message.Done(R.string.done_phone_revoked))
+  }
+
+  @Test
+  fun givenAStatusInFlight_whenAnotherRobotIsSelected_thenTheLateReplyIsIgnored() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    lateinit var underTest: Session
+    var switched = false
+    val hub = FakeHub {
+      if (it == "GET /api/v1/robots/did-1/status" && !switched) {
+        switched = true
+        underTest.select(underTest.state.value.devices.single { d -> d.did == FakeHub.ROIDMI })
+        Answer(200, FakeHub.example("api", "status").replace("\"cleaning\"", "\"paused\""))
+      } else {
+        null
+      }
+    }
+    underTest = session(backgroundScope, store, hub)
+
+    underTest.start()
+    underTest.setForeground(true)
+    runCurrent()
+
+    val state = underTest.state.value
+    assertThat(switched).isTrue()
+    assertThat(state.device?.did).isEqualTo(FakeHub.ROIDMI)
+    assertThat(state.status?.activity).isEqualTo(Activity.CLEANING)
+    assertThat(hub.calls).contains("GET /api/v1/robots/r-1/status")
+  }
+
+  @Test
+  fun givenAMapInFlight_whenAnotherRobotIsSelected_thenTheLateMapIsIgnored() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    lateinit var underTest: Session
+    var switched = false
+    val hub = FakeHub {
+      if (it == "GET /api/v1/robots/did-1/map" && !switched) {
+        switched = true
+        underTest.select(underTest.state.value.devices.single { d -> d.did == FakeHub.ROIDMI })
+      }
+      null
+    }
+    underTest = session(backgroundScope, store, hub)
+    underTest.start()
+    runCurrent()
+
+    underTest.loadMap()
+    runCurrent()
+
+    val state = underTest.state.value
+    assertThat(switched).isTrue()
+    assertThat(state.device?.did).isEqualTo(FakeHub.ROIDMI)
+    assertThat(state.map).isNull()
+    assertThat(state.mapEmpty).isFalse()
+    assertThat(state.mapLoading).isFalse()
+  }
+
+  @Test
+  fun givenNoGoEditsAndAMap_whenAnotherRobotIsSelected_thenNothingOfTheFirstStays() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    val hub = FakeHub()
+    val underTest = session(backgroundScope, store, hub)
+    underTest.start()
+    runCurrent()
+    underTest.editZones(ZoneDraft("mid-1", emptyList(), MmRect(0, 0, 1, 1)))
+    underTest.loadMap()
+    runCurrent()
+    assertThat(underTest.state.value.mapEmpty).isTrue()
+
+    underTest.select(underTest.state.value.devices.single { it.did == FakeHub.ROIDMI })
+
+    val state = underTest.state.value
+    assertThat(state.zoneDraft).isNull()
+    assertThat(state.map).isNull()
+    assertThat(state.mapEmpty).isFalse()
+    assertThat(state.status).isNull()
+    assertThat(state.overview).isNull()
+    assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
+  }
+
+  @Test
+  fun givenARobotChosenFromTheMenu_whenTheAppStartsAgain_thenItOpensOnThatRobot() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    val first = session(backgroundScope, store, FakeHub())
+    first.start()
+    runCurrent()
+
+    first.select(first.state.value.devices.single { it.did == FakeHub.ROIDMI })
+    val underTest = session(backgroundScope, store, FakeHub())
+    underTest.start()
+    runCurrent()
+
+    assertThat(store.deviceId).isEqualTo(FakeHub.ROIDMI)
+    assertThat(underTest.state.value.device?.did).isEqualTo(FakeHub.ROIDMI)
+  }
+
+  @Test
+  fun givenTheRobotMenuOpened_whenTheRobotsAreListedAgain_thenOnlyTheListChanges() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    var offline = false
+    val hub = FakeHub {
+      if (it == "GET /api/v1/robots" && offline) {
+        Answer(
+            200,
+            FakeHub.ROBOTS.replace("\"model-2\",\"online\":true", "\"model-2\",\"online\":false"),
+        )
+      } else {
+        null
+      }
+    }
+    val underTest = session(backgroundScope, store, hub)
+    underTest.start()
+    runCurrent()
+    val device = underTest.state.value.device
+
+    offline = true
+    underTest.refreshRobots()
+    runCurrent()
+
+    val state = underTest.state.value
+    assertThat(state.devices.single { it.did == FakeHub.ROIDMI }.online).isFalse()
+    assertThat(state.device).isSameAs(device)
   }
 }
