@@ -54,7 +54,13 @@ internal fun RobotTitle(
         },
         enabled = enabled,
         colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-        contentPadding = PaddingValues(end = 4.dp),
+        contentPadding =
+            PaddingValues(
+                start = 0.dp,
+                top = ButtonDefaults.TextButtonContentPadding.calculateTopPadding(),
+                end = 4.dp,
+                bottom = ButtonDefaults.TextButtonContentPadding.calculateBottomPadding(),
+            ),
         modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = label },
     ) {
       Text(
