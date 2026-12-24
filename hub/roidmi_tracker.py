@@ -3,17 +3,18 @@
 import calendar
 import hashlib
 import http.client
-import io
 import json
 import logging
 import math
 import struct
-import tarfile
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+from roidmi_map import MapError
+from roidmi_robot_map import decode_upload
 
 log = logging.getLogger("hub.roidmi")
 
@@ -29,9 +30,6 @@ POS_DIGEST = 33
 POINT_BYTES = 8
 TRACE_POINTS = 1000
 COORDINATE_LIMIT_MM = 1_000_000
-MAP_MEMBER = "LastRecord/path_map"
-MAP_MEMBERS = 64
-MAP_SKIP_LIMIT = 16 << 20
 FETCH_SECONDS = 15
 CHUNK = 64 << 10
 NAME_FORMAT = "%Y%m%d-%H%M%S"
@@ -58,27 +56,6 @@ def decode_pos(data):
     if any(abs(p[0]) > COORDINATE_LIMIT_MM or abs(p[1]) > COORDINATE_LIMIT_MM for p in points):
         raise TrackerError("a path point is out of range")
     return {"robot_mm": robot, "session": str(session), "points": points}
-
-
-def map_id(data):
-    try:
-        with tarfile.open(fileobj=io.BytesIO(data), mode="r|gz") as archive:
-            member, skipped = archive.next(), 0
-            for _ in range(MAP_MEMBERS - 1):
-                if member is None or member.name == MAP_MEMBER:
-                    break
-                skipped += member.size
-                if skipped > MAP_SKIP_LIMIT:
-                    raise TrackerError(f"the map upload holds more than {MAP_SKIP_LIMIT} bytes before {MAP_MEMBER}")
-                member = archive.next()
-            if member is None or member.name != MAP_MEMBER or not member.isfile():
-                raise TrackerError(f"the map upload has no {MAP_MEMBER} file in its first {MAP_MEMBERS} members")
-            head = archive.extractfile(member).read(4)
-    except (tarfile.TarError, OSError, EOFError) as e:
-        raise TrackerError(f"the map upload can't be read: {type(e).__name__}") from e
-    if len(head) < 4:
-        raise TrackerError(f"{MAP_MEMBER} has no map id")
-    return str(struct.unpack("<I", head)[0])
 
 
 def _posted_at(name):
@@ -122,7 +99,7 @@ def _failure(e):
         return f"HTTP {e.code}"
     if isinstance(e, urllib.error.URLError):
         return f"unreachable: {type(e.reason).__name__}"
-    if isinstance(e, TrackerError):
+    if isinstance(e, (TrackerError, MapError)):
         return str(e)
     return type(e).__name__
 
@@ -133,7 +110,7 @@ def usable_url(url):
 
 
 class Tracker:
-    """The tracker's newest position and map id, refreshed by `run`; requests read only what is kept."""
+    """The tracker's newest position and the robot's map, refreshed by `run`; requests read only what is kept."""
 
     def __init__(self, url, get=_get, clock=time.time):
         self._url = url.rstrip("/")
@@ -144,12 +121,17 @@ class Tracker:
         self._map_name = None
         self._pos = None
         self._map = None
+        self._map_at = None
         self._generation = 0
         self._failing = None
 
     def latest(self):
         with self._lock:
-            return self._pos, self._map
+            return self._pos, self._map["map"] if self._map else None
+
+    def robot_map(self):
+        with self._lock:
+            return (self._map, self._map_at) if self._map else None
 
     def fresh(self):
         pos, mid = self.latest()
@@ -177,7 +159,7 @@ class Tracker:
         except (OSError, ValueError, http.client.HTTPException) as e:
             failure = _failure(e)
             if failure != self._failing:
-                log.warning("tracker not read, the last position and map id are kept: %s", failure)
+                log.warning("tracker not read, the last position and map are kept: %s", failure)
             self._failing = failure
             return None
 
@@ -201,14 +183,14 @@ class Tracker:
     def _take_map(self, name):
         data = self._get(self._url + "/map/", MAP_LIMIT)
         try:
-            mid = map_id(data)
-        except TrackerError:
+            found = decode_upload(data)
+        except MapError:
             self._map_name = name
             raise
         with self._lock:
-            if mid != self._map:
-                log.info("tracker map %s", mid)
-            self._map, self._map_name = mid, name
+            if found["map"] != (self._map or {}).get("map"):
+                log.info("tracker map %s, %d rooms", found["map"], len(found["rooms"]))
+            self._map, self._map_at, self._map_name = found, _posted_at(name), name
         return True
 
     def run(self, stopping, seconds=POLL_SECONDS):

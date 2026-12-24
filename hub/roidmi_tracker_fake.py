@@ -1,15 +1,14 @@
 """A made-up ROIDMI tracker on a local port, serving its listing, position and map uploads as the real one does, for the tests."""
 
 import hashlib
-import io
 import json
 import struct
-import tarfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from roidmi_map_fake import MAP_ID
+from roidmi_robot_map_fake import members, upload
 
 POINTS = [[-900, -1900], [-850, -1900], [-850, -1850]]
 SESSION = 1700000100
@@ -20,14 +19,8 @@ def path_and_pos(x_m=-0.85, y_m=-1.85, heading=1.5, session=SESSION, points=POIN
     return body + hashlib.md5(body).hexdigest().encode() + b"\0"
 
 
-def map_upload(map_id=MAP_ID, member="LastRecord/path_map"):
-    out = io.BytesIO()
-    with tarfile.open(fileobj=out, mode="w:gz") as archive:
-        for name, data in (("LastRecord/Charger", b"\1"), (member, struct.pack("<2I", map_id, 0))):
-            info = tarfile.TarInfo(name)
-            info.size = len(data)
-            archive.addfile(info, io.BytesIO(data))
-    return out.getvalue()
+def map_upload(map_id=MAP_ID):
+    return upload(members(map_id))
 
 
 def name_at(seconds, suffix):

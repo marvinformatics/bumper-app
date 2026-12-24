@@ -19,7 +19,7 @@ The [hub](hub.md) drives a ROIDMI EVE, miio model `roidmi.vacuum.v60`, through t
 - **Wi-Fi delay.** A two-packet ping showed 150–280 ms round trips over the robot's Wi-Fi.
 - **NTP.** A 10-minute passive capture showed the robot asking for the time both from the router and from a public NTP server directly. Which DNS resolver it uses was not seen, so it is unknown.
 - **The cloud channel.** It is TLS, pinned to Xiaomi's private root, so it can't be intercepted.
-- **Map uploads.** A test of whether the map uploads can be intercepted is in progress. If they can, the [static map](#static-map) design changes.
+- **Map uploads.** The robot's map uploads reach the LAN [tracker](#tracker), and with it set the hub draws the robot's own map from them, with no cloud copy. The [static map](#static-map) stays for a hub without the tracker.
 
 ### From a read-only study of the robot's Mi Home plugin
 
@@ -137,7 +137,7 @@ The T9's rule applies: two tries, five minutes apart, no resume on low battery, 
 
 ## Static map
 
-Without the cloud there is no live map. In step 7, the map is downloaded once from Xiaomi's cloud, with the owner approving the sign-in, and the hub keeps it. It is served as the hub's [map model](hub.md#map-model) with `live: false`.
+Without the [tracker](#tracker) and the cloud there is no live map. In step 7, the map is downloaded once from Xiaomi's cloud, with the owner approving the sign-in, and the hub keeps it. It is served as the hub's [map model](hub.md#map-model) with `live: false`.
 
 - **The file.** The hub reads the downloaded file from `ROIDMI_MAP_FILE`, or from the state volume, as the [hub service](hub-service.md#roidmi) says, and reads it again when it changes. It decodes the layout under [Formats](#formats): cells are unknown, floor, wall, or a room the map lists, and a room id the map doesn't list counts as floor. The file is inflated to at most 8 MiB.
 - **Map memory.** Map memory (13.5) must be on, so the robot keeps the same map and room ids. The poll reads it. While it is off, or not read yet, the hub leaves out the `map`, `rooms`, `area` and `spot` capabilities and refuses map cleaning, and it logs every change.
@@ -147,7 +147,7 @@ Without the cloud there is no live map. In step 7, the map is downloaded once fr
   - for an area: task 2 with one four-corner area;
   - for a spot: task 4 with a 1.6 m square, the size Mi Home draws.
   The corners go top left, top right, bottom right, bottom left, with y up. Each is a first write, so `ROIDMI_MAP_CLEANING` refuses them until its live try.
-- **Unknown map id.** The robot doesn't refuse a map id it doesn't have: a live room clean with one started anyway. No local property gives the robot's current map id. With the [tracker](#tracker) set, its map uploads give it, and the hub checks the file against it; the hub also lists the file's id and age with the robot. After map memory goes from off to on, the file is left out until it is replaced with one saved later.
+- **Unknown map id.** The robot doesn't refuse a map id it doesn't have: a live room clean with one started anyway. No local property gives the robot's current map id. With the [tracker](#tracker) set, its map uploads give it, and the hub draws and cleans the upload's own map, so the id, rooms and coordinates come from the robot together; the hub also lists the map's id and age with the robot. After map memory goes from off to on, the map is left out until an upload posted later is read, or, without the tracker, until the file is replaced with one saved later.
 - **Refresh before the block.** The map is downloaded again right before the block (owner's OK), so the hub has the robot's last map.
 - **Stale map.** If the robot remaps later, room ids and coordinates go stale. The way back is to lift the block, download again, then block again. Room merge and split stay out, because they change the map.
 - **Room names.** Names live in the hub, so a rename writes nothing to the robot, like the T9's names today.
@@ -164,8 +164,13 @@ The robot posts its map and position, about every 60 s, to a tracker on the owne
   - bytes 16–19: the number of path points; bytes 20–23 are 0;
   - then each path point as two 32-bit signed integers, x and y in mm, oldest first;
   - then the MD5 of everything before it, as 32 lowercase hex digits and a 0 byte.
-  The coordinates are the map's, so the position and the path draw on the static map as they are.
-- **Map.** `GET /map/` answers the newest map upload, a tar.gz of the robot's `LastRecord` folder. Its `path_map` starts with the robot's map id, a 32-bit unsigned integer, which the hub compares to the map file's. The rest of the upload is the robot's own format, not the cloud's map file, so the hub still draws the static map.
+  The coordinates are the map's, so the position and the path draw on the map as they are.
+- **Map.** `GET /map/` answers the newest map upload, a tar.gz of the robot's `LastRecord` folder, in the robot's own format, not the cloud's map file. The hub reads four of its files; all numbers are little-endian, and every grid runs in rows from its origin, x east and y north, in 5 cm cells:
+  - `Grid.map`: a probability table, then the frame, as width and height (32-bit unsigned) and the cell size, x and y origin in metres (32-bit floats), right before the text `This is GridMap2D!` and a 0 byte; then a 32-bit size and that many bytes of an LZ4 block of one byte per cell, below 64 a wall, 192 and up floor, unknown in between. More blocks follow, which the hub doesn't read, and the file ends with the map id, a 32-bit unsigned integer.
+  - `segMapFram`: three 32-bit words, 0, the size of the rest plus 4, and the inflated size, then one LZ4 block. Inflated, it holds 20 bytes, the map id, 4 bytes, the same frame as the grid's and the cell count, then one byte per cell, a room id, or 255 for none.
+  - `AreaSetting`: JSON, with the rooms' ids and names in `autoAreaValue` and the no-go zones in `value`, corners in mm.
+  - `Charger`: a byte, 1 when the dock is known, then its x and y in metres and its heading, as 64-bit floats.
+  A room cell counts only on the grid's floor. `path_map`, which starts with a map id too, isn't read: it keeps an older map's id while the robot is on a new one. While map memory is off, the robot uploads a map of its own with a new id, no rooms and no zones.
 
 ## No-go zones and walls
 

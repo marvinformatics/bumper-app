@@ -18,6 +18,8 @@ import roidmi_tracker
 from bumper_fake import FakeBumper
 from miio_fake import TOKEN, FakeRoidmi, drop, error
 from roidmi_map_fake import MAP_ID, synthetic
+from roidmi_robot_map import decode_upload
+from roidmi_robot_map_fake import members, upload
 from names import RoomNames
 from phones import Phones
 
@@ -1106,26 +1108,40 @@ class MapTest(unittest.TestCase):
         self.assertEqual((raised.exception.code, harness.actions()), ("unsupported", []))
 
 
+UPLOADED = (decode_upload(upload()), NOW - 60)
+
+
 class StubTracker:
-    def __init__(self, pos, map_id=str(MAP_ID)):
+    def __init__(self, pos, found=UPLOADED):
         self.pos = pos
-        self.map_id = map_id
+        self.found = found
 
     def latest(self):
-        return self.pos, self.map_id
+        return self.pos, self.found[0]["map"] if self.found else None
 
     def fresh(self):
-        return self.pos, self.map_id
+        return self.latest()
+
+    def robot_map(self):
+        return self.found
 
 
 LIVE = {"robot_mm": [-850, -1850], "trace": "7", "points": [[-900, -1900, True], [-850, -1900, True], [-850, -1850, True]], "posted_at": NOW - 30}
 
 
 class TrackerTest(unittest.TestCase):
-    def robot(self, pos=LIVE, map_id=str(MAP_ID), **options):
-        harness = Harness(self, map_file=synthetic(), tracker=StubTracker(pos, map_id), **options)
+    def robot(self, pos=LIVE, found=UPLOADED, **options):
+        tracker = StubTracker(pos, found)
+        harness = Harness(self, map_file=synthetic(), tracker=tracker, **options)
+        harness.tracker = tracker
         harness.watch.tick(harness.driver, harness.gate)
         return harness
+
+    def test_given_the_tracker_when_the_map_is_read_then_it_is_the_robots_upload_not_the_map_file(self):
+        harness = self.robot()
+
+        self.assertEqual(harness.driver.map(), {**UPLOADED[0], "robot_mm": [-850, -1850]})
+        self.assertEqual(harness.driver.summary()["map"], {"id": str(MAP_ID), "saved_at": NOW - 60})
 
     def test_given_the_tracker_when_listed_then_the_map_capabilities_and_the_trace(self):
         self.assertEqual(self.robot().driver.summary()["capabilities"], ["map", "rooms", "area", "spot", "trace"])
@@ -1189,34 +1205,51 @@ class TrackerTest(unittest.TestCase):
         self.assertNotIn("trace", harness.driver.summary()["capabilities"])
         self.assertNotIn("cadence_s", harness.driver.positions())
 
-    def test_given_the_robot_on_another_map_when_used_then_the_map_is_left_out_and_cleans_get_map_changed(self):
-        harness = self.robot(map_id="1700000002", map_cleaning=True)
+    def test_given_no_map_upload_yet_when_used_then_the_map_file_is_not_used_and_nothing_sent(self):
+        harness = self.robot(found=None, map_cleaning=True)
 
-        self.assertEqual(harness.driver.summary()["capabilities"], [])
-        for read in (harness.driver.map, harness.driver.positions, lambda: harness.driver.trace(0)):
+        self.assertEqual((harness.driver.summary()["capabilities"], harness.driver.summary()["map"]), ([], None))
+        for use in (harness.driver.map, harness.driver.positions, lambda: harness.driver.trace(0), lambda: harness.driver.clean({"mode": "rooms", "rooms": ["1"]})):
             with self.assertRaises(errors.ApiError) as raised:
-                read()
+                use()
             self.assertEqual(raised.exception.code, "unsupported")
-            self.assertIn("1700000002", raised.exception.detail)
-        with self.assertRaises(errors.ApiError) as raised:
-            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
-        self.assertEqual((raised.exception.status, raised.exception.code, raised.exception.detail, harness.actions()), (409, "changed", "map_changed", []))
+            self.assertIn("no map upload", raised.exception.detail)
+        self.assertEqual(harness.actions(), [])
 
-    def test_given_the_tracker_without_a_map_id_yet_when_listed_then_the_map_file_is_shown_but_cleans_wait(self):
-        harness = self.robot(map_id=None, map_cleaning=True)
-
-        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot", "trace"])
-        with self.assertRaises(errors.ApiError) as raised:
-            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
-        self.assertEqual((raised.exception.code, harness.actions()), ("refused", []))
-        self.assertIn("map id", raised.exception.detail)
-
-    def test_given_the_trackers_map_id_matching_when_rooms_are_cleaned_then_the_start_is_sent(self):
-        harness = self.robot(map_cleaning=True)
+    def test_given_an_upload_when_rooms_are_cleaned_then_the_start_carries_the_uploads_map_id(self):
+        harness = self.robot(found=(decode_upload(upload(members(1234))), NOW - 60), map_cleaning=True)
 
         harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
 
-        self.assertEqual([(s, a) for s, a, _ in harness.actions()], [(14, 1)])
+        (siid, aiid, values), = harness.actions()
+        self.assertEqual((siid, aiid, json.loads(values[1]["value"])), (14, 1, {"mapId": 1234, "segmentId": [1]}))
+
+    def remapped(self, posted_at):
+        harness = self.robot(found=(UPLOADED[0], posted_at), map_cleaning=True)
+        for memory in (False, True):
+            harness.robot.props[(13, 5)] = memory
+            with self.assertLogs("hub.roidmi", "INFO"):
+                harness.watch.tick(harness.driver, harness.gate)
+        return harness
+
+    def test_given_map_memory_off_then_on_again_when_the_upload_is_older_then_the_map_waits_for_a_newer_one(self):
+        for posted_at in (NOW - 60, NOW):
+            with self.subTest(posted_at=posted_at):
+                harness = self.remapped(posted_at)
+
+                self.assertEqual(harness.driver.summary()["capabilities"], [])
+                with self.assertRaises(errors.ApiError) as raised:
+                    harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+                self.assertIn("until the robot uploads a newer one", raised.exception.detail)
+                self.assertEqual(harness.actions(), [])
+
+    def test_given_map_memory_off_then_on_again_when_a_newer_upload_is_read_then_the_map_is_back(self):
+        harness = self.remapped(NOW - 60)
+
+        harness.tracker.found = (UPLOADED[0], NOW + 1)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot", "trace"])
+        self.assertEqual(harness.driver.map()["map"], str(MAP_ID))
 
     def test_given_the_tracker_when_an_alert_takes_its_position_then_the_robot_is_left_out(self):
         self.assertEqual(self.robot().driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": None, "dock_mm": [-950, -1950]})

@@ -1,15 +1,14 @@
 import hashlib
-import io
 import logging
 import os
 import struct
-import tarfile
 import threading
 import unittest
 from unittest import mock
 
 import roidmi_tracker
 from roidmi_map_fake import MAP_ID
+from roidmi_robot_map import decode_upload
 from roidmi_tracker_fake import POINTS, SESSION, FakeTracker, map_upload, path_and_pos
 
 NOW = 1766316000
@@ -45,50 +44,6 @@ class DecodeTest(unittest.TestCase):
             with self.subTest(why=why), self.assertRaises(roidmi_tracker.TrackerError):
                 roidmi_tracker.decode_pos(data)
 
-    def test_given_a_map_upload_when_read_then_the_path_maps_id(self):
-        self.assertEqual(roidmi_tracker.map_id(map_upload(1234)), "1234")
-
-    def test_given_a_map_upload_with_too_many_or_too_large_members_first_when_read_then_refused(self):
-        def upload(*before):
-            out = io.BytesIO()
-            with tarfile.open(fileobj=out, mode="w:gz") as archive:
-                for name, size in before:
-                    info = tarfile.TarInfo(name)
-                    info.size = size
-                    archive.addfile(info, io.BytesIO(bytes(size)))
-                info = tarfile.TarInfo("LastRecord/path_map")
-                info.size = 8
-                archive.addfile(info, io.BytesIO(struct.pack("<2I", 7, 0)))
-            return out.getvalue()
-
-        many = upload(*[(f"LastRecord/f{i}", 8) for i in range(roidmi_tracker.MAP_MEMBERS)])
-        large = upload(("LastRecord/Grid.map", roidmi_tracker.MAP_SKIP_LIMIT + 1))
-        for why, data in {"many": many, "large": large}.items():
-            with self.subTest(why=why), self.assertRaises(roidmi_tracker.TrackerError):
-                roidmi_tracker.map_id(data)
-
-    def test_given_the_path_map_as_the_last_allowed_member_when_read_then_its_id(self):
-        data = io.BytesIO()
-        with tarfile.open(fileobj=data, mode="w:gz") as archive:
-            for i in range(roidmi_tracker.MAP_MEMBERS - 1):
-                archive.addfile(tarfile.TarInfo(f"LastRecord/f{i}"))
-            info = tarfile.TarInfo("LastRecord/path_map")
-            info.size = 8
-            archive.addfile(info, io.BytesIO(struct.pack("<2I", 7, 0)))
-
-        self.assertEqual(roidmi_tracker.map_id(data.getvalue()), "7")
-
-    def test_given_a_broken_map_upload_when_read_then_refused(self):
-        directory = io.BytesIO()
-        folder = tarfile.TarInfo("LastRecord/path_map")
-        folder.type = tarfile.DIRTYPE
-        with tarfile.open(fileobj=directory, mode="w:gz") as archive:
-            archive.addfile(folder)
-        cases = {"not gzip": b"nope", "no path map": map_upload(member="LastRecord/Charger2"), "cut": map_upload()[:30], "empty": b"", "a folder": directory.getvalue()}
-        for why, data in cases.items():
-            with self.subTest(why=why), self.assertRaises(roidmi_tracker.TrackerError):
-                roidmi_tracker.map_id(data)
-
 
 class TrackerTest(unittest.TestCase):
     def setUp(self):
@@ -102,6 +57,16 @@ class TrackerTest(unittest.TestCase):
 
         pos, mid = self.underTest.fresh()
         self.assertEqual((pos["robot_mm"], pos["posted_at"], mid), ([-850, -1850], NOW - 30, str(MAP_ID)))
+
+    def test_given_a_map_upload_when_refreshed_then_the_robots_map_with_its_post_time(self):
+        with self.assertLogs("hub.roidmi", "INFO") as logs:
+            self.underTest.refresh()
+
+        self.assertEqual(self.underTest.robot_map(), (decode_upload(map_upload()), NOW - 30))
+        self.assertIn(f"INFO:hub.roidmi:tracker map {MAP_ID}, 2 rooms", logs.output)
+
+    def test_given_no_map_upload_read_yet_when_asked_then_no_robot_map(self):
+        self.assertIsNone(self.underTest.robot_map())
 
     def test_given_nothing_new_when_refreshed_again_then_only_the_listing_is_read(self):
         self.underTest.refresh()
@@ -142,7 +107,7 @@ class TrackerTest(unittest.TestCase):
             self.underTest.refresh()
 
         self.assertEqual(self.underTest.fresh()[0]["robot_mm"], [1000, -1850])
-        self.assertEqual([line.split(":", 2)[2] for line in logs.output], ["tracker not read, the last position and map id are kept: HTTP 503", "tracker read again"])
+        self.assertEqual([line.split(":", 2)[2] for line in logs.output], ["tracker not read, the last position and map are kept: HTTP 503", "tracker read again"])
 
     def test_given_a_bad_position_when_refreshed_then_the_map_id_is_still_read_and_the_upload_not_fetched_again(self):
         self.fake.bodies["/pos/"] = b"garbage"
