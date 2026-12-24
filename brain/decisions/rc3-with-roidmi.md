@@ -58,4 +58,6 @@ tag at `f201269`, versionCode 10003, signed with the same EC certificate as
 rc.1 and rc.2 ([master plan](../plan/master-plan.md)).
 
 On 2026-12-24 Obtainium on the owner's phone lists `v0.1.0-rc.3` for the
-app, with no pending update. Pairing with the hub is not confirmed yet.
+app, with no pending update. After the owner uninstalled and reinstalled
+it, rc.3 runs on the owner's phone: "I uninstalled and installed it again.
+Works."
