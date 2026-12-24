@@ -58,6 +58,7 @@ sources:
   - owner dialog 2026-12-24 "Merge and deploy (Recommended)"
   - https://github.com/marvinformatics/bumper-app/pull/30
   - owner dialog 2026-12-24 "Turn it back on (Recommended)"
+  - owner 2026-12-24 "I would prefer you read the gz and be cloud independent"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -473,6 +474,13 @@ drops the current ROIDMI map until a new one is uploaded.": "Turn it back on
 robot, after the owner's answer. The hub hides the ROIDMI map until the
 robot uploads a new one.
 
+Asked which map format the hub needs, the owner answered on 2026-12-24: "I
+would prefer you read the gz and be cloud independent". So the hub reads the
+robot's own map uploads from the tracker, with no cloud copy and no
+hand-made file. The map fix is a coding task: read the robot's own map
+files. The hidden map shows again once the hub reads an upload that matches
+the robot.
+
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
 about eCapture (eBPF TLS capture), with "could this help?"; "can't we run Mi
@@ -533,6 +541,9 @@ records only this policy, never a value.
 
 ## Replaced
 
+- The options of copying the map in from the cloud or by hand: the owner's
+  "I would prefer you read the gz and be cloud independent" (2026-12-24)
+  makes the hub read the robot's own map uploads.
 - The app-view part of "Tudo local, sem mapa" (2026-12-23), where the ROIDMI
   showed status only with no map or position: the owner's "cool, I want to
   see roidmi on bumper-app too" (2026-12-24), with the local tracker, shows
