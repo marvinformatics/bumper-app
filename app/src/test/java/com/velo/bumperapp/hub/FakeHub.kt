@@ -51,6 +51,8 @@ class FakeHub(private val answer: (String) -> Answer? = { null }) : Client {
       rest == "status" || method == "POST" && (rest == "clean" || rest in CONTROLS) ->
           ok(if (roidmi) "roidmi_status" else "status")
       rest == "settings" -> ok(if (roidmi) "roidmi_settings" else "settings")
+      roidmi && rest == "map" -> ok("map")
+      roidmi && rest in setOf("positions", "trace") -> ok("roidmi_$rest")
       roidmi -> null
       rest == "consumables" || rest.endsWith("/reset") -> ok("consumables")
       rest == "map" -> ok("map")
@@ -70,7 +72,9 @@ class FakeHub(private val answer: (String) -> Answer? = { null }) : Client {
     private val CONTROLS = setOf("pause", "resume", "stop", "dock", "locate")
     private val root = Path.of(System.getProperty("repo.root"), "contract")
 
-    val ROBOTS: String =
+    val ROBOTS: String = robots()
+
+    fun robots(vararg roidmiCapabilities: String): String =
         JsonParser.parseString(example("api", "robots"))
             .asJsonObject
             .also {
@@ -78,7 +82,8 @@ class FakeHub(private val answer: (String) -> Answer? = { null }) : Client {
                   .add(
                       JsonParser.parseString(
                           """{"id":"$ROIDMI","kind":"roidmi","name":"Robot 2","model":"model-2",
-                            "online":true,"capabilities":[]}"""
+                            "online":true,"capabilities":
+                            ${roidmiCapabilities.joinToString(",", "[", "]") { c -> "\"$c\"" }}}"""
                       )
                   )
             }

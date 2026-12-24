@@ -32,7 +32,7 @@ The pencil at the top switches hub, server or robot.
 
 The status refreshes every few seconds while the app is open.
 
-The screens follow what each robot can do, as the hub lists it: without `map` there is no **Map** tab, the **Rooms**, **Zone** and **No-go** modes need `rooms`, `area` and `zones`, and schedules need `schedules`. The ROIDMI lists none of these yet, so it shows Home and Settings only.
+The screens follow what each robot can do, as the hub lists it: without `map` there is no **Map** tab, the **Rooms**, **Zone** and **No-go** modes need `rooms`, `area` and `zones`, and schedules need `schedules`. The ROIDMI lists `map`, `rooms`, `area` and `spot` once the hub has its map, and `trace` with the hub's tracker set. Its map then shows where it is and the path of its clean, like the T9's, but moving in steps of about a minute, as the robot reports it.
 
 ## Map
 
@@ -61,7 +61,7 @@ After an error the watcher waits five minutes and resumes the job, at most twice
 
 Each push names its robot. Each robot's jobs have their own notifications, under the robot's name once the app has listed the robots. Error texts are Ecovacs ones; a ROIDMI error shows its code.
 
-With the hub paired, a notification that needs you (stuck, low battery, not resumed, still stuck) then shows a picture of the map around the robot, about 4 × 4 m, with the robot ringed in red, and names its room and its 1 m square, such as `Kitchen · B10`. Squares count from A1 at the south-west corner of the rooms, letters going east and numbers going north. The picture comes from the hub, never through the push service. Without the hub in 15 s, or for the ROIDMI, which has no position yet, the notification stays text.
+With the hub paired, a notification that needs you (stuck, low battery, not resumed, still stuck) then shows a picture of the map around the robot, about 4 × 4 m, with the robot ringed in red, and names its room and its 1 m square, such as `Kitchen · B10`. Squares count from A1 at the south-west corner of the rooms, letters going east and numbers going north. The picture comes from the hub, never through the push service. Without the hub in 15 s, or for the ROIDMI, whose alerts don't carry its position, the notification stays text.
 
 ## Settings
 

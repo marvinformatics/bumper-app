@@ -14,6 +14,7 @@ import miot
 import public
 import roidmi
 import roidmi_map
+import roidmi_tracker
 from bumper_fake import FakeBumper
 from miio_fake import TOKEN, FakeRoidmi, drop, error
 from roidmi_map_fake import MAP_ID, synthetic
@@ -70,7 +71,7 @@ def effects():
 
 
 class Harness:
-    def __init__(self, test, props=None, clock=lambda: NOW, resumes=False, map_file=None, names=None, map_cleaning=False):
+    def __init__(self, test, props=None, clock=lambda: NOW, resumes=False, map_file=None, names=None, map_cleaning=False, tracker=None):
         self.robot = FakeRoidmi(docked() if props is None else props)
         self.robot.effects = effects()
         test.addCleanup(self.robot.close)
@@ -86,7 +87,7 @@ class Harness:
         if map_file is not None:
             self.map_path.write_bytes(map_file)
         static_map = roidmi_map.StaticMap(str(self.map_path))
-        self.driver = roidmi.Roidmi("roidmi-1", "ROIDMI 1", self.client, self.gate, self.watch, clock=lambda: NOW, static_map=static_map, names=names, map_cleaning=map_cleaning)
+        self.driver = roidmi.Roidmi("roidmi-1", "ROIDMI 1", self.client, self.gate, self.watch, clock=lambda: NOW, static_map=static_map, names=names, map_cleaning=map_cleaning, tracker=tracker)
 
     def actions(self):
         return [(r["params"]["siid"], r["params"]["aiid"], r["params"]["in"]) for r in self.robot.sent("action")]
@@ -1105,6 +1106,122 @@ class MapTest(unittest.TestCase):
         self.assertEqual((raised.exception.code, harness.actions()), ("unsupported", []))
 
 
+class StubTracker:
+    def __init__(self, pos, map_id=str(MAP_ID)):
+        self.pos = pos
+        self.map_id = map_id
+
+    def latest(self):
+        return self.pos, self.map_id
+
+    def fresh(self):
+        return self.pos, self.map_id
+
+
+LIVE = {"robot_mm": [-850, -1850], "trace": "7", "points": [[-900, -1900, True], [-850, -1900, True], [-850, -1850, True]], "posted_at": NOW - 30}
+
+
+class TrackerTest(unittest.TestCase):
+    def robot(self, pos=LIVE, map_id=str(MAP_ID), **options):
+        harness = Harness(self, map_file=synthetic(), tracker=StubTracker(pos, map_id), **options)
+        harness.watch.tick(harness.driver, harness.gate)
+        return harness
+
+    def test_given_the_tracker_when_listed_then_the_map_capabilities_and_the_trace(self):
+        self.assertEqual(self.robot().driver.summary()["capabilities"], ["map", "rooms", "area", "spot", "trace"])
+
+    def test_given_the_tracker_when_positions_are_read_then_the_robot_with_its_post_time_and_cadence(self):
+        self.assertEqual(
+            self.robot().driver.positions(),
+            {"map": str(MAP_ID), "robot_mm": [-850, -1850], "dock_mm": [-950, -1950], "posted_at": NOW - 30, "cadence_s": 60},
+        )
+
+    def test_given_no_fresh_position_when_read_then_no_robot_and_no_trail(self):
+        harness = self.robot(pos=None)
+
+        self.assertEqual(harness.driver.positions()["robot_mm"], None)
+        self.assertEqual(harness.driver.positions()["posted_at"], None)
+        self.assertIsNone(harness.driver.map()["robot_mm"])
+        self.assertEqual(harness.driver.trace(0), {"trace": None, "start": 0, "total": 0, "points": [], "posted_at": None, "cadence_s": 60})
+        self.assertEqual(harness.driver.trace(2, "7")["trace"], "7")
+        self.assertEqual(harness.driver.trace(2, "7")["points"], [])
+
+    def test_given_the_tracker_when_positions_and_the_trace_are_read_then_they_have_the_contracts_shape(self):
+        driver = self.robot().driver
+
+        for answer, name in ((driver.positions(), "roidmi_positions"), (driver.trace(0), "roidmi_trace")):
+            with self.subTest(name=name):
+                example = contract(name)
+                self.assertEqual({k: type(v) for k, v in answer.items()}, {k: type(v) for k, v in example.items()})
+
+    def test_given_the_tracker_when_the_map_is_read_then_the_robot_is_on_it(self):
+        self.assertEqual(self.robot().driver.map()["robot_mm"], [-850, -1850])
+
+    def test_given_the_trail_when_traced_then_it_follows_the_t9s_paging(self):
+        driver = self.robot().driver
+        cases = {
+            "from the start": ((0, None), 0, LIVE["points"]),
+            "from a point": ((2, "7"), 2, LIVE["points"][2:]),
+            "at the end": ((3, "7"), 3, []),
+            "past the end": ((4, "7"), 0, LIVE["points"]),
+            "another job": ((2, "6"), 0, LIVE["points"]),
+        }
+        for why, ((since, trace), start, points) in cases.items():
+            with self.subTest(why=why):
+                answer = driver.trace(since, trace)
+                self.assertEqual((answer["trace"], answer["start"], answer["total"], answer["points"]), ("7", start, 3, points))
+                self.assertEqual(answer["cadence_s"], 60)
+
+    def test_given_a_long_trail_when_traced_then_at_most_a_thousand_points_an_answer(self):
+        points = [[i, 0, True] for i in range(2500)]
+        driver = self.robot(pos={**LIVE, "points": points}).driver
+
+        self.assertEqual(len(driver.trace(0)["points"]), 1000)
+        self.assertEqual(driver.trace(2000, "7")["points"], points[2000:])
+
+    def test_given_no_tracker_when_traced_then_unsupported_and_no_trace_capability(self):
+        harness = Harness(self, map_file=synthetic())
+        harness.watch.tick(harness.driver, harness.gate)
+
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.trace(0)
+        self.assertEqual(raised.exception.code, "unsupported")
+        self.assertNotIn("trace", harness.driver.summary()["capabilities"])
+        self.assertNotIn("cadence_s", harness.driver.positions())
+
+    def test_given_the_robot_on_another_map_when_used_then_the_map_is_left_out_and_cleans_get_map_changed(self):
+        harness = self.robot(map_id="1700000002", map_cleaning=True)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], [])
+        for read in (harness.driver.map, harness.driver.positions, lambda: harness.driver.trace(0)):
+            with self.assertRaises(errors.ApiError) as raised:
+                read()
+            self.assertEqual(raised.exception.code, "unsupported")
+            self.assertIn("1700000002", raised.exception.detail)
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+        self.assertEqual((raised.exception.status, raised.exception.code, raised.exception.detail, harness.actions()), (409, "changed", "map_changed", []))
+
+    def test_given_the_tracker_without_a_map_id_yet_when_listed_then_the_map_file_is_shown_but_cleans_wait(self):
+        harness = self.robot(map_id=None, map_cleaning=True)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot", "trace"])
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+        self.assertEqual((raised.exception.code, harness.actions()), ("refused", []))
+        self.assertIn("map id", raised.exception.detail)
+
+    def test_given_the_trackers_map_id_matching_when_rooms_are_cleaned_then_the_start_is_sent(self):
+        harness = self.robot(map_cleaning=True)
+
+        harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+
+        self.assertEqual([(s, a) for s, a, _ in harness.actions()], [(14, 1)])
+
+    def test_given_the_tracker_when_an_alert_takes_its_position_then_the_robot_is_left_out(self):
+        self.assertEqual(self.robot().driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": None, "dock_mm": [-950, -1950]})
+
+
 class ApiTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -1189,7 +1306,7 @@ class StartTest(unittest.TestCase):
 
     def start(self, **env):
         with mock.patch.dict(os.environ, {"ROIDMI_TOKEN_FILE": str(self.token_file), **env}, clear=False):
-            for key in ("ROIDMI_HOST", "ROIDMI_ID", "ROIDMI_PUSHES", "ROIDMI_RESUME", "ROIDMI_MAP_CLEANING", "ROIDMI_MAP_FILE"):
+            for key in ("ROIDMI_HOST", "ROIDMI_ID", "ROIDMI_PUSHES", "ROIDMI_RESUME", "ROIDMI_MAP_CLEANING", "ROIDMI_MAP_FILE", "ROIDMI_TRACKER_URL"):
                 if key not in env:
                     os.environ.pop(key, None)
             return hub.start_roidmi(mock.Mock(), lambda m: None, self.directory.name, self.names)
@@ -1217,6 +1334,28 @@ class StartTest(unittest.TestCase):
                 options = driver.call_args.kwargs
                 self.assertEqual((options["map_cleaning"], options["static_map"], options["names"]), (map_cleaning, static_map.return_value, self.names))
                 self.assertIn(f"map cleaning {'on' if map_cleaning else 'off'}", logs.output[-1])
+
+    def test_given_a_tracker_url_when_started_then_the_driver_reads_it_on_its_own_thread_and_never_logs_it(self):
+        self.token_file.write_text(TOKEN)
+        url = "http://tracker.example.test:8080/"
+
+        with mock.patch("hub.roidmi.Roidmi") as driver, self.assertLogs("hub", "INFO") as logs:
+            self.start(ROIDMI_HOST="127.0.0.1", ROIDMI_TRACKER_URL=url)
+
+        tracker = driver.call_args.kwargs["tracker"]
+        self.assertIsInstance(tracker, roidmi_tracker.Tracker)
+        self.assertIn(mock.call(target=tracker.run, args=mock.ANY, daemon=True), self.started.call_args_list)
+        self.assertIn("tracker on", logs.output[-1])
+        self.assertFalse([line for line in logs.output if "tracker.example" in line])
+
+    def test_given_no_or_a_bad_tracker_url_when_started_then_no_tracker_and_the_url_never_logged(self):
+        self.token_file.write_text(TOKEN)
+        for url in ("", "tracker.example.test:8080", "ftp://tracker.example.test/"):
+            with self.subTest(url=url), mock.patch("hub.roidmi.Roidmi") as driver, self.assertLogs("hub", "INFO") as logs:
+                self.start(ROIDMI_HOST="127.0.0.1", ROIDMI_TRACKER_URL=url)
+                self.assertIsNone(driver.call_args.kwargs["tracker"])
+                self.assertIn("tracker off", logs.output[-1])
+                self.assertFalse([line for line in logs.output if "tracker.example" in line])
 
     def test_given_pushes_on_when_started_then_the_watch_sends(self):
         self.token_file.write_text(TOKEN)

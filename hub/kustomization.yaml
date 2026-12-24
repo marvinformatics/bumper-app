@@ -21,5 +21,6 @@ configMapGenerator:
       - miot.py
       - roidmi.py
       - roidmi_map.py
+      - roidmi_tracker.py
       - alerts.py
       - requirements.txt

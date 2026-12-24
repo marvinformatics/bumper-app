@@ -15,6 +15,7 @@ import miot
 import public
 import roidmi
 import roidmi_map
+import roidmi_tracker
 import watcher
 from names import RoomNames
 from phones import Phones
@@ -48,6 +49,26 @@ def _on(value):
     return "on" if value else "off"
 
 
+def start_tracker():
+    url = os.environ.get("ROIDMI_TRACKER_URL", "").strip()
+    if not url:
+        return None
+    if not roidmi_tracker.usable_url(url):
+        log.error("ROIDMI_TRACKER_URL isn't an http or https URL, so the tracker is left out")
+        return None
+    tracker = roidmi_tracker.Tracker(url)
+    threading.Thread(target=tracker.run, args=(threading.Event(),), daemon=True).start()
+    return tracker
+
+
+def alert_where(robots):
+    def where(robot_id):
+        robot = robots().get(robot_id)
+        return getattr(robot, "alert_positions", robot.positions)()
+
+    return where
+
+
 def start_roidmi(health, send, state, names=None):
     host = os.environ.get("ROIDMI_HOST")
     token = roidmi_token() if host else None
@@ -58,6 +79,7 @@ def start_roidmi(health, send, state, names=None):
     pushes = os.environ.get("ROIDMI_PUSHES", "false") == "true"
     resumes = os.environ.get("ROIDMI_RESUME", "false") == "true"
     map_cleaning = os.environ.get("ROIDMI_MAP_CLEANING", "false") == "true"
+    tracker = start_tracker()
     gate = miot.Gate()
     client = miot.Miio(host, token, miot.MessageIds(os.path.join(state, "roidmi-ids.json")))
     watch = roidmi.Watch(robot_id, os.path.join(state, "roidmi.json"), send, pushes, resumes=resumes)
@@ -71,8 +93,9 @@ def start_roidmi(health, send, state, names=None):
         static_map=roidmi_map.StaticMap(os.environ.get("ROIDMI_MAP_FILE") or os.path.join(state, "roidmi-map.gz")),
         names=names,
         map_cleaning=map_cleaning,
+        tracker=tracker,
     )
-    log.info("ROIDMI %s, pushes %s, auto-resume %s, map cleaning %s", robot_id, _on(pushes), _on(resumes), _on(map_cleaning))
+    log.info("ROIDMI %s, pushes %s, auto-resume %s, map cleaning %s, tracker %s", robot_id, _on(pushes), _on(resumes), _on(map_cleaning), _on(tracker))
 
     def run():
         try:
@@ -91,7 +114,7 @@ def run_api():
         link = ecovacs.Link(os.environ["BUMPER_API"])
         names = RoomNames(state)
         pool = ThreadPoolExecutor(ecovacs.PARALLEL_CALLS * 2)
-        found = alerts.Alerts(state, lambda robot: robots.get(robot).positions())
+        found = alerts.Alerts(state, alert_where(lambda: robots))
         others = start_roidmi(health, found.sending(send), state, names)
         robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names, pool), others)
         api = public.Api(phones(), robots, names, os.environ["PUBLIC_URL"], found)

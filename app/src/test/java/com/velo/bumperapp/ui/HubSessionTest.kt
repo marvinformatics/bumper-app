@@ -392,6 +392,38 @@ class HubSessionTest {
   }
 
   @Test
+  fun givenTheRoidmiCleaning_whenPolled_thenItMovesOnItsMapAndDrawsItsTrail() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ROIDMI)
+    var moved = false
+    val hub = FakeHub {
+      when {
+        it == "GET /api/v1/robots" -> Answer(200, FakeHub.robots("map", "trace"))
+        moved && it.endsWith("/positions") ->
+            Answer(200, """{"map":"mid-1","robot_mm":[150,250],"posted_at":1,"cadence_s":60}""")
+        else -> null
+      }
+    }
+    val io = StandardTestDispatcher(testScheduler)
+    val underTest =
+        Session(backgroundScope, io, store, Network(store, hub = hub, io = io, compute = io)) {
+          MapUi(it, it.grid.frame()!!, BlankImage)
+        }
+    underTest.start()
+    underTest.setForeground(true)
+    runCurrent()
+    underTest.loadMap()
+    runCurrent()
+
+    moved = true
+    advanceTimeBy(3_001)
+
+    val map = underTest.state.value.map?.map
+    assertThat(map?.positions?.robot).isEqualTo(PointMm(150, 250))
+    assertThat(map?.trail?.lines)
+        .containsExactly(listOf(PointMm(100, 200), PointMm(150, 200), PointMm(150, 250)))
+  }
+
+  @Test
   fun givenATraceReadFailing_whenPolled_thenTheRobotStillMovesAndTheTrailStays() = runTest {
     val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
     var underTest: Session? = null

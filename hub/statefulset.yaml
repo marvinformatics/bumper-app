@@ -73,6 +73,12 @@ spec:
               value: /state
             - name: ROIDMI_TOKEN_FILE
               value: /roidmi/token
+            - name: ROIDMI_TRACKER_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hub-roidmi-tracker
+                  key: url
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

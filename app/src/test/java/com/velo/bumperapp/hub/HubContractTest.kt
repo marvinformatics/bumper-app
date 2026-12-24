@@ -86,6 +86,8 @@ class HubContractTest {
             "unauthorized",
             "alert",
             "trace",
+            "roidmi_positions",
+            "roidmi_trace",
         )
     assertThat(listed("lan")).containsExactlyInAnyOrder("pair_request", "pair_response", "phones")
   }
@@ -279,6 +281,28 @@ class HubContractTest {
                     TracePoint(PointMm(100, 200), true),
                     TracePoint(PointMm(150, 200), true),
                     TracePoint(PointMm(400, 600), false),
+                ),
+            )
+        )
+  }
+
+  @Test
+  fun givenTheRoidmiPositionsAndTraceExamples_whenRead_thenTheRobotAndItsTrail() = runTest {
+    val hub = FakeHub {
+      if (it == "GET /api/v1/robots") Answer(200, FakeHub.robots("map", "trace")) else null
+    }
+    val underTest = robot(hub, FakeHub.ROIDMI)
+
+    assertThat(underTest.positions("mid-1")).isEqualTo(Positions(PointMm(10, 20), PointMm(0, 0)))
+    assertThat(underTest.trace(Trail()))
+        .isEqualTo(
+            Trace(
+                "1700000100",
+                0,
+                listOf(
+                    TracePoint(PointMm(100, 200), true),
+                    TracePoint(PointMm(150, 200), true),
+                    TracePoint(PointMm(150, 250), true),
                 ),
             )
         )

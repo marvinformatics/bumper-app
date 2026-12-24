@@ -147,11 +147,25 @@ Without the cloud there is no live map. In step 7, the map is downloaded once fr
   - for an area: task 2 with one four-corner area;
   - for a spot: task 4 with a 1.6 m square, the size Mi Home draws.
   The corners go top left, top right, bottom right, bottom left, with y up. Each is a first write, so `ROIDMI_MAP_CLEANING` refuses them until its live try.
-- **Unknown map id.** The robot doesn't refuse a map id it doesn't have: a live room clean with one started anyway. No local property gives the robot's current map id; it is only in the cloud's map files. So the hub can't check the file against the robot, and it lists the file's id and age with the robot instead. After map memory goes from off to on, the file is left out until it is replaced with one saved later.
+- **Unknown map id.** The robot doesn't refuse a map id it doesn't have: a live room clean with one started anyway. No local property gives the robot's current map id. With the [tracker](#tracker) set, its map uploads give it, and the hub checks the file against it; the hub also lists the file's id and age with the robot. After map memory goes from off to on, the file is left out until it is replaced with one saved later.
 - **Refresh before the block.** The map is downloaded again right before the block (owner's OK), so the hub has the robot's last map.
 - **Stale map.** If the robot remaps later, room ids and coordinates go stale. The way back is to lift the block, download again, then block again. Room merge and split stay out, because they change the map.
 - **Room names.** Names live in the hub, so a rename writes nothing to the robot, like the T9's names today.
 - **Fixtures.** They use a made-up map, rooms and coordinates.
+
+## Tracker
+
+The robot posts its map and position, about every 60 s, to a tracker on the owner's LAN, a small receiver that keeps the uploads. The hub reads the newest ones over HTTP from `ROIDMI_TRACKER_URL` and never asks the robot; see the [hub service](hub-service.md#roidmi).
+
+- **Listing.** `GET /` answers `{"maps": [...], "pos": [...]}`, the newest names last, each named for its UTC post time, `YYYYMMDD-HHMMSS.tar.gz` or `.bin`.
+- **Position.** `GET /pos/` answers the newest `PathAndPos` upload, little-endian:
+  - bytes 0–11: x and y in metres, then the heading in radians, as 32-bit floats;
+  - bytes 12–15: the clean's session id, a 32-bit unsigned integer;
+  - bytes 16–19: the number of path points; bytes 20–23 are 0;
+  - then each path point as two 32-bit signed integers, x and y in mm, oldest first;
+  - then the MD5 of everything before it, as 32 lowercase hex digits and a 0 byte.
+  The coordinates are the map's, so the position and the path draw on the static map as they are.
+- **Map.** `GET /map/` answers the newest map upload, a tar.gz of the robot's `LastRecord` folder. Its `path_map` starts with the robot's map id, a 32-bit unsigned integer, which the hub compares to the map file's. The rest of the upload is the robot's own format, not the cloud's map file, so the hub still draws the static map.
 
 ## No-go zones and walls
 
