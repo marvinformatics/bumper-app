@@ -6,6 +6,7 @@ import com.velo.bumperapp.hub.Answer
 import com.velo.bumperapp.hub.FakeHub
 import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.PointMm
+import com.velo.bumperapp.map.RobotMap
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.HubLink
@@ -36,11 +37,16 @@ class HubSessionTest {
       scope: CoroutineScope,
       store: MemoryStore,
       hub: FakeHub,
+      render: suspend (RobotMap) -> MapUi? = { null },
   ): Session {
     val io = StandardTestDispatcher(testScheduler)
-    return Session(scope, io, store, Network(store, hub = hub, lan = hub, io = io, compute = io)) {
-      null
-    }
+    return Session(
+        scope,
+        io,
+        store,
+        Network(store, hub = hub, lan = hub, io = io, compute = io),
+        render,
+    )
   }
 
   @Test
@@ -620,6 +626,32 @@ class HubSessionTest {
   }
 
   @Test
+  fun givenAMapThatFailsToDrawAfterASwitch_whenItEnds_thenTheNewRobotShowsNoError() = runTest {
+    val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
+    lateinit var underTest: Session
+    var drawn = 0
+    underTest =
+        session(backgroundScope, store, FakeHub()) {
+          if (drawn++ == 0) {
+            underTest.select(underTest.state.value.devices.single { d -> d.did == FakeHub.ROIDMI })
+            throw IllegalArgumentException("not drawable")
+          }
+          null
+        }
+    underTest.start()
+    runCurrent()
+
+    underTest.loadMap()
+    runCurrent()
+
+    val state = underTest.state.value
+    assertThat(drawn).isEqualTo(1)
+    assertThat(state.device?.did).isEqualTo(FakeHub.ROIDMI)
+    assertThat(state.mapError).isNull()
+    assertThat(state.message).isNull()
+  }
+
+  @Test
   fun givenNoGoEditsAndAMap_whenAnotherRobotIsSelected_thenNothingOfTheFirstStays() = runTest {
     val store = MemoryStore(hub = paired, deviceId = FakeHub.ECOVACS)
     val hub = FakeHub()
@@ -644,7 +676,7 @@ class HubSessionTest {
     assertThat(state.overview).isNotNull()
     assertThat(state.overview!!.schedules).isEmpty()
     assertThat(state.overview!!.consumables).isEmpty()
-    assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
+    assertThat(hub.calls).allMatch { it.startsWith("GET ") }
   }
 
   @Test

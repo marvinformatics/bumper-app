@@ -37,11 +37,17 @@ class RobotSwitcherTest : AppTest() {
 
   @Volatile private var writeGate: IdlingDispatcher.Gate? = null
 
+  @Volatile private var zonesReadGate: IdlingDispatcher.Gate? = null
+
   private val hub = FakeHub {
     if (it == "PUT /api/v1/robots/did-1/zones" || it == "PUT /api/v1/robots/did-1/schedules") {
       writeGate?.pass(60_000)
     }
-    if (it == "GET /api/v1/robots/did-2/schedules") {
+    val zonesRead = zonesReadGate
+    if (it == "GET /api/v1/robots/did-1/zones" && zonesRead != null) {
+      zonesRead.pass(60_000)
+      FakeHub.error(503, "busy")
+    } else if (it == "GET /api/v1/robots/did-2/schedules") {
       Answer(
           200,
           FakeHub.example("api", "schedules").replace("\"enabled\": false", "\"enabled\": true"),
@@ -90,6 +96,28 @@ class RobotSwitcherTest : AppTest() {
   @After
   fun openTheGate() {
     writeGate?.open()
+    zonesReadGate?.open()
+  }
+
+  @Test
+  fun givenZonesReadBackFailingAfterASwitch_whenItEnds_thenTheNewRobotsMapStays() {
+    tab(R.string.tab_map).performClick()
+    assertShown(R.string.map_hint_rooms)
+    zonesReadGate = work.Gate()
+    compose.runOnUiThread {
+      session.saveZones(ZoneDraft("mid-1", emptyList(), MmRect(0, 0, 1, 1), "mid-1:x"))
+    }
+    settle()
+
+    val t9 = session.state.value.device!!
+    compose.runOnUiThread { session.select(t9.copy(did = "did-2", nick = "Robot 3")) }
+    assertShown(R.string.map_hint_rooms)
+    assertThat(session.state.value.map).isNotNull()
+    zonesReadGate!!.open()
+    settle()
+
+    assertThat(session.state.value.map).isNotNull()
+    assertThat(session.state.value.mapError).isNull()
   }
 
   @Test
@@ -203,7 +231,7 @@ class RobotSwitcherTest : AppTest() {
         )
         .isEmpty()
     assertThat(store.deviceId).isEqualTo(FakeHub.ECOVACS)
-    assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
+    assertThat(hub.calls).allMatch { it.startsWith("GET ") }
   }
 
   @Test
@@ -223,7 +251,7 @@ class RobotSwitcherTest : AppTest() {
     assertTitle("Robot 1")
     tab(R.string.tab_map).assertIsSelected()
     assertThat(hub.calls).contains("GET /api/v1/robots/did-1/map")
-    assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
+    assertThat(hub.calls).allMatch { it.startsWith("GET ") }
   }
 
   @Test
@@ -305,6 +333,6 @@ class RobotSwitcherTest : AppTest() {
 
     assertShown(R.string.settings_consumables)
     tab(R.string.tab_settings).assertIsSelected()
-    assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
+    assertThat(hub.calls).allMatch { it.startsWith("GET ") }
   }
 }

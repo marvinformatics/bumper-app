@@ -355,7 +355,7 @@ class Session(
       } catch (e: BumperException) {
         if (!unpaired(e.reason) && stillShown()) mapFailed(e.reason)
       } catch (e: RuntimeException) {
-        mapFailed(BumperException.Reason.BadResponse(e.toString()))
+        if (stillShown()) mapFailed(BumperException.Reason.BadResponse(e.toString()))
       } finally {
         if (currentCoroutineContext().isActive) _state.update { it.copy(mapLoading = false) }
       }
@@ -444,6 +444,7 @@ class Session(
       val read = robot.zones(mid)
       updateMapIfStillShowing(mid) { it.withZones(read.zones, read.etag) }
     } catch (e: BumperException) {
+      if (!stillShown()) return
       _state.update { s ->
         if (s.map?.map?.mid != mid) s else s.copy(map = null, mapError = e.reason)
       }
