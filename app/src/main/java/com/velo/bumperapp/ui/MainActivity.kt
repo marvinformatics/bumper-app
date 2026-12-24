@@ -34,6 +34,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -121,13 +122,25 @@ internal fun App(session: Session) {
       topBar = {
         TopAppBar(
             title = {
-              Text(
-                  device?.label
-                      ?: stringResource(
-                          if (state.link is Link.Bumper) R.string.connection_title
-                          else R.string.pairing_title
-                      )
-              )
+              if (device != null && !state.editingConnection) {
+                RobotTitle(
+                    device,
+                    state.devices,
+                    enabled = !state.zonesSaving && state.schedulesSaving.isEmpty(),
+                    onOpen = session::refreshRobots,
+                ) {
+                  if (shown == Tab.MAP && !it.can(Device.MAP)) tab = Tab.HOME
+                  session.select(it)
+                }
+              } else {
+                Text(
+                    device?.label
+                        ?: stringResource(
+                            if (state.link is Link.Bumper) R.string.connection_title
+                            else R.string.pairing_title
+                        )
+                )
+              }
             },
             actions = {
               if (device != null && !state.editingConnection) {
@@ -157,10 +170,12 @@ internal fun App(session: Session) {
     if (device == null || state.editingConnection) {
       ConnectionScreen(state, session, modifier)
     } else {
-      when (shown) {
-        Tab.HOME -> HomeScreen(state, session, modifier)
-        Tab.MAP -> MapScreen(state, session, modifier)
-        Tab.SETTINGS -> SettingsScreen(state, session, modifier)
+      key(device.did) {
+        when (shown) {
+          Tab.HOME -> HomeScreen(state, session, modifier)
+          Tab.MAP -> MapScreen(state, session, modifier)
+          Tab.SETTINGS -> SettingsScreen(state, session, modifier)
+        }
       }
     }
   }

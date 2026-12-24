@@ -239,6 +239,23 @@ class Session(
     uploadCurrentMapsRoomNames(hub, devices)
   }
 
+  /** Lists the robots again, so the robot menu shows which are online now; nothing else changes. */
+  fun refreshRobots() {
+    val link = _state.value.link ?: return
+    scope.launch {
+      val devices =
+          try {
+            listed(link)
+          } catch (e: BumperException) {
+            unpaired(e.reason)
+            return@launch
+          } catch (_: IllegalArgumentException) {
+            return@launch
+          }
+      _state.update { if (it.link == link && it.device != null) it.copy(devices = devices) else it }
+    }
+  }
+
   fun editConnection(editing: Boolean) = _state.update {
     it.copy(editingConnection = editing, candidate = null)
   }
@@ -258,6 +275,7 @@ class Session(
     robotJob?.cancel()
     robotJob = SupervisorJob(scope.coroutineContext[Job])
     robot = remote.robot(link, device)
+    switching = emptyMap()
     _state.update {
       UiState(
           link = link,
@@ -296,7 +314,7 @@ class Session(
                 }
               }
             } catch (e: BumperException) {
-              if (unpaired(e.reason)) return@launch
+              if (unpaired(e.reason) || !stillShown()) return@launch
               _state.update { it.copy(statusError = e.reason) }
             }
             delay(POLL_MILLIS)
@@ -335,11 +353,11 @@ class Session(
       } catch (e: CancellationException) {
         throw e
       } catch (e: BumperException) {
-        if (!unpaired(e.reason)) mapFailed(e.reason)
+        if (!unpaired(e.reason) && stillShown()) mapFailed(e.reason)
       } catch (e: RuntimeException) {
-        mapFailed(BumperException.Reason.BadResponse(e.toString()))
+        if (stillShown()) mapFailed(BumperException.Reason.BadResponse(e.toString()))
       } finally {
-        if (currentCoroutineContext().isActive) _state.update { it.copy(mapLoading = false) }
+        if (stillShown()) _state.update { it.copy(mapLoading = false) }
       }
     }
   }
@@ -402,11 +420,13 @@ class Session(
         if (failure != mapChanged) readBackZones(robot, draft.mid)
         outcome = failure ?: Message.Done(R.string.done_zones_saved)
       } finally {
-        _state.update {
-          it.copy(zonesSaving = false, zoneDraft = null, message = outcome ?: it.message)
+        if (this@Session.robot === robot) {
+          _state.update {
+            it.copy(zonesSaving = false, zoneDraft = null, message = outcome ?: it.message)
+          }
         }
       }
-      if (outcome == mapChanged) loadMap(force = true)
+      if (outcome == mapChanged && this@Session.robot === robot) loadMap(force = true)
     }
   }
 
@@ -424,6 +444,7 @@ class Session(
       val read = robot.zones(mid)
       updateMapIfStillShowing(mid) { it.withZones(read.zones, read.etag) }
     } catch (e: BumperException) {
+      if (!stillShown()) return
       _state.update { s ->
         if (s.map?.map?.mid != mid) s else s.copy(map = null, mapError = e.reason)
       }
@@ -520,11 +541,14 @@ class Session(
         robot.write()
         written = true
       } catch (e: BumperException) {
-        fail(e.reason)
+        if (stillShown()) fail(e.reason)
       } finally {
-        onEnd(written)
-        _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
+        if (this@Session.robot === robot) {
+          onEnd(written)
+          _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
+        }
       }
+      if (this@Session.robot !== robot) return@launchForRobot
       try {
         loadOverview()
       } catch (_: BumperException) {}
@@ -601,11 +625,13 @@ class Session(
         try {
           block()
         } catch (e: BumperException) {
-          if (!unpaired(e.reason)) fail(e.reason)
+          if (!unpaired(e.reason) && stillShown()) fail(e.reason)
         } catch (e: IllegalArgumentException) {
-          fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
+          if (stillShown()) fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
         }
       }
+
+  private suspend fun stillShown() = currentCoroutineContext().isActive
 
   private fun unpaired(reason: Reason): Boolean {
     if (reason != Reason.Unauthorized || _state.value.link !is Link.Hub) return false
