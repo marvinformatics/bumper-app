@@ -420,8 +420,10 @@ class Session(
         if (failure != mapChanged) readBackZones(robot, draft.mid)
         outcome = failure ?: Message.Done(R.string.done_zones_saved)
       } finally {
-        _state.update {
-          it.copy(zonesSaving = false, zoneDraft = null, message = outcome ?: it.message)
+        if (this@Session.robot === robot) {
+          _state.update {
+            it.copy(zonesSaving = false, zoneDraft = null, message = outcome ?: it.message)
+          }
         }
       }
       if (outcome == mapChanged) loadMap(force = true)
@@ -540,8 +542,10 @@ class Session(
       } catch (e: BumperException) {
         fail(e.reason)
       } finally {
-        onEnd(written)
-        _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
+        if (this@Session.robot === robot) {
+          onEnd(written)
+          _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
+        }
       }
       try {
         loadOverview()

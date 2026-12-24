@@ -20,6 +20,7 @@ import com.velo.bumperapp.hub.FakeHub
 import com.velo.bumperapp.map.MmRect
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.HubLink
+import com.velo.bumperapp.model.Schedule
 import com.velo.bumperapp.robot.Network
 import com.velo.bumperapp.robot.Remote
 import org.assertj.core.api.Assertions.assertThat
@@ -40,7 +41,12 @@ class RobotSwitcherTest : AppTest() {
     if (it == "PUT /api/v1/robots/did-1/zones" || it == "PUT /api/v1/robots/did-1/schedules") {
       writeGate?.pass(60_000)
     }
-    if (it == "GET /api/v1/robots") {
+    if (it == "GET /api/v1/robots/did-2/schedules") {
+      Answer(
+          200,
+          FakeHub.example("api", "schedules").replace("\"enabled\": false", "\"enabled\": true"),
+      )
+    } else if (it == "GET /api/v1/robots") {
       val robots = if (roidmiMap) FakeHub.robots("map", "rooms", "area", "spot") else FakeHub.ROBOTS
       Answer(
           200,
@@ -101,22 +107,51 @@ class RobotSwitcherTest : AppTest() {
   }
 
   @Test
-  fun givenAScheduleSwitchStillWriting_whenAnotherRobotWithTheSameScheduleIsShown_thenItIsItsOwn() {
-    val off = session.state.value.overview!!.schedules.first { !it.enabled }
+  fun givenASwitchOffStillWriting_whenAnotherRobotWithTheSameScheduleIsShown_thenItStaysOn() {
+    assertOwnSchedulesAfterSwitching { it.enabled }
+  }
+
+  @Test
+  fun givenASwitchOnStillWriting_whenAnotherRobotWithTheSameScheduleIsShown_thenItStaysOn() {
+    assertOwnSchedulesAfterSwitching { !it.enabled }
+  }
+
+  private fun assertOwnSchedulesAfterSwitching(which: (Schedule) -> Boolean) {
+    val schedule = session.state.value.overview!!.schedules.first(which)
     writeGate = work.Gate()
-    compose.runOnUiThread { session.switchSchedule(off, true) }
+    compose.runOnUiThread { session.switchSchedule(schedule, !schedule.enabled) }
     settle()
 
     val t9 = session.state.value.device!!
     compose.runOnUiThread { session.select(t9.copy(did = "did-2", nick = "Robot 3")) }
     settle()
 
-    assertThat(session.state.value.overview!!.schedules.single { it.sid == off.sid }.enabled)
-        .isFalse()
+    assertThat(session.state.value.overview!!.schedules.map { it.enabled }).containsOnly(true)
     writeGate!!.open()
     settle()
-    assertThat(session.state.value.overview!!.schedules.single { it.sid == off.sid }.enabled)
-        .isFalse()
+    assertThat(session.state.value.overview!!.schedules.map { it.enabled }).containsOnly(true)
+    assertThat(session.state.value.schedulesSaving).isEmpty()
+  }
+
+  @Test
+  fun givenZonesStillSaving_whenAnotherRobotIsShownAndItsZonesEdited_thenTheEditsStay() {
+    writeGate = work.Gate()
+    compose.runOnUiThread {
+      session.saveZones(ZoneDraft("mid-1", emptyList(), MmRect(0, 0, 1, 1), "mid-1:x"))
+    }
+    settle()
+
+    val t9 = session.state.value.device!!
+    val draft = ZoneDraft("mid-1", emptyList(), MmRect(0, 0, 2, 2), "mid-1:y")
+    compose.runOnUiThread {
+      session.select(t9.copy(did = "did-2", nick = "Robot 3"))
+      session.editZones(draft)
+    }
+    writeGate!!.open()
+    settle()
+
+    assertThat(session.state.value.zoneDraft).isEqualTo(draft)
+    assertThat(session.state.value.zonesSaving).isFalse()
   }
 
   private fun assertDisabledWhile(write: () -> Unit) {

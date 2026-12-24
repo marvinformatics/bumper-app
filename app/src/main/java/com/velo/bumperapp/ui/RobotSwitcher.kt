@@ -78,7 +78,7 @@ fun RobotTitle(
                       R.string.robot_entry,
                       other.label,
                       stringResource(
-                          if (other.online) R.string.robot_online else R.string.robot_offline
+                          if (other.online) R.string.robot_online else R.string.connection_offline
                       ),
                   )
               )

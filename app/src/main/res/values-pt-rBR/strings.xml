@@ -23,7 +23,6 @@
     <string name="robot_switch">Trocar de robô, %1$s em exibição</string>
     <string name="robot_entry">%1$s · %2$s</string>
     <string name="robot_online">online</string>
-    <string name="robot_offline">offline</string>
 
     <string name="activity_cleaning">Limpando</string>
     <string name="activity_paused">Pausado</string>
