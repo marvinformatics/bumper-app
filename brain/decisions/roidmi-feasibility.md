@@ -62,6 +62,8 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/31
   - owner dialog 2026-12-24 "Look, read-only (Recommended)"
   - owner dialog 2026-12-24 "Is almost [a late-morning hour], [the scheduled] run is long gone"
+  - owner dialog 2026-12-24 "Restore and restart (Recommended)"
+  - owner dialog 2026-12-24 "Run only if restored (Recommended)"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -366,9 +368,8 @@ So the ROIDMI goes fully local:
   plan.
 - The start fix for the static map with room, area and spot cleaning is
   deployed (#29), and map cleaning is on since 2026-12-23, on the owner's
-  "Turn it on (Recommended)". The saved map no longer matches the robot:
-  while map memory was off, the robot started a new map (see the
-  [local tracker](#local-tracker)).
+  "Turn it on (Recommended)". The robot lost its old map on 2026-12-24 and
+  had it restored the same day (see the [local tracker](#local-tracker)).
 
 Owner questions on 2026-12-23, with no decision in them:
 
@@ -507,6 +508,28 @@ next day: "Is almost [a late-morning hour], [the scheduled] run is long
 gone". That does not decide whether the next scheduled clean should run; it
 stays open, for the owner.
 
+Dialog 2026-12-24, asked whether to restore the old map by saving the map
+memory setting permanently, backed up first, then a forced restart, the main
+risk being that the robot's local access might not start again: "Restore and
+restart (Recommended)". Asked what the robot's second scheduled clean should
+do that day: "Run only if restored (Recommended)".
+
+Done and verified 2026-12-24:
+
+- The robot is on its old map again, with rooms and no-go zones identical to
+  the backup.
+- Map memory is on in both the running and the saved settings.
+- The hub has read the restored map. Whether the app shows it is not
+  confirmed yet.
+
+Likely cause, an inference: map memory was set only in the robot's running
+settings, so a restart lost it, and the next scheduled clean began an empty
+map. Lesson: after changing a ROIDMI setting, check that it is also saved.
+
+Known gap: the robot's uploader tries once and does not retry, so an upload
+can be missed right after a restart. The restored map was sent to the
+tracker by hand once.
+
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
 about eCapture (eBPF TLS capture), with "could this help?"; "can't we run Mi
@@ -615,8 +638,9 @@ The static map with room, area and spot cleaning merged as `7f3bb13`
 reviews. The map decoder matches the reference exactly and refuses malformed
 files safely. The saved map is now on the hub's state volume (2026-12-23),
 and with #29 the hub shows the map, rooms, area and spot capabilities. Map
-cleaning is on since 2026-12-23. Map memory, on since 2026-12-22, read off
-on 2026-12-24 and is being turned back on ([local tracker](#local-tracker)).
+cleaning is on since 2026-12-23. Map memory read off on 2026-12-24 and is
+on again, in both the running and the saved settings
+([local tracker](#local-tracker)).
 
 Dialog 2026-12-22, when the first-writes test should run: "[a morning hour]
 today (Recommended)". Asked which extras join the same session: "Resume tests
