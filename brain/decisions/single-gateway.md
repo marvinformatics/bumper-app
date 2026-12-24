@@ -191,5 +191,7 @@ Pushes through the hub are proven: asked on 2026-12-22 whether the T9's
 owner answered "Yes, got it".
 
 rc.3, with the hub pairing, was published 2026-12-23 on the owner's word
-([rc.3](rc3-with-roidmi.md)). Step 5, retiring the app's direct use of
-Bumper, comes next, once the owner pairs the phone with the hub.
+([rc.3](rc3-with-roidmi.md)). Pairing is confirmed: on 2026-12-24 the hub's
+own log shows one phone paired from the local network. Step 5, the cleanup
+that removes the app's direct path to Bumper, is now unblocked but not
+started.

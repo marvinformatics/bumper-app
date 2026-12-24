@@ -210,3 +210,4 @@ Append-only. Dates are the owner's local dates.
 - Owner "Why run it in a weird port?" about the pairing form: answered that the pairing listener has its own local-only port, kept apart from the cluster's public entry; no decision.
 - rc.3 runs on the owner's phone after a reinstall: "I uninstalled and installed it again. Works." ([rc.3](decisions/rc3-with-roidmi.md)).
 - New decision: a quick switch between robots ("Need a quick switch between boots"), queued after #31 as a robot menu on the top-bar title (manager's design); shipping needs a release on the owner's word ([robot switch](decisions/robot-switch.md)).
+- Pairing confirmed: the hub's own log shows one phone paired from the local network. Hub step 5, removing the app's direct path to Bumper, is unblocked but not started. Phone details and the clock time left out ([hub](decisions/single-gateway.md)).

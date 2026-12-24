@@ -43,9 +43,8 @@ support together, as with [rc.2](rc2-after-schedules.md).
 - It brings the hub pairing, both robots in one app, the map picture in
   stuck and error alerts, the T9 live trail and the ROIDMI normal or deep
   switch.
-- Once the owner pairs the phone with the hub, hub step 5, retiring the
-  app's direct use of Bumper, becomes possible
-  ([hub](single-gateway.md)).
+- With the phone paired (2026-12-24), hub step 5, retiring the app's direct
+  use of Bumper, is unblocked but not started ([hub](single-gateway.md)).
 
 ## Replaced
 
@@ -60,4 +59,5 @@ rc.1 and rc.2 ([master plan](../plan/master-plan.md)).
 On 2026-12-24 Obtainium on the owner's phone lists `v0.1.0-rc.3` for the
 app, with no pending update. After the owner uninstalled and reinstalled
 it, rc.3 runs on the owner's phone: "I uninstalled and installed it again.
-Works."
+Works." The phone is paired with the hub: the hub's own log shows one phone
+paired from the local network on 2026-12-24.
