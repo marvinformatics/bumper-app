@@ -55,6 +55,8 @@ sources:
   - owner dialog 2026-12-24 "yes", a local-only DNS name for the tracker
   - owner dialog 2026-12-24 "yes", a read-only device-info check first
   - owner 2026-12-24 "cool, I want to see roidmi on bumper-app too"
+  - owner dialog 2026-12-24 "Merge and deploy (Recommended)"
+  - https://github.com/marvinformatics/bumper-app/pull/30
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -452,6 +454,14 @@ the tracker's map and position, the ROIDMI shows its map and live position
 in the app, like the T9. Its pushes stay text only unless the owner says
 otherwise. This replaces the app-view part of the 2026-12-23 choice "Tudo
 local, sem mapa"; the robot stays local, with no cloud-login route.
+
+Dialog 2026-12-24, "PR #30 (ROIDMI position and live trail on its map, from
+the LAN tracker) is ready: CI is green, it's mergeable, and the coding
+agent's own review found issues that are fixed. Merge it and deploy the hub?
+No release.": "Merge and deploy (Recommended)". So
+[#30](https://github.com/marvinformatics/bumper-app/pull/30) is approved for
+merge and a hub deploy, with no release. It merged as `d6a1ebe`; the phone
+side waits for the next release, which needs the owner's word.
 
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
