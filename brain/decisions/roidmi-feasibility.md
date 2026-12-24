@@ -57,6 +57,7 @@ sources:
   - owner 2026-12-24 "cool, I want to see roidmi on bumper-app too"
   - owner dialog 2026-12-24 "Merge and deploy (Recommended)"
   - https://github.com/marvinformatics/bumper-app/pull/30
+  - owner dialog 2026-12-24 "Turn it back on (Recommended)"
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -463,6 +464,15 @@ No release.": "Merge and deploy (Recommended)". So
 merge and a hub deploy, with no release. It merged as `d6a1ebe`; the phone
 side waits for the next release, which needs the owner's word.
 
+On 2026-12-24 the robot's map memory read off; it was on on 2026-12-22.
+Dialog 2026-12-24, "The ROIDMI's map memory ([the robot setting]) now reads
+OFF. It was ON on 2026-12-22. Did you switch it off, in the app or by a
+reset? If not, turning it back on is a write to the robot, and the hub then
+drops the current ROIDMI map until a new one is uploaded.": "Turn it back on
+(Recommended)". So map memory is being turned back on, with one write to the
+robot, after the owner's answer. The hub hides the ROIDMI map until the
+robot uploads a new one.
+
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
 about eCapture (eBPF TLS capture), with "could this help?"; "can't we run Mi
@@ -567,7 +577,8 @@ The static map with room, area and spot cleaning merged as `7f3bb13`
 reviews. The map decoder matches the reference exactly and refuses malformed
 files safely. The saved map is now on the hub's state volume (2026-12-23),
 and with #29 the hub shows the map, rooms, area and spot capabilities. Map
-cleaning is on since 2026-12-23. Map memory is on since 2026-12-22.
+cleaning is on since 2026-12-23. Map memory, on since 2026-12-22, read off
+on 2026-12-24 and is being turned back on ([local tracker](#local-tracker)).
 
 Dialog 2026-12-22, when the first-writes test should run: "[a morning hour]
 today (Recommended)". Asked which extras join the same session: "Resume tests
