@@ -39,12 +39,16 @@ class RobotSwitcherTest : AppTest() {
 
   @Volatile private var zonesReadGate: IdlingDispatcher.Gate? = null
 
+  @Volatile private var mapChangedOnSave = false
+
   private val hub = FakeHub {
     if (it == "PUT /api/v1/robots/did-1/zones" || it == "PUT /api/v1/robots/did-1/schedules") {
       writeGate?.pass(60_000)
     }
     val zonesRead = zonesReadGate
-    if (it == "GET /api/v1/robots/did-1/zones" && zonesRead != null) {
+    if (mapChangedOnSave && it == "PUT /api/v1/robots/did-1/zones") {
+      FakeHub.error(409, "changed", "map_changed")
+    } else if (it == "GET /api/v1/robots/did-1/zones" && zonesRead != null) {
       zonesRead.pass(60_000)
       FakeHub.error(503, "busy")
     } else if (it == "GET /api/v1/robots/did-2/schedules") {
@@ -97,6 +101,28 @@ class RobotSwitcherTest : AppTest() {
   fun openTheGate() {
     writeGate?.open()
     zonesReadGate?.open()
+  }
+
+  @Test
+  fun givenASaveRefusedForAChangedMapAfterASwitch_whenItEnds_thenTheNewRobotsMapIsNotReloaded() {
+    tab(R.string.tab_map).performClick()
+    assertShown(R.string.map_hint_rooms)
+    mapChangedOnSave = true
+    writeGate = work.Gate()
+    compose.runOnUiThread {
+      session.saveZones(ZoneDraft("mid-1", emptyList(), MmRect(0, 0, 1, 1), "mid-1:x"))
+    }
+    settle()
+
+    val t9 = session.state.value.device!!
+    compose.runOnUiThread { session.select(t9.copy(did = "did-2", nick = "Robot 3")) }
+    assertShown(R.string.map_hint_rooms)
+    hub.requests.clear()
+    writeGate!!.open()
+    settle()
+
+    assertThat(hub.calls).doesNotContain("GET /api/v1/robots/did-2/map")
+    assertThat(session.state.value.message).isNull()
   }
 
   @Test

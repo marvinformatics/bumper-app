@@ -426,7 +426,7 @@ class Session(
           }
         }
       }
-      if (outcome == mapChanged) loadMap(force = true)
+      if (outcome == mapChanged && this@Session.robot === robot) loadMap(force = true)
     }
   }
 
