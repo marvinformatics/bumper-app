@@ -36,13 +36,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.velo.bumperapp.BuildConfig
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.ClockTime
 import com.velo.bumperapp.model.Consumable
 import com.velo.bumperapp.model.Device
+import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Overview
 import com.velo.bumperapp.model.Phone
 import com.velo.bumperapp.model.Schedule
+import java.net.URI
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -62,6 +65,7 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
   Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
     if (overview == null) {
       LinearProgressIndicator(Modifier.fillMaxWidth())
+      AppSection(state.link)
       return@Column
     }
     val settings = overview.settings
@@ -183,6 +187,7 @@ fun SettingsScreen(state: UiState, session: Session, modifier: Modifier = Modifi
     }
 
     if (state.paired) PhonesSection(state, session)
+    AppSection(state.link)
   }
 
   resetting?.let { consumable ->
@@ -369,6 +374,25 @@ private fun days(schedule: Schedule): String {
             ?.getDisplayName(TextStyle.SHORT, Locale.getDefault())
       }
       .joinToString(" ")
+}
+
+@Composable
+private fun AppSection(link: Link?) {
+  Section(stringResource(R.string.settings_app))
+  ListItem(
+      headlineContent = { Text(stringResource(R.string.settings_version)) },
+      supportingContent = { Text(BuildConfig.VERSION_NAME) },
+  )
+  val (via, url) =
+      when (link) {
+        is Link.Hub -> R.string.settings_via_hub to link.hub.url
+        is Link.Bumper -> R.string.settings_via_bumper to link.server.url
+        null -> return
+      }
+  ListItem(
+      headlineContent = { Text(stringResource(via)) },
+      supportingContent = { Text(runCatching { URI(url).host }.getOrNull().orEmpty()) },
+  )
 }
 
 @Composable
