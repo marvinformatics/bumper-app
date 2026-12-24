@@ -126,7 +126,7 @@ internal fun App(session: Session) {
                 RobotTitle(
                     device,
                     state.devices,
-                    enabled = !state.zonesSaving,
+                    enabled = !state.zonesSaving && state.schedulesSaving.isEmpty(),
                     onOpen = session::refreshRobots,
                 ) {
                   if (shown == Tab.MAP && !it.can(Device.MAP)) tab = Tab.HOME

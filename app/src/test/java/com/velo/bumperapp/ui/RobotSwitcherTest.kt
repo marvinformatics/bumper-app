@@ -32,13 +32,20 @@ class RobotSwitcherTest : AppTest() {
 
   private var roidmiMap = true
 
-  @Volatile private var zonesGate: IdlingDispatcher.Gate? = null
+  @Volatile private var roidmiOnline = true
+
+  @Volatile private var writeGate: IdlingDispatcher.Gate? = null
 
   private val hub = FakeHub {
-    if (it == "PUT /api/v1/robots/did-1/zones") zonesGate?.pass(60_000)
+    if (it == "PUT /api/v1/robots/did-1/zones" || it == "PUT /api/v1/robots/did-1/schedules") {
+      writeGate?.pass(60_000)
+    }
     if (it == "GET /api/v1/robots") {
       val robots = if (roidmiMap) FakeHub.robots("map", "rooms", "area", "spot") else FakeHub.ROBOTS
-      Answer(200, robots.replace("\"model-2\",\"online\":true", "\"model-2\",\"online\":false"))
+      Answer(
+          200,
+          robots.replace("\"model-2\",\"online\":true", "\"model-2\",\"online\":$roidmiOnline"),
+      )
     } else {
       null
     }
@@ -76,22 +83,52 @@ class RobotSwitcherTest : AppTest() {
 
   @After
   fun openTheGate() {
-    zonesGate?.open()
+    writeGate?.open()
   }
 
   @Test
   fun givenNoGoZonesBeingSaved_whenTheTitleShows_thenItCannotBeTapped() {
-    zonesGate = work.Gate()
-    compose.runOnUiThread {
+    assertDisabledWhile {
       session.saveZones(ZoneDraft("mid-1", emptyList(), MmRect(0, 0, 1, 1), "mid-1:x"))
     }
+  }
+
+  @Test
+  fun givenAScheduleBeingSaved_whenTheTitleShows_thenItCannotBeTapped() {
+    assertDisabledWhile {
+      session.switchSchedule(session.state.value.overview!!.schedules.first(), false)
+    }
+  }
+
+  @Test
+  fun givenAScheduleSwitchStillWriting_whenAnotherRobotWithTheSameScheduleIsShown_thenItIsItsOwn() {
+    val off = session.state.value.overview!!.schedules.first { !it.enabled }
+    writeGate = work.Gate()
+    compose.runOnUiThread { session.switchSchedule(off, true) }
+    settle()
+
+    val t9 = session.state.value.device!!
+    compose.runOnUiThread { session.select(t9.copy(did = "did-2", nick = "Robot 3")) }
+    settle()
+
+    assertThat(session.state.value.overview!!.schedules.single { it.sid == off.sid }.enabled)
+        .isFalse()
+    writeGate!!.open()
+    settle()
+    assertThat(session.state.value.overview!!.schedules.single { it.sid == off.sid }.enabled)
+        .isFalse()
+  }
+
+  private fun assertDisabledWhile(write: () -> Unit) {
+    writeGate = work.Gate()
+    compose.runOnUiThread(write)
     settle()
 
     compose
         .onNodeWithContentDescription(activity.getString(R.string.robot_switch, "Robot 1"))
         .assertIsNotEnabled()
 
-    zonesGate!!.open()
+    writeGate!!.open()
     settle()
     compose
         .onNodeWithContentDescription(activity.getString(R.string.robot_switch, "Robot 1"))
@@ -100,6 +137,7 @@ class RobotSwitcherTest : AppTest() {
 
   @Test
   fun givenTwoRobots_whenTheMenuIsOpened_thenEachShowsOnlineOrOfflineAndTheShownOneIsChecked() {
+    roidmiOnline = false
     compose
         .onNodeWithContentDescription(activity.getString(R.string.robot_switch, "Robot 1"))
         .performClick()

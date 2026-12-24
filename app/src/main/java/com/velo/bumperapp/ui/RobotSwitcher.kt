@@ -74,10 +74,13 @@ fun RobotTitle(
         DropdownMenuItem(
             text = {
               Text(
-                  "${other.label} · " +
+                  stringResource(
+                      R.string.robot_entry,
+                      other.label,
                       stringResource(
-                          if (other.online) R.string.robot_online else R.string.connection_offline
-                      )
+                          if (other.online) R.string.robot_online else R.string.robot_offline
+                      ),
+                  )
               )
             },
             onClick = {

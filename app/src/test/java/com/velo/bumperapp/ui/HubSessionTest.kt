@@ -580,15 +580,20 @@ class HubSessionTest {
     underTest.loadMap()
     runCurrent()
     assertThat(underTest.state.value.mapEmpty).isTrue()
+    assertThat(underTest.state.value.overview!!.schedules).isNotEmpty()
+    assertThat(underTest.state.value.overview!!.consumables).isNotEmpty()
 
     underTest.select(underTest.state.value.devices.single { it.did == FakeHub.ROIDMI })
+    runCurrent()
 
     val state = underTest.state.value
+    assertThat(state.device?.did).isEqualTo(FakeHub.ROIDMI)
     assertThat(state.zoneDraft).isNull()
     assertThat(state.map).isNull()
     assertThat(state.mapEmpty).isFalse()
-    assertThat(state.status).isNull()
-    assertThat(state.overview).isNull()
+    assertThat(state.overview).isNotNull()
+    assertThat(state.overview!!.schedules).isEmpty()
+    assertThat(state.overview!!.consumables).isEmpty()
     assertThat(hub.calls).noneMatch { !it.startsWith("GET ") }
   }
 

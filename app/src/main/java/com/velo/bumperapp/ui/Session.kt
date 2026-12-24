@@ -275,6 +275,7 @@ class Session(
     robotJob?.cancel()
     robotJob = SupervisorJob(scope.coroutineContext[Job])
     robot = remote.robot(link, device)
+    switching = emptyMap()
     _state.update {
       UiState(
           link = link,
