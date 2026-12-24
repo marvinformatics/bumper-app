@@ -19,7 +19,7 @@ from bumper_fake import FakeBumper
 from miio_fake import TOKEN, FakeRoidmi, drop, error
 from roidmi_map_fake import MAP_ID, synthetic
 from roidmi_robot_map import decode_upload
-from roidmi_robot_map_fake import members, upload
+from roidmi_robot_map_fake import grid_map, members, upload
 from names import RoomNames
 from phones import Phones
 
@@ -1223,6 +1223,16 @@ class TrackerTest(unittest.TestCase):
 
         (siid, aiid, values), = harness.actions()
         self.assertEqual((siid, aiid, json.loads(values[1]["value"])), (14, 1, {"mapId": 1234, "segmentId": [1]}))
+
+    def test_given_a_new_map_without_rooms_when_used_then_no_rooms_capability_old_room_ids_refused_and_whole_home_sent(self):
+        harness = self.robot(found=(decode_upload(upload({"LastRecord/Grid.map": grid_map(1234)})), NOW - 60), map_cleaning=True)
+
+        self.assertEqual(harness.driver.summary()["capabilities"], ["map", "area", "spot", "trace"])
+        with self.assertRaises(errors.ApiError) as raised:
+            harness.driver.clean({"mode": "rooms", "rooms": ["1"]})
+        self.assertEqual((raised.exception.status, harness.actions()), (400, []))
+        harness.driver.clean({"mode": "auto"})
+        self.assertEqual([(s, a) for s, a, _ in harness.actions()], [(14, 1)])
 
     def remapped(self, posted_at):
         harness = self.robot(found=(UPLOADED[0], posted_at), map_cleaning=True)

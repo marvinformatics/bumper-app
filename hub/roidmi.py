@@ -171,9 +171,15 @@ class Roidmi:
             "name": self._name,
             "model": MODEL,
             "online": self._watch.online(),
-            "capabilities": (MAP_CAPABILITIES + (["trace"] if self._tracker else [])) if self._usable_map() else [],
+            "capabilities": self._capabilities(),
             "map": self._map_file(),
         }
+
+    def _capabilities(self):
+        found = self._usable_map()
+        if not found:
+            return []
+        return [c for c in MAP_CAPABILITIES if c != "rooms" or found["rooms"]] + (["trace"] if self._tracker else [])
 
     def _found(self):
         if self._tracker:
