@@ -547,6 +547,7 @@ class Session(
           _state.update { it.copy(schedulesSaving = it.schedulesSaving - sid) }
         }
       }
+      if (this@Session.robot !== robot) return@launchForRobot
       try {
         loadOverview()
       } catch (_: BumperException) {}

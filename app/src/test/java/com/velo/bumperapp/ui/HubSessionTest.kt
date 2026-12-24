@@ -613,6 +613,9 @@ class HubSessionTest {
       assertThat(state.message).describedAs(case).isNull()
       assertThat(state.mapError).describedAs(case).isNull()
       assertThat(state.statusError).describedAs(case).isNull()
+      assertThat(state.overview).describedAs(case).isNotNull()
+      assertThat(state.overview!!.schedules).describedAs(case).isEmpty()
+      assertThat(state.overview!!.consumables).describedAs(case).isEmpty()
     }
   }
 
