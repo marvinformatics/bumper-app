@@ -10,6 +10,8 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/35
   - owner 2026-12-24 "On error I would like a notification, with map so I can help the robot. Roidmi just errored on me"
   - owner dialog 2026-12-24 "Yes, change it (Recommended)"
+  - owner dialog 2026-12-24 "Limpar um cômodo (Recommended)"
+  - owner 2026-12-24, a screenshot of the ROIDMI's Map tab failing to load
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -95,6 +97,19 @@ position from the robot's upload script and puts it in an error alert only
 if it is the newest one and at most 2 minutes old; otherwise the push goes
 out without a picture. The robot's upload script now also sends its last
 logged position while it moves; it is installed on the robot, with a backup
-kept. The app needs no change. Not confirmed yet: a live position arriving
-during a real clean, how often the log writes one while cleaning, and a
-real ROIDMI error push with the picture on the phone.
+kept.
+
+Dialog 2026-12-24, "Teste": one test clean of a single room, to see the
+live position with the robot moving, after checking the side brush that had
+jammed [earlier that day]. Answer: "Limpar um cômodo (Recommended)", for
+this one test clean only. During it, live positions reached the tracker
+every 4 to 5 s: confirmed.
+
+The same day the owner sent a screenshot of the ROIDMI's Map tab in the
+released app: "Could not load the map: Unexpected answer from the server",
+because the robot's map origin sits slightly off the grid the app requires.
+The app refuses that map, and the same refusal would leave ROIDMI error
+alerts without a picture, so "the app needs no change" did not hold in
+practice. A hub fix is being built, with no app release needed. Not done
+until the owner sees the ROIDMI map in the app. Still not confirmed: a real
+ROIDMI error push with the picture on the phone.
