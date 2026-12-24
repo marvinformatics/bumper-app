@@ -10,7 +10,7 @@ import tarfile
 import zlib
 
 from ecovacs_map import zones_etag
-from roidmi_map import FIRST_ROOM, FLOOR, ORIGIN_LIMIT_M, ROOM_IDS, UNKNOWN, WALL, MapError, _constant, _int, _list, _number, _zones
+from roidmi_map import FIRST_ROOM, FLOOR, ORIGIN_LIMIT_M, ROOM_IDS, UNKNOWN, WALL, MapError, _constant, _int, _list, _number, _zones, grid_origin
 
 log = logging.getLogger("hub.roidmi")
 
@@ -201,7 +201,8 @@ def _model(mid, frame, cells, rooms, zones, dock):
     right = max(len(rows[y].rstrip(b"\0")) for y in known)
     cropped = b"".join(row[left:right] for row in rows[top:bottom])
     cell_mm = round(resolution * 1000)
-    origin = [round(x_min * 1000) + left * cell_mm, round(y_min * 1000) + top * cell_mm]
+    x0, y0 = grid_origin(x_min, y_min, cell_mm)
+    origin = [x0 + left * cell_mm, y0 + top * cell_mm]
     crop_width = right - left
     sums = {FIRST_ROOM + i: [0, 0, 0] for i in range(len(rooms))}
     for i, cell in enumerate(cropped):

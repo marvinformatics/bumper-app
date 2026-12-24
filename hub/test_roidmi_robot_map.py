@@ -74,6 +74,27 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual(cells(underTest), [2, 5, 4, 1, 5, 4, 4, 2])
         self.assertTrue(underTest["zones_etag"].startswith(f"{MAP_ID}:"))
 
+    def test_given_a_corner_off_the_cell_lines_when_decoded_then_the_origin_moves_to_the_nearest_line_and_positions_stay(self):
+        aligned = roidmi_robot_map.decode_upload(upload())
+        cases = {
+            "x below, negative": ((-1.123, -2.05), [-1050, -2000]),
+            "y below, negative": ((-1.1, -2.074), [-1050, -2000]),
+            "x above, positive": ((0.977, -2.05), [1050, -2000]),
+            "y above, positive": ((-1.1, 0.524), [-1050, 550]),
+            "half a cell, up": ((-1.125, -2.05), [-1050, -2000]),
+        }
+        for why, ((x_m, y_m), origin) in cases.items():
+            with self.subTest(why=why):
+                frame = (FRAME[0], x_m, y_m)
+                files = {**members(), "LastRecord/Grid.map": grid_map(frame=frame), "LastRecord/segMapFram": seg_map(frame=frame)}
+
+                underTest = roidmi_robot_map.decode_upload(upload(files))
+
+                self.assertEqual(underTest["origin_mm"], origin)
+                shift = [o - a for o, a in zip(origin, aligned["origin_mm"])]
+                self.assertEqual([r["center_mm"] for r in underTest["rooms"]], [[c + s for c, s in zip(r["center_mm"], shift)] for r in aligned["rooms"]])
+                self.assertEqual((underTest["dock_mm"], underTest["zones"], cells(underTest)), (aligned["dock_mm"], aligned["zones"], cells(aligned)))
+
     def test_given_grid_values_around_the_thresholds_when_decoded_then_walls_floor_and_unknown(self):
         grid = [0, 63, 64, 127, 191, 192, 255, 254]
         files = {"LastRecord/Grid.map": grid_map(cells=grid, width=8, height=1)}

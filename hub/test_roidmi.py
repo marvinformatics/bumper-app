@@ -1,3 +1,4 @@
+import base64
 import json
 import logging
 import os
@@ -22,7 +23,7 @@ from bumper_fake import FakeBumper
 from miio_fake import TOKEN, FakeRoidmi, drop, error
 from roidmi_map_fake import MAP_ID, synthetic
 from roidmi_robot_map import decode_upload
-from roidmi_robot_map_fake import grid_map, members, upload
+from roidmi_robot_map_fake import grid_map, members, seg_map, upload
 from roidmi_tracker_fake import FakeTracker, live_pose
 from names import RoomNames
 from phones import Phones
@@ -1327,6 +1328,26 @@ class AlertPositionTest(unittest.TestCase):
         self.assertEqual((len(self.sent), alert["map"], alert["robot_mm"]), (1, str(MAP_ID), None))
 
 
+def app_map_problems(found):
+    def integer(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    def point(p):
+        return isinstance(p, list) and len(p) == 2 and all(map(integer, p))
+
+    cell, origin, width, height = found["cell_mm"], found["origin_mm"], found["width"], found["height"]
+    rules = {
+        "cells of 50 mm": cell == 50,
+        "an origin on the cell lines": point(origin) and origin[0] % 50 == 0 and origin[1] % 50 == 0,
+        "one byte per cell": integer(width) and integer(height) and width > 0 and height > 0 and len(base64.b64decode(found["cells"])) == width * height,
+        "a map id": isinstance(found["map"], str),
+        "rooms with an id and a centre": all(isinstance(r["id"], str) and point(r["center_mm"]) for r in found["rooms"]),
+        "zones with an id and corners": all(isinstance(z["id"], str) and all(map(point, z["polygon_mm"])) for z in found["zones"]),
+        "a robot and a dock, or none": all(p is None or point(p) for p in (found["robot_mm"], found["dock_mm"])),
+    }
+    return [rule for rule, kept in rules.items() if not kept]
+
+
 class ApiTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -1397,6 +1418,29 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual([(r["id"], r["name"]) for r in found["rooms"]], [("1", "Room B"), ("2", "Study")])
         self.assertEqual((found["live"], len(self.harness.robot.requests)), (False, sent))
+
+
+    def test_given_a_map_off_the_cell_lines_when_served_then_it_keeps_every_rule_the_app_reads_it_by(self):
+        frame = (0.05, -1.123, 0.524)
+        fake = FakeTracker(NOW - 300)
+        self.addCleanup(fake.close)
+        fake.bodies["/map/"] = upload({**members(), "LastRecord/Grid.map": grid_map(frame=frame), "LastRecord/segMapFram": seg_map(frame=frame)})
+        tracker = roidmi_tracker.Tracker(fake.url, clock=lambda: NOW)
+        tracker.refresh()
+        sources = {
+            "the robot's upload": Harness(self, tracker=tracker, names=self.names),
+            "the map file": Harness(self, map_file=synthetic({"x_min": 0.977, "y_min": -2.026}), names=self.names),
+        }
+        for source, harness in sources.items():
+            with self.subTest(source=source):
+                self.build(harness)
+                harness.watch.tick(harness.driver, harness.gate)
+
+                status, found = self.call("GET", "/api/v1/robots/roidmi-1/map")
+
+                self.assertEqual(status, 200)
+                self.assertTrue(found["rooms"])
+                self.assertEqual(app_map_problems(found), [])
 
 
 class StartTest(unittest.TestCase):
