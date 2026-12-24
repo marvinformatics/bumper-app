@@ -372,24 +372,28 @@ class Roidmi:
     def map(self):
         found = self._map()
         names = self._names.get(self.id, found["map"]) if self._names else {}
-        live = self._live()
+        where = self._where()
         rooms = [{**room, "name": names.get(room["id"], room["name"])} for room in found["rooms"]]
-        return {**found, "rooms": rooms, "robot_mm": live["robot_mm"] if live else None}
+        return {**found, "rooms": rooms, "robot_mm": where["robot_mm"] if where else None}
 
     def _live(self):
         return self._tracker.fresh()[0] if self._tracker else None
+
+    def _where(self):
+        return self._tracker.where() if self._tracker else None
 
     def _cadence(self, live):
         return {"posted_at": live["posted_at"] if live else None, "cadence_s": roidmi_tracker.CADENCE_SECONDS} if self._tracker else {}
 
     def positions(self):
         found = self._map()
-        live = self._live()
-        return {"map": found["map"], "robot_mm": live["robot_mm"] if live else None, "dock_mm": found["dock_mm"], **self._cadence(live)}
+        where = self._where()
+        return {"map": found["map"], "robot_mm": where["robot_mm"] if where else None, "dock_mm": found["dock_mm"], **self._cadence(where)}
 
     def alert_positions(self):
         found = self._map()
-        return {"map": found["map"], "robot_mm": None, "dock_mm": found["dock_mm"]}
+        robot = self._tracker.alert_pose() if self._tracker else None
+        return {"map": found["map"], "robot_mm": robot, "dock_mm": found["dock_mm"]}
 
     def trace(self, since, trace=None):
         if not self._tracker:

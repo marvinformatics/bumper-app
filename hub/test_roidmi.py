@@ -3,15 +3,18 @@ import logging
 import os
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
+import alerts
 import ecovacs
 import errors
 import hub
 import miot
 import public
+import push
 import roidmi
 import roidmi_map
 import roidmi_tracker
@@ -20,6 +23,7 @@ from miio_fake import TOKEN, FakeRoidmi, drop, error
 from roidmi_map_fake import MAP_ID, synthetic
 from roidmi_robot_map import decode_upload
 from roidmi_robot_map_fake import grid_map, members, upload
+from roidmi_tracker_fake import FakeTracker, live_pose
 from names import RoomNames
 from phones import Phones
 
@@ -1115,12 +1119,20 @@ class StubTracker:
     def __init__(self, pos, found=UPLOADED):
         self.pos = pos
         self.found = found
+        self.pose = None
+        self.alert = None
 
     def latest(self):
         return self.pos, self.found[0]["map"] if self.found else None
 
     def fresh(self):
         return self.latest()
+
+    def where(self):
+        return self.pose or self.pos
+
+    def alert_pose(self):
+        return self.alert
 
     def robot_map(self):
         return self.found
@@ -1261,8 +1273,58 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(harness.driver.summary()["capabilities"], ["map", "rooms", "area", "spot", "trace"])
         self.assertEqual(harness.driver.map()["map"], str(MAP_ID))
 
-    def test_given_the_tracker_when_an_alert_takes_its_position_then_the_robot_is_left_out(self):
+    def test_given_no_live_pose_when_an_alert_takes_its_position_then_the_robot_is_left_out(self):
         self.assertEqual(self.robot().driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": None, "dock_mm": [-950, -1950]})
+
+    def test_given_a_live_pose_when_an_alert_takes_its_position_then_the_robot_is_there(self):
+        harness = self.robot()
+        harness.tracker.alert = [-400, -1200]
+
+        self.assertEqual(harness.driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": [-400, -1200], "dock_mm": [-950, -1950]})
+
+    def test_given_a_live_pose_newer_than_the_path_when_read_then_the_robot_is_there_and_the_trail_stays(self):
+        harness = self.robot()
+        harness.tracker.pose = {"robot_mm": [-400, -1200], "posted_at": NOW - 5}
+
+        self.assertEqual(harness.driver.positions()["robot_mm"], [-400, -1200])
+        self.assertEqual(harness.driver.positions()["posted_at"], NOW - 5)
+        self.assertEqual(harness.driver.map()["robot_mm"], [-400, -1200])
+        self.assertEqual(harness.driver.trace(0)["points"], LIVE["points"])
+
+
+class AlertPositionTest(unittest.TestCase):
+    def setUp(self):
+        self.fake = FakeTracker(NOW - 300)
+        self.addCleanup(self.fake.close)
+        self.fake.bodies["/map/"] = upload()
+        tracker = roidmi_tracker.Tracker(self.fake.url, clock=lambda: NOW)
+        tracker.refresh()
+        self.harness = Harness(self, map_file=synthetic(), tracker=tracker)
+        self.harness.watch.tick(self.harness.driver, self.harness.gate)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.alerts = alerts.Alerts(directory.name, lambda robot: self.harness.driver.alert_positions(), clock=lambda: NOW)
+        self.sent = []
+        self.send = self.alerts.sending(self.sent.append)
+
+    def error_push(self):
+        self.send(push.error("roidmi-1", "job", 1, NOW))
+        return self.alerts.get(self.sent[-1]["message"]["data"]["alert"])
+
+    def test_given_a_live_pose_on_the_way_home_when_the_error_is_pushed_then_the_alert_has_it(self):
+        self.fake.post(NOW - 20, pos=live_pose(x_m=-0.3, y_m=-1.1))
+
+        self.assertEqual(self.error_push()["robot_mm"], [-300, -1100])
+
+    def test_given_the_tracker_hanging_when_the_error_is_pushed_then_it_goes_out_on_time_without_a_robot(self):
+        self.fake.delay = alerts.WHERE_SECONDS + 2
+        started = time.monotonic()
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            alert = self.error_push()
+
+        self.assertLess(time.monotonic() - started, alerts.WHERE_SECONDS)
+        self.assertEqual((len(self.sent), alert["map"], alert["robot_mm"]), (1, str(MAP_ID), None))
 
 
 class ApiTest(unittest.TestCase):
