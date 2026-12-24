@@ -59,6 +59,7 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/30
   - owner dialog 2026-12-24 "Turn it back on (Recommended)"
   - owner 2026-12-24 "I would prefer you read the gz and be cloud independent"
+  - https://github.com/marvinformatics/bumper-app/pull/31
 ---
 
 # The ROIDMI EVE joins the app through the hub, then is cut off the internet
@@ -363,8 +364,9 @@ So the ROIDMI goes fully local:
   plan.
 - The start fix for the static map with room, area and spot cleaning is
   deployed (#29), and map cleaning is on since 2026-12-23, on the owner's
-  "Turn it on (Recommended)". The saved map still matches the
-  robot (see the [emulator experiment](#mi-home-emulator-experiment)).
+  "Turn it on (Recommended)". The saved map no longer matches the robot:
+  while map memory was off, the robot started a new map (see the
+  [local tracker](#local-tracker)).
 
 Owner questions on 2026-12-23, with no decision in them:
 
@@ -462,8 +464,10 @@ the LAN tracker) is ready: CI is green, it's mergeable, and the coding
 agent's own review found issues that are fixed. Merge it and deploy the hub?
 No release.": "Merge and deploy (Recommended)". So
 [#30](https://github.com/marvinformatics/bumper-app/pull/30) is approved for
-merge and a hub deploy, with no release. It merged as `d6a1ebe`; the phone
-side waits for the next release, which needs the owner's word.
+merge and a hub deploy, with no release. It merged as `d6a1ebe`. It changed
+no app production code, so rc.3 should show the ROIDMI map once the phone is
+paired with the hub and the hub serves a map; that is not yet seen on the
+phone.
 
 On 2026-12-24 the robot's map memory read off; it was on on 2026-12-22.
 Dialog 2026-12-24, "The ROIDMI's map memory ([the robot setting]) now reads
@@ -480,6 +484,12 @@ robot's own map uploads from the tracker, with no cloud copy and no
 hand-made file. The map fix is a coding task: read the robot's own map
 files. The hidden map shows again once the hub reads an upload that matches
 the robot.
+
+The coding agent found that while map memory was off, the robot started a
+new map with a different id, no rooms and no zones; the id the hub read
+until now came from a stale file. [#31](https://github.com/marvinformatics/bumper-app/pull/31),
+the hub drawing the ROIDMI map from the robot's own uploads, is open and in
+review, not merged or deployed (2026-12-24).
 
 2026-12-23, in order: "what happen to robot if xiami cloud only answers in
 http calls? would that help use capture trafic?"; a screenshot of a post
@@ -521,7 +531,8 @@ Results, 2026-12-23:
   between Mi Home and the robot on the LAN.
 - Mi Home's whole-house start sends the same bare-value input the hub used.
 - The live map is a cloud file in the same format as the saved map, and its
-  map id matches the saved one, so the saved map is still valid.
+  map id matched the saved one then, so the saved map was valid on
+  2026-12-23. It no longer is: see the [local tracker](#local-tracker).
 - The room clean sent from Mi Home stopped by itself after about 40 s, with
   no error.
 - The double-clean toggle was turned off and set back; it is on again.

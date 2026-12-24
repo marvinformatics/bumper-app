@@ -1,7 +1,7 @@
 ---
 type: decision
 title: The next pre-release, v0.1.0-rc.3, waits to bundle the no-go editor with the ROIDMI work
-updated: 2026-12-23
+updated: 2026-12-24
 sources:
   - owner dialog 2026-12-21 "Wait"
   - owner dialog 2026-12-22 "After the ROIDMI test (Recommended)"
@@ -56,3 +56,6 @@ Nothing.
 Published 2026-12-23 on the owner's word as the pre-release `v0.1.0-rc.3`:
 tag at `f201269`, versionCode 10003, signed with the same EC certificate as
 rc.1 and rc.2 ([master plan](../plan/master-plan.md)).
+
+On 2026-12-24 Obtainium on the owner's phone lists `v0.1.0-rc.3` for the
+app, with no pending update. Pairing with the hub is not confirmed yet.
