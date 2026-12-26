@@ -22,7 +22,17 @@ class RobotErrorsTest {
 
   @Test
   fun givenARoidmiSideBrushFault_whenNamed_thenSaysSo() {
-    assertThat(RobotErrors.of(app, 10, Device.ROIDMI)).isEqualTo("Side brush fault")
+    assertThat(RobotErrors.of(app, 10, Device.ROIDMI)).isEqualTo("Side brush stuck")
+  }
+
+  @Test
+  fun givenRoidmiFaultsTheSpecsDisplayTextsName_whenNamed_thenTheNameFollowsThem() {
+    assertThat(RobotErrors.of(app, 2, Device.ROIDMI)).isEqualTo("Low battery, shutting down")
+    assertThat(RobotErrors.of(app, 4, Device.ROIDMI)).isEqualTo("Bumper stuck")
+    assertThat(RobotErrors.of(app, 19, Device.ROIDMI)).isEqualTo("Water low")
+    assertThat(RobotErrors.of(app, 25, Device.ROIDMI)).isEqualTo("Water pump open circuit")
+    assertThat(RobotErrors.of(app.speaking("pt-BR"), 14, Device.ROIDMI))
+        .isEqualTo("Sem reservatório")
   }
 
   @Test
@@ -38,8 +48,8 @@ class RobotErrorsTest {
   }
 
   @Test
-  fun givenARoidmiFaultTheSpecLeavesUnclear_whenNamed_thenItIsOnlyTheNumber() {
-    listOf(5, 7, 12, 15, 21, 22, 23, 26).forEach {
+  fun givenACodeOutsideTheRoidmiSpec_whenNamed_thenItIsOnlyTheNumber() {
+    listOf(0, 26).forEach {
       assertThat(RobotErrors.of(app, it, Device.ROIDMI)).isEqualTo("Error $it")
     }
   }
@@ -54,8 +64,7 @@ class RobotErrorsTest {
     val english = app.speaking("en")
     val portuguese = app.speaking("pt-BR")
 
-    assertThat(RobotErrors.named(Device.ROIDMI))
-        .containsExactlyInAnyOrder(1, 2, 3, 4, 6, 8, 9, 10, 11, 13, 14, 16, 17, 18, 19, 20, 24, 25)
+    assertThat(RobotErrors.named(Device.ROIDMI)).isEqualTo((1..25).toSet())
     RobotErrors.named(Device.ROIDMI).forEach {
       val en = RobotErrors.of(english, it, Device.ROIDMI)
       val pt = RobotErrors.of(portuguese, it, Device.ROIDMI)
