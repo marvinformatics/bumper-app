@@ -175,7 +175,15 @@
     <string name="push_not_resumed_text">%1$s. Ele não estava em condições de ser retomado.</string>
     <string name="push_gave_up_title">Ainda preso, precisa de você</string>
     <string name="push_gave_up_text">%1$s, ainda assim. Tentativas de retomar usadas: %2$d.</string>
+    <string name="push_unreachable_title">Robô parou de responder</string>
+    <string name="push_unreachable_text">Ele parou de responder durante a limpeza. Visto pela última vez às %1$s.</string>
+    <string name="push_unreachable_unseen_text">Ele parou de responder durante a limpeza.</string>
+    <string name="push_ended_out_of_reach_title">Limpeza terminou sem contato</string>
+    <string name="push_ended_out_of_reach_text">Ele voltou a responder, mas a limpeza terminou enquanto ele não respondia, então pode não ter sido concluída.</string>
+    <string name="push_unknown_title">Robô precisa de atenção</string>
+    <string name="push_unknown_text">Abra o app para ver o robô.</string>
     <string name="push_with_place">%1$s — %2$s</string>
+    <string name="push_place_at">às %1$s</string>
 
     <string name="robot_error_other">Erro %1$d</string>
     <string name="robot_error_101">Bateria fraca</string>

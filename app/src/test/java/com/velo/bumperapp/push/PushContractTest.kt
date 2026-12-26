@@ -29,13 +29,13 @@ class PushContractTest {
 
   @Test
   fun givenTheErrorFixture_whenRead_thenGivesTheCode() {
-    assertThat(parsed("error")).isEqualTo(PushMessage.Error("1700000000", 105, ROBOT))
+    assertThat(parsed("error")).isEqualTo(PushMessage.Error("1700000000", 105, ROBOT, at = AT))
   }
 
   @Test
   fun givenTheErrorWithAnAlertFixture_whenRead_thenGivesTheAlertId() {
     assertThat(parsed("error_alert"))
-        .isEqualTo(PushMessage.Error("1700000000", 105, ROBOT, alert = "alert-1"))
+        .isEqualTo(PushMessage.Error("1700000000", 105, ROBOT, alert = "alert-1", at = AT))
   }
 
   @Test
@@ -51,7 +51,7 @@ class PushContractTest {
   @Test
   fun givenTheLowBatteryFixture_whenRead_thenGivesTheCodeAndBattery() {
     assertThat(parsed("low_battery"))
-        .isEqualTo(PushMessage.LowBattery("1700000000", 105, 14, ROBOT))
+        .isEqualTo(PushMessage.LowBattery("1700000000", 105, 14, ROBOT, at = AT + 300))
   }
 
   @Test
@@ -65,9 +65,15 @@ class PushContractTest {
   }
 
   @Test
-  fun givenTheUnreachableAndReachableFixtures_whenRead_thenThisAppLeavesThemOut() {
-    assertThat(parsed("unreachable")).isNull()
-    assertThat(parsed("reachable")).isNull()
+  fun givenTheUnreachableFixture_whenRead_thenGivesWhenTheRobotWasLastSeenAndTheAlertId() {
+    assertThat(parsed("unreachable"))
+        .isEqualTo(PushMessage.Unreachable("1700000000", AT, ROBOT, "alert-1", AT + 600))
+  }
+
+  @Test
+  fun givenTheReachableFixture_whenRead_thenSaysTheCleanEndedOutOfReach() {
+    assertThat(parsed("reachable"))
+        .isEqualTo(PushMessage.Reachable("1700000000", true, ROBOT, AT + 900))
   }
 
   @Test
@@ -117,5 +123,6 @@ class PushContractTest {
 
   private companion object {
     const val ROBOT = "did-1"
+    const val AT = 1766316000L
   }
 }

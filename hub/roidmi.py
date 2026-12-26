@@ -525,6 +525,8 @@ class Watch:
 
     def _unsent(self):
         now = int(self._clock())
+        if self._tracker and not self._tracker.tried():
+            return []
         with self._lock:
             job = self._state["job"]
             lost = job.get("unreachable") if job else None
@@ -696,6 +698,9 @@ class Watch:
                 job["seconds"] = reading.get("seconds") if reading.get("seconds") is not None else job["seconds"]
             if error and job and error not in job["errors"]:
                 job["errors"].append(error)
+                messages.append(self._error(job["key"], error, reading, now))
+            elif error and back and lost["sent"]:
+                log.info("job %s: back still with error %s, so it is sent again", job["key"], error)
                 messages.append(self._error(job["key"], error, reading, now))
             if job:
                 self._arm(job, error, state, reading.get("charging"), now)
