@@ -8,10 +8,7 @@ import com.velo.bumperapp.map.Positions
 import com.velo.bumperapp.map.RobotMap
 import kotlin.math.hypot
 
-/**
- * Where a robot was when the hub sent alert [id], read back from the hub; [robotAt] is when it was
- * there, in Unix seconds.
- */
+/** Where a robot was, and at [robotAt] (Unix seconds), for alert [id], read from the hub. */
 data class AlertSnapshot(
     val id: String,
     val robot: String,

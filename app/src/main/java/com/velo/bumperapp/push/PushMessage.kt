@@ -72,10 +72,7 @@ sealed interface PushMessage {
       override val alert: String? = null,
   ) : PushMessage
 
-  /**
-   * The robot stopped answering during the job; it was last heard from at [lastSeen], in Unix
-   * seconds, or null when the hub doesn't know.
-   */
+  /** The robot went silent mid-job, last heard at [lastSeen] (Unix seconds) if known. */
   data class Unreachable(
       override val job: String,
       val lastSeen: Long?,
@@ -83,10 +80,7 @@ sealed interface PushMessage {
       override val alert: String? = null,
   ) : PushMessage
 
-  /**
-   * The robot answers again after [Unreachable]; [ended] when its job was over by then, finished or
-   * not.
-   */
+  /** The robot answers again after [Unreachable]; [ended] when its job was over by then. */
   data class Reachable(
       override val job: String,
       val ended: Boolean,
@@ -101,10 +95,7 @@ sealed interface PushMessage {
       override val alert: String? = null,
   ) : PushMessage
 
-  /**
-   * Reads the data of a push; null for a field this app can't read, [Unknown] for a type it doesn't
-   * know.
-   */
+  /** Reads a push; null for a field it can't read, [Unknown] for a type it doesn't know. */
   companion object {
     fun of(data: Map<String, String>): PushMessage? {
       val job = data["job"] ?: return null
