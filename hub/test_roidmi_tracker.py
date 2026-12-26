@@ -417,6 +417,15 @@ class TrackerTest(unittest.TestCase):
     def test_given_no_listing_read_when_asked_then_no_last_post(self):
         self.assertIsNone(self.underTest.last_post())
 
+    def test_given_a_new_tracker_when_its_first_read_fails_then_it_counts_as_tried(self):
+        self.fake.status = 503
+        self.assertFalse(self.underTest.tried())
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            self.underTest.refresh()
+
+        self.assertTrue(self.underTest.tried())
+
     def test_given_an_old_pose_when_the_job_pose_is_asked_then_it_comes_whatever_its_age_but_not_from_before_the_job(self):
         self.fake.post(NOW + 30, pos=live_pose(x_m=0.6, y_m=1.1))
         self.underTest.refresh()

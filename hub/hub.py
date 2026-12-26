@@ -82,7 +82,7 @@ def start_roidmi(health, send, state, names=None):
     tracker = start_tracker()
     gate = miot.Gate()
     client = miot.Miio(host, token, miot.MessageIds(os.path.join(state, "roidmi-ids.json")))
-    watch = roidmi.Watch(robot_id, os.path.join(state, "roidmi.json"), send, pushes, resumes=resumes, alive=tracker.last_post if tracker else None)
+    watch = roidmi.Watch(robot_id, os.path.join(state, "roidmi.json"), send, pushes, resumes=resumes, tracker=tracker)
     driver = roidmi.Roidmi(
         robot_id,
         os.environ.get("ROIDMI_NAME", "ROIDMI EVE"),
