@@ -83,6 +83,8 @@ class AlertingTest {
             "It stopped answering during the clean. Last seen at 11:20. — Room 1 · A1 · at 11:06"
         )
     assertThat(underTest.picture()).isNotNull()
+    assertThat(underTest.extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT).toString())
+        .isEqualTo("Room 1 · A1 · at 11:06")
   }
 
   @Test

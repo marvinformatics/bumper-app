@@ -10,6 +10,10 @@ sealed interface PushMessage {
   val alert: String?
     get() = null
 
+  /** When the hub sent it, in Unix seconds, where the app orders pushes by it. */
+  val at: Long?
+    get() = null
+
   /** The job ended on its own, after cleaning [areaM2] square metres in [seconds]. */
   data class Finished(
       override val job: String,
@@ -24,6 +28,7 @@ sealed interface PushMessage {
       val code: Int,
       override val robot: String = "",
       override val alert: String? = null,
+      override val at: Long? = null,
   ) : PushMessage
 
   /** The watcher resumed the job after error [code], on try [attempt] of [tries]. */
@@ -53,6 +58,7 @@ sealed interface PushMessage {
       val battery: Int,
       override val robot: String = "",
       override val alert: String? = null,
+      override val at: Long? = null,
   ) : PushMessage
 
   /** The robot wasn't in a state to resume when error [code] was due a retry; it needs someone. */
@@ -78,6 +84,7 @@ sealed interface PushMessage {
       val lastSeen: Long?,
       override val robot: String = "",
       override val alert: String? = null,
+      override val at: Long? = null,
   ) : PushMessage
 
   /** The robot answers again after [Unreachable]; [ended] when its job was over by then. */
@@ -85,6 +92,7 @@ sealed interface PushMessage {
       override val job: String,
       val ended: Boolean,
       override val robot: String = "",
+      override val at: Long? = null,
   ) : PushMessage
 
   /** A push of a [type] this app doesn't know yet, from a newer hub; it may need someone. */
@@ -103,6 +111,7 @@ sealed interface PushMessage {
       val robot = data["robot"].orEmpty()
       val alert = data["alert"]?.takeIf { it.isNotBlank() }
       fun number(key: String) = data[key]?.toIntOrNull()
+      val at = data["at"]?.toLongOrNull()
       return when (type) {
         "finished" ->
             Finished(
@@ -111,7 +120,7 @@ sealed interface PushMessage {
                 number("seconds") ?: return null,
                 robot,
             )
-        "error" -> Error(job, number("code") ?: return null, robot, alert)
+        "error" -> Error(job, number("code") ?: return null, robot, alert, at)
         "resumed" ->
             Resumed(
                 job,
@@ -135,6 +144,7 @@ sealed interface PushMessage {
                 number("battery") ?: return null,
                 robot,
                 alert,
+                at,
             )
         "not_resumed" -> NotResumed(job, number("code") ?: return null, robot, alert)
         "gave_up" ->
@@ -145,8 +155,10 @@ sealed interface PushMessage {
                 data["last_seen"]?.let { it.toLongOrNull() ?: return null },
                 robot,
                 alert,
+                at,
             )
-        "reachable" -> Reachable(job, data["ended"]?.toBooleanStrictOrNull() ?: return null, robot)
+        "reachable" ->
+            Reachable(job, data["ended"]?.toBooleanStrictOrNull() ?: return null, robot, at)
         else -> Unknown(job, type, robot, alert)
       }
     }

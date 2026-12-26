@@ -352,6 +352,74 @@ class UnreachableTest(unittest.TestCase):
 
         self.assertNotIn("alert", sent[0]["message"]["data"])
 
+    def stuck_then_silent(self):
+        self.clean_until_last_answer()
+        self.poll_until(LAST_ANSWER + 60, answer(roidmi.FAULT, error=20))
+        self.poll_until(self.now + roidmi.UNREACHABLE_SECONDS + 60)
+        self.fake.post(self.now + 10, pos=live_pose(x_m=2.0, y_m=1.0))
+
+    def test_given_a_stuck_robot_that_went_unreachable_when_it_answers_again_still_stuck_then_reachable_and_its_error_again_with_a_fresh_pose(self):
+        self.stuck_then_silent()
+
+        self.poll_until(self.now + 15, answer(roidmi.FAULT, error=20))
+
+        self.assertEqual(self.kinds(), [("error", None), ("unreachable", None), ("reachable", "false"), ("error", None)])
+        resent = self.pushed()[-1]
+        self.assertEqual((resent["code"], self.alerts.get(resent["alert"])["robot_mm"]), ("20", [2000, 1000]))
+        self.assertNotEqual(resent["alert"], self.pushed()[0]["alert"])
+
+    def test_given_a_stuck_robot_back_after_unreachable_when_it_stays_stuck_then_its_error_goes_again_only_once(self):
+        self.stuck_then_silent()
+
+        self.poll_until(self.now + 3 * roidmi.UNREACHABLE_SECONDS, answer(roidmi.FAULT, error=20))
+
+        self.assertEqual([d["type"] for d in self.pushed()].count("error"), 2)
+
+    def test_given_a_robot_that_went_unreachable_when_it_comes_back_with_the_job_over_and_a_fault_then_its_error_and_an_end_out_of_reach(self):
+        self.stuck_then_silent()
+
+        self.poll_until(self.now + 15, answer(roidmi.IDLE, 0, error=20))
+
+        self.assertEqual(self.kinds(), [("error", None), ("unreachable", None), ("error", None), ("reachable", "true")])
+
+    def test_given_a_robot_back_with_no_fault_after_unreachable_when_it_answers_then_no_error_is_sent_again(self):
+        self.stuck_then_silent()
+
+        self.poll_until(self.now + 15, answer())
+
+        self.assertEqual(self.kinds(), [("error", None), ("unreachable", None), ("reachable", "false")])
+
+    def test_given_a_state_file_written_by_the_previous_release_with_a_silence_open_when_the_robot_answers_still_stuck_then_reachable_and_its_error_again(self):
+        unreachable = {"at": START + 2400, "last_seen": START + 1700, "sent": True, "back": False, "tries": 0, "next_at": START + 2400}
+        job = {"key": str(START), "area": 10, "seconds": 600, "errors": [20], "stopped": False, "tries": {}, "armed": [20], "check": None, "answered_at": START + 1700, "silent": True, "unreachable": unreachable}
+        (self.directory / "roidmi.json").write_text(json.dumps({"job": job, "loose": [], "last": "robot", "memory": True, "remapped_at": None}))
+        self.now = START + 3000
+        self.underTest = self.watch()
+
+        self.poll_until(self.now + 15, answer(roidmi.FAULT, error=20))
+
+        self.assertEqual(self.kinds(), [("reachable", "false"), ("error", None)])
+
+    def test_given_an_unsent_unreachable_push_after_a_restart_when_the_tracker_is_not_read_yet_then_it_waits_and_goes_with_the_pose(self):
+        def crash(message):
+            raise KeyboardInterrupt
+
+        self.underTest = self.watch(send=crash)
+        self.clean_until_last_answer()
+        with self.assertRaises(KeyboardInterrupt):
+            self.poll_until(LAST_ANSWER + roidmi.UNREACHABLE_SECONDS + 30)
+        self.tracker = roidmi_tracker.Tracker(self.fake.url, clock=lambda: self.now)
+        self.underTest = self.watch()
+
+        self.now += roidmi.POLL_SECONDS
+        self.underTest.tick(self.robot, self.gate)
+        self.assertEqual(self.sent, [])
+        self.read = None
+        self.poll_until(self.now + roidmi.POLL_SECONDS)
+
+        [data] = self.pushed()
+        self.assertEqual(self.alerts.get(data["alert"])["robot_mm"], [1250, -500])
+
 
 if __name__ == "__main__":
     unittest.main()

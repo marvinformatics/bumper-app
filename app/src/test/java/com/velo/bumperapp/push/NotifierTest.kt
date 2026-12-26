@@ -217,6 +217,82 @@ class NotifierTest {
   }
 
   @Test
+  fun givenAStuckRobotThatWentSilent_whenItAnswersAgainStillInTheJob_thenItsErrorStays() {
+    Notifier.show(app, PushMessage.Error("job-1", 102, at = 100))
+    Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN, at = 700))
+
+    Notifier.show(app, PushMessage.Reachable("job-1", false, at = 1300))
+
+    assertThat(shown().map { it.title() }).containsExactly(STUCK)
+  }
+
+  @Test
+  fun givenAStuckRobotThatWentSilent_whenShown_thenTheErrorAndTheSilenceShowSideBySide() {
+    Notifier.show(app, PushMessage.Error("job-1", 102, at = 100))
+
+    Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN, at = 700))
+
+    assertThat(shown().map { it.title() })
+        .containsExactlyInAnyOrder(STUCK, "Robot stopped answering")
+  }
+
+  @Test
+  fun givenARobotBackWithItsJobOverAndAFault_whenTheErrorThenTheEndArrive_thenBothStay() {
+    Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN, at = 700))
+
+    Notifier.show(app, PushMessage.Error("job-1", 102, at = 1300))
+    Notifier.show(app, PushMessage.Reachable("job-1", true, at = 1300))
+
+    assertThat(shown().map { it.title() })
+        .containsExactlyInAnyOrder(STUCK, "Clean ended out of reach")
+  }
+
+  @Test
+  fun givenANewErrorDeliveredBeforeItsReachable_whenTheReachableArrives_thenTheErrorStays() {
+    Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN, at = 700))
+    Notifier.show(app, PushMessage.Error("job-1", 102, at = 1300))
+
+    Notifier.show(app, PushMessage.Reachable("job-1", false, at = 1300))
+
+    assertThat(shown().map { it.title() }).containsExactly(STUCK)
+  }
+
+  @Test
+  fun givenALateUnreachable_whenItArrivesAfterItsReachable_thenItIsNotShown() {
+    Notifier.show(app, PushMessage.Reachable("job-1", false, at = 1300))
+
+    Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN, at = 700))
+
+    assertThat(shown()).isEmpty()
+  }
+
+  @Test
+  fun givenALateUnreachable_whenItArrivesAfterTheErrorSentAgain_thenOnlyTheErrorShows() {
+    Notifier.show(app, PushMessage.Error("job-1", 102, at = 1300))
+
+    Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN, at = 700))
+
+    assertThat(shown().map { it.title() }).containsExactly(STUCK)
+  }
+
+  @Test
+  fun givenAnOlderReachable_whenItArrivesAfterANewerSilence_thenTheNewerSilenceStays() {
+    Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN, at = 2000))
+
+    Notifier.show(app, PushMessage.Reachable("job-1", false, at = 1300))
+
+    assertThat(shown().map { it.title() }).containsExactly("Robot stopped answering")
+  }
+
+  @Test
+  fun givenATextOnlyNotification_whenShown_thenItExpandsToTheWholeText() {
+    Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN))
+
+    assertThat(shown().single().extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+        .isEqualTo("It stopped answering during the clean. Last seen at 11:20.")
+  }
+
+  @Test
   fun givenAnotherJobAnsweringAgain_whenShown_thenThisJobsProblemStays() {
     Notifier.show(app, PushMessage.Unreachable("job-1", LAST_SEEN))
 
@@ -247,5 +323,6 @@ class NotifierTest {
 
   private companion object {
     const val LAST_SEEN = 1766316000L
+    const val STUCK = "Robot needs help"
   }
 }

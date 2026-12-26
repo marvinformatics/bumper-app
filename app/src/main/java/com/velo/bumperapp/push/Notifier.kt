@@ -15,15 +15,16 @@ import com.velo.bumperapp.ui.MainActivity
 import java.util.Date
 
 /**
- * Shows pushes as notifications. A job's finish, or its end out of reach, has its own notification
- * and clears the job's problem, and so does the robot answering again mid-job; its error, resumes,
- * give-up and silence replace one another, so the latest news about a problem is the one on screen.
+ * Shows pushes as notifications. A job's finish has its own notification and clears the job's
+ * problem; its error, resumes and give-up replace one another, so the latest news about a problem
+ * is the one on screen. Its silence has a slot of its own, cleared only by a newer answer.
  */
 object Notifier {
   const val CLEANING = "cleaning"
   const val PROBLEMS = "problems"
   const val FINISHED_ID = 1
   const val PROBLEM_ID = 2
+  const val SILENT_ID = 3
 
   fun createChannels(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
@@ -51,13 +52,25 @@ object Notifier {
   ) {
     val manager = NotificationManagerCompat.from(context)
     val tag = tag(message)
-    if (message is PushMessage.Reachable && !message.ended) {
-      manager.cancel(tag, PROBLEM_ID)
-      return
+    val heard = Heard(context, tag)
+    when (message) {
+      is PushMessage.Unreachable ->
+          if (heard.since(message.at)) return else heard.silent(message.at)
+      is PushMessage.Reachable,
+      is PushMessage.Error,
+      is PushMessage.LowBattery -> if (heard.answered(message.at)) manager.cancel(tag, SILENT_ID)
+      is PushMessage.Finished -> manager.cancel(tag, SILENT_ID).also { heard.forget() }
+      else -> {}
     }
+    if (message is PushMessage.Reachable && !message.ended) return
     if (!manager.areNotificationsEnabled()) return
     val calm = message is PushMessage.Finished || message is PushMessage.Reachable
-    val (channel, id) = if (calm) CLEANING to FINISHED_ID else PROBLEMS to PROBLEM_ID
+    val (channel, id) =
+        when {
+          calm -> CLEANING to FINISHED_ID
+          message is PushMessage.Unreachable -> PROBLEMS to SILENT_ID
+          else -> PROBLEMS to PROBLEM_ID
+        }
     val open =
         PendingIntent.getActivity(
             context,
@@ -66,24 +79,44 @@ object Notifier {
             PendingIntent.FLAG_IMMUTABLE,
         )
     val said = text(context, message, robot?.kind ?: Device.ECOVACS)
-    val text =
-        view
-            ?.let { caption(context, it) }
-            ?.let { context.getString(R.string.push_with_place, said, it) } ?: said
+    val caption = view?.let { caption(context, it) }
+    val text = caption?.let { context.getString(R.string.push_with_place, said, it) } ?: said
+    val summary = if (message is PushMessage.Unreachable) caption ?: text else text
     val notification =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title(context, message))
             .setContentText(text)
             .apply { robot?.let { setSubText(it.name) } }
-            .apply { view?.let { picture(it, text) } }
+            .apply {
+              if (view != null) picture(view, summary)
+              else setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            }
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
     try {
       manager.notify(tag, id, notification)
     } catch (_: SecurityException) {}
-    if (calm) manager.cancel(tag, PROBLEM_ID)
+    if (message is PushMessage.Finished) manager.cancel(tag, PROBLEM_ID)
+  }
+
+  private class Heard(context: Context, private val tag: String) {
+    private val prefs = context.getSharedPreferences("push_heard", Context.MODE_PRIVATE)
+
+    fun since(at: Long?) = at != null && at <= prefs.getLong("answered:$tag", Long.MIN_VALUE)
+
+    fun silent(at: Long?) = prefs.edit().putLong("silent:$tag", at ?: 0).apply()
+
+    fun answered(at: Long?): Boolean {
+      if (at == null) return true
+      if (at > prefs.getLong("answered:$tag", Long.MIN_VALUE)) {
+        prefs.edit().putLong("answered:$tag", at).apply()
+      }
+      return at > prefs.getLong("silent:$tag", Long.MIN_VALUE)
+    }
+
+    fun forget() = prefs.edit().remove("silent:$tag").remove("answered:$tag").apply()
   }
 
   private fun caption(context: Context, view: AlertView): String? =
