@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.Activity
 import com.velo.bumperapp.model.CleanMode
+import com.velo.bumperapp.model.Device
+import com.velo.bumperapp.push.RobotErrors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -50,7 +52,12 @@ fun HomeScreen(state: UiState, session: Session, modifier: Modifier = Modifier) 
         }
         if (!status?.errors.isNullOrEmpty()) {
           Text(
-              stringResource(R.string.home_errors, status.errors.joinToString(", ")),
+              stringResource(
+                  R.string.home_errors,
+                  status.errors.joinToString(", ") {
+                    RobotErrors.of(context, it, state.device?.kind ?: Device.ECOVACS)
+                  },
+              ),
               color = MaterialTheme.colorScheme.error,
           )
         }

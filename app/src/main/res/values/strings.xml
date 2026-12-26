@@ -41,7 +41,7 @@
 
     <string name="home_battery">Battery %1$d%%</string>
     <string name="home_progress">%1$d m² · %2$d min</string>
-    <string name="home_errors">Error codes: %1$s</string>
+    <string name="home_errors">Errors: %1$s</string>
     <string name="home_status_failed">Status unavailable: %1$s</string>
     <string name="home_clean_all">Clean all</string>
     <string name="home_pause">Pause</string>
@@ -217,6 +217,24 @@
     <string name="robot_error_312">Auto-empty station: dust bag full</string>
     <string name="robot_error_313">Auto-empty station error</string>
     <string name="robot_error_520">Trapped</string>
+    <string name="roidmi_error_1">Low battery</string>
+    <string name="roidmi_error_2">Battery empty</string>
+    <string name="roidmi_error_3">Wheel stuck</string>
+    <string name="roidmi_error_4">Collision error</string>
+    <string name="roidmi_error_6">Lidar error</string>
+    <string name="roidmi_error_8">Sensor dirty</string>
+    <string name="roidmi_error_9">Main brush fault</string>
+    <string name="roidmi_error_10">Side brush fault</string>
+    <string name="roidmi_error_11">Fan error</string>
+    <string name="roidmi_error_13">Dustbin full</string>
+    <string name="roidmi_error_14">Dustbin missing</string>
+    <string name="roidmi_error_16">Robot trapped</string>
+    <string name="roidmi_error_17">Robot lifted</string>
+    <string name="roidmi_error_18">Water tank missing</string>
+    <string name="roidmi_error_19">Water tank empty</string>
+    <string name="roidmi_error_20">Can\'t reach the area</string>
+    <string name="roidmi_error_24">Can\'t find the dock</string>
+    <string name="roidmi_error_25">Battery too low to clean</string>
 
     <string name="pairing_title">Pair with the hub</string>
     <string name="pairing_detail">Pair once, at home. The password is used only for this and is never kept.</string>

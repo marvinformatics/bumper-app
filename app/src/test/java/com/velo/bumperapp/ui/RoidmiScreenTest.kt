@@ -45,6 +45,11 @@ class RoidmiScreenTest : AppTest() {
   }
 
   @Test
+  fun givenTheRoidmiWithAFault_whenHomeIsShown_thenTheFaultIsNamed() {
+    assertShown("Errors: Can't reach the area")
+  }
+
+  @Test
   fun givenTheRoidmi_whenItsModeIsChosen_thenTheHubIsPatched() {
     assertShown(R.string.home_mode)
 

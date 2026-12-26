@@ -39,7 +39,7 @@
 
     <string name="home_battery">Bateria %1$d%%</string>
     <string name="home_progress">%1$d m² · %2$d min</string>
-    <string name="home_errors">Códigos de erro: %1$s</string>
+    <string name="home_errors">Erros: %1$s</string>
     <string name="home_status_failed">Estado indisponível: %1$s</string>
     <string name="home_clean_all">Limpar tudo</string>
     <string name="home_pause">Pausar</string>
@@ -216,6 +216,24 @@
     <string name="robot_error_312">Estação de esvaziamento: saco de pó cheio</string>
     <string name="robot_error_313">Erro na estação de esvaziamento</string>
     <string name="robot_error_520">Encurralado</string>
+    <string name="roidmi_error_1">Bateria fraca</string>
+    <string name="roidmi_error_2">Bateria esgotada</string>
+    <string name="roidmi_error_3">Roda presa</string>
+    <string name="roidmi_error_4">Erro de colisão</string>
+    <string name="roidmi_error_6">Erro do lidar</string>
+    <string name="roidmi_error_8">Sensor sujo</string>
+    <string name="roidmi_error_9">Falha na escova principal</string>
+    <string name="roidmi_error_10">Falha na escova lateral</string>
+    <string name="roidmi_error_11">Erro do ventilador</string>
+    <string name="roidmi_error_13">Lixeira cheia</string>
+    <string name="roidmi_error_14">Sem lixeira</string>
+    <string name="roidmi_error_16">Robô preso</string>
+    <string name="roidmi_error_17">Robô levantado</string>
+    <string name="roidmi_error_18">Sem tanque de água</string>
+    <string name="roidmi_error_19">Tanque de água vazio</string>
+    <string name="roidmi_error_20">Não alcança a área</string>
+    <string name="roidmi_error_24">Não achou a base</string>
+    <string name="roidmi_error_25">Bateria baixa para limpar</string>
 
     <string name="pairing_title">Parear com o hub</string>
     <string name="pairing_detail">Pareie uma vez, em casa. A senha só é usada para isso e nunca fica guardada.</string>
