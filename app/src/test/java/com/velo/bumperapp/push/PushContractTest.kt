@@ -65,6 +65,11 @@ class PushContractTest {
   }
 
   @Test
+  fun givenTheUnreachableFixture_whenRead_thenThisAppLeavesItOut() {
+    assertThat(parsed("unreachable")).isNull()
+  }
+
+  @Test
   fun givenEveryFixture_whenListed_thenEachIsOneThisTestReads() {
     val names = Files.list(contract).use { files -> files.map { it.name }.toList() }
 
@@ -78,6 +83,7 @@ class PushContractTest {
             "low_battery.json",
             "not_resumed.json",
             "gave_up.json",
+            "unreachable.json",
         )
   }
 
@@ -92,6 +98,7 @@ class PushContractTest {
             "low_battery",
             "not_resumed",
             "gave_up",
+            "unreachable",
         )
         .forEach {
           assertThat(fixture(it)["topic"].asString).`as`(it).isEqualTo(Push.TOPIC)

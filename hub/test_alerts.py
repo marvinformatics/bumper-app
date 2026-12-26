@@ -32,7 +32,7 @@ class StuckRobotTest(unittest.TestCase):
         names = RoomNames(self.directory.name)
         link = FakeBumper(map_answers()).link()
         self.robots = public.Robots(link, lambda device: ecovacs.Ecovacs(link, device, names))
-        self.alerts = alerts.Alerts(self.directory.name, lambda robot: self.robots.get(robot).positions(), new_id=lambda: "alert-1")
+        self.alerts = alerts.Alerts(self.directory.name, lambda robot: self.robots.get(robot).positions(), clock=lambda: STUCK_AT, new_id=lambda: "alert-1")
         self.phones = Phones(self.directory.name)
         _, self.token = self.phones.pair("Phone 1")
         self.api = public.Api(self.phones, self.robots, names, "https://hub.example.test", self.alerts)

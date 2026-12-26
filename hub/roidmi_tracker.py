@@ -146,6 +146,7 @@ class Tracker:
         self._map_at = None
         self._generation = 0
         self._failing = None
+        self._posted = None
 
     def latest(self):
         with self._lock:
@@ -174,7 +175,23 @@ class Tracker:
             pose = self._pose
         if pose is None or self._clock() - pose["posted_at"] > ALERT_POSE_SECONDS:
             return None
-        return pose["robot_mm"]
+        return {"robot_mm": pose["robot_mm"], "posted_at": pose["posted_at"]}
+
+    def last_pose(self, since):
+        with self._lock:
+            kept = [p for p in (self._pose, self._pos) if p is not None and p["posted_at"] >= since]
+        newest = max(kept, key=lambda p: p["posted_at"], default=None)
+        return {"robot_mm": newest["robot_mm"], "posted_at": newest["posted_at"]} if newest else None
+
+    def last_post(self):
+        with self._lock:
+            return self._posted
+
+    def _note_posts(self, *names):
+        times = [_posted_at(n) for n in names if n]
+        if times:
+            with self._lock:
+                self._posted = max([self._posted or 0, *times])
 
     def _refresh_pos(self, seconds):
         deadline = self._monotonic() + seconds
@@ -187,6 +204,7 @@ class Tracker:
 
         listing = self._step(lambda: json.loads(get(self._url + "/", LISTING_LIMIT)))
         name = _newest(listing, "pos") if listing is not None else None
+        self._note_posts(name)
         if name and name != self._pos_name:
             self._step(lambda: self._take_pos(name, get))
 
@@ -195,6 +213,7 @@ class Tracker:
         if listing is None:
             return
         pos_name, map_name = _newest(listing, "pos"), _newest(listing, "maps")
+        self._note_posts(pos_name, map_name)
         read = True
         if pos_name and pos_name != self._pos_name:
             read = self._step(lambda: self._take_pos(pos_name)) and read

@@ -10,7 +10,7 @@ import errors
 import push
 from phones import _write_atomically
 
-ATTENTION = {"error", "low_battery", "not_resumed", "gave_up"}
+ATTENTION = {"error", "low_battery", "not_resumed", "gave_up", "unreachable"}
 KEPT = 50
 MAX_AGE = 7 * 24 * 3600
 WHERE_SECONDS = 5
@@ -64,7 +64,7 @@ class Alerts:
         return found
 
     def _snapshot(self, robot):
-        empty = {"map": None, "robot_mm": None, "dock_mm": None}
+        empty = {"map": None, "robot_mm": None, "robot_at": None, "dock_mm": None}
         read = self._reads.submit(self._where, robot)
         try:
             found = read.result(timeout=self._limit)
@@ -78,7 +78,8 @@ class Alerts:
         except Exception:
             log.exception("no position for the alert of %s", robot)
             return empty
-        return {key: found.get(key) for key in empty}
+        live = int(self._clock()) if found.get("robot_mm") is not None else None
+        return {**{key: found.get(key) for key in empty}, "robot_at": found.get("robot_at", live)}
 
     def _read(self):
         try:

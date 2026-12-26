@@ -327,8 +327,8 @@ class TrackerTest(unittest.TestCase):
 
         robot = self.underTest.alert_pose()
 
-        self.assertEqual(robot, [-300, -1100])
-        self.assertNotEqual(robot, self.underTest.latest()[0]["robot_mm"])
+        self.assertEqual(robot, {"robot_mm": [-300, -1100], "posted_at": NOW + 250})
+        self.assertNotEqual(robot["robot_mm"], self.underTest.latest()[0]["robot_mm"])
 
     def test_given_no_live_pose_since_the_job_ended_when_an_alert_comes_then_no_robot(self):
         self.fake.post(NOW - 10, pos=live_pose())
@@ -349,7 +349,7 @@ class TrackerTest(unittest.TestCase):
         self.underTest.refresh()
         self.now = NOW + 15 + 45
 
-        self.assertEqual(self.underTest.alert_pose(), [900, 1300])
+        self.assertEqual(self.underTest.alert_pose(), {"robot_mm": [900, 1300], "posted_at": NOW + 15})
         self.assertEqual(self.underTest.where(), {"robot_mm": [900, 1300], "posted_at": NOW + 15})
         self.assertEqual(self.underTest.latest()[0], trail)
 
@@ -382,7 +382,7 @@ class TrackerTest(unittest.TestCase):
 
     def test_given_a_live_pose_when_an_alert_comes_then_it_counts_for_three_minutes(self):
         self.fake.post(NOW, pos=live_pose())
-        for age, robot in ((roidmi_tracker.ALERT_POSE_SECONDS, [-400, -1200]), (roidmi_tracker.ALERT_POSE_SECONDS + 1, None)):
+        for age, robot in ((roidmi_tracker.ALERT_POSE_SECONDS, {"robot_mm": [-400, -1200], "posted_at": NOW}), (roidmi_tracker.ALERT_POSE_SECONDS + 1, None)):
             with self.subTest(age=age):
                 self.now = NOW + age
                 self.assertEqual(self.underTest.alert_pose(), robot)
@@ -400,8 +400,38 @@ class TrackerTest(unittest.TestCase):
                     robot = self.underTest.alert_pose()
 
                 self.assertLess(time.monotonic() - started, roidmi_tracker.ALERT_READ_SECONDS + 1)
-                self.assertEqual(robot, [-400, -1200])
+                self.assertEqual(robot["robot_mm"], [-400, -1200])
                 self.underTest._failing = None
+
+    def test_given_pose_and_map_posts_when_read_then_the_last_post_is_the_newest_of_either_even_one_that_fails_to_decode(self):
+        self.fake.post(NOW + 30, pos=live_pose())
+        self.underTest.refresh()
+        self.assertEqual(self.underTest.last_post(), NOW + 30)
+
+        with self.assertLogs("hub.roidmi", "WARNING"):
+            self.fake.post(NOW + 90, upload=b"not a tar")
+            self.underTest.refresh()
+
+        self.assertEqual(self.underTest.last_post(), NOW + 90)
+
+    def test_given_no_listing_read_when_asked_then_no_last_post(self):
+        self.assertIsNone(self.underTest.last_post())
+
+    def test_given_an_old_pose_when_the_job_pose_is_asked_then_it_comes_whatever_its_age_but_not_from_before_the_job(self):
+        self.fake.post(NOW + 30, pos=live_pose(x_m=0.6, y_m=1.1))
+        self.underTest.refresh()
+        self.now = NOW + 6 * 3600
+
+        self.assertEqual(self.underTest.last_pose(NOW), {"robot_mm": [600, 1100], "posted_at": NOW + 30})
+        self.assertIsNone(self.underTest.last_pose(NOW + 31))
+
+    def test_given_a_path_and_pos_after_the_poses_when_the_job_pose_is_asked_then_the_newest_wins(self):
+        self.fake.post(NOW + 30, pos=live_pose(x_m=0.6, y_m=1.1))
+        self.underTest.refresh()
+        self.fake.post(NOW + 40, pos=path_and_pos(x_m=-0.75))
+        self.underTest.refresh()
+
+        self.assertEqual(self.underTest.last_pose(NOW), {"robot_mm": [-750, -1850], "posted_at": NOW + 40})
 
     def test_given_a_stop_when_running_then_the_loop_ends(self):
         stopping = threading.Event()

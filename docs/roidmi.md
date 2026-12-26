@@ -111,11 +111,17 @@ The hub has its own small client (`miot.py`). It needs only `cryptography`, whic
 
 ## Jobs and pushes
 
-The robot's events go only to the cloud, so the driver polls every 15 seconds. Each poll reads the state (2.1), the error (2.2), the current task (14.1), the battery, the area and the time in one request. A failed poll changes nothing, and neither does a poll that leaves the state, the error or the task unread: only a task read as 0 counts as idle.
+The robot's events go only to the cloud, so the driver polls every 15 seconds. Each poll reads the state (2.1), the error (2.2), the current task (14.1), the battery, the area and the time in one request. A failed poll changes nothing in the job except its silence, below, and neither does a poll that leaves the state, the error or the task unread: only a task read as 0 counts as idle.
 
 - **Job.** A job starts when the current task leaves idle. It ends when the current task is idle and the state is idle, charging or full. A mid-job recharge keeps a non-idle task, so it doesn't end the job; that matches the T9 call. A missed going-home read doesn't matter, because the end is decided from the task and the state, not from seeing every step.
 - **finished.** Sent when a job ends with no error, with the clean's area and time. No push for a clean stopped from the app. The robot's own dock button can't be told apart from a finished clean.
 - **error.** A fault code from the public spec (1 to 25), once per code per job; one still showing after the job ends isn't sent again. Other codes are logged and ignored, so they never block `finished`. The public MIoT spec's fault list names two low-battery faults: "low battery, find charger" and "low battery and power off". Those are sent as `low_battery`, carrying the battery level. The plugin lists more codes than the spec, and what they mean is unknown.
+- **unreachable.** Sent once per job when, during the job, neither a poll answer nor a [tracker](hub-service.md#roidmi) post has come for 10 minutes. It carries `last_seen`, the last time either came, in Unix seconds. Its alert shows the job's newest pose whatever its age, with the pose's time. The robot's Wi-Fi drops often, so short silences are normal:
+  - In a day of hub logs, the longest run of failed polls in a job that ended well was 2 min 16 s (9 polls, at the start of a clean), under 3 minutes with no answer. Others were under 70 s, and on the dock no run was longer than 2 polls.
+  - Tracker posts came during that run, so it would have counted as heard anyway.
+  - 10 minutes is more than 3 times the longest silence seen. It rests on two jobs.
+  - The silence is counted from the last answer kept in the job's state file, so a hub restart neither restarts the count nor sends the push again. A push the hub was stopped in the middle of sending goes out on its next poll.
+- **Back after unreachable.** A robot that answers again while still in the job carries on as usual: a later end sends `finished`, and a second silence in the same job sends nothing. A robot that comes back with the job already ended gets no `finished`, since nothing on the robot tells a finished clean from one that died: it keeps only lifetime totals and the current or last clean's area and time. The hub logs the area and time the robot reports. The same goes for a job that ends over a shorter silence with its clean time lower than before it, which means the robot's clean record was reset.
 - **Delivery.** Pushes carry `robot` and go to the `bumper-cleaning` topic, but only while `ROIDMI_PUSHES` is on. It is off until the app that reads `robot` is installed (see [Hub, Pushes](hub.md#pushes)).
 
 ### Auto-resume
