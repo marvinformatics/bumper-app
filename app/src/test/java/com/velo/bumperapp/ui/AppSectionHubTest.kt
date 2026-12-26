@@ -12,7 +12,7 @@ import com.velo.bumperapp.robot.Remote
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
-/** The App section at the bottom of Settings, through a paired hub. */
+/** The App section at the bottom of Settings, and the home card, through a paired hub. */
 class AppSectionHubTest : AppTest() {
   override val robot = FakeBumper { _, _ -> error("the robot is reached through the hub") }
 
@@ -24,6 +24,11 @@ class AppSectionHubTest : AppTest() {
 
   override fun remote(store: MemoryStore): Remote =
       Network(store, hub = FakeHub(), io = work, compute = work)
+
+  @Test
+  fun givenAnEcovacsRobotWithAnError_whenHomeIsShown_thenTheErrorIsNamedFromItsOwnTable() {
+    assertShown("Errors: The robot is hung up on something")
+  }
 
   @Test
   fun givenAPairedHub_whenSettingsIsShown_thenTheVersionAndOnlyTheHubsHostAreShown() {

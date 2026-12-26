@@ -69,6 +69,13 @@ class NotifierTest {
   }
 
   @Test
+  fun givenARoidmiSideBrushFault_whenShown_thenItIsNamed() {
+    Notifier.show(app, PushMessage.Error("job-1", 10, "r-1"), KnownRobot("Robot 2", "roidmi"))
+
+    assertThat(shown().single().text()).isEqualTo("Side brush stuck")
+  }
+
+  @Test
   fun givenTheSameJobOnTwoRobots_whenShown_thenEachHasItsOwnNotification() {
     Notifier.show(app, PushMessage.Error("job-1", 105, "did-1"))
     Notifier.show(app, PushMessage.Error("job-1", 105, "r-1"))

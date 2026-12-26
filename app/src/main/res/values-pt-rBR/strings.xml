@@ -39,7 +39,7 @@
 
     <string name="home_battery">Bateria %1$d%%</string>
     <string name="home_progress">%1$d m² · %2$d min</string>
-    <string name="home_errors">Códigos de erro: %1$s</string>
+    <string name="home_errors">Erros: %1$s</string>
     <string name="home_status_failed">Estado indisponível: %1$s</string>
     <string name="home_clean_all">Limpar tudo</string>
     <string name="home_pause">Pausar</string>
@@ -216,6 +216,31 @@
     <string name="robot_error_312">Estação de esvaziamento: saco de pó cheio</string>
     <string name="robot_error_313">Erro na estação de esvaziamento</string>
     <string name="robot_error_520">Encurralado</string>
+    <string name="roidmi_error_1">Sem bateria, recarregando</string>
+    <string name="roidmi_error_2">Bateria fraca, desligando</string>
+    <string name="roidmi_error_3">Roda principal presa</string>
+    <string name="roidmi_error_4">Para-choque preso</string>
+    <string name="roidmi_error_5">Robô inclinado</string>
+    <string name="roidmi_error_6">Lidar superior obstruído</string>
+    <string name="roidmi_error_7">Limpe o sensor frontal</string>
+    <string name="roidmi_error_8">Limpe o sensor de parede</string>
+    <string name="roidmi_error_9">Escova principal presa</string>
+    <string name="roidmi_error_10">Escova lateral presa</string>
+    <string name="roidmi_error_11">Verifique o ventilador</string>
+    <string name="roidmi_error_12">Tampa do lidar presa</string>
+    <string name="roidmi_error_13">Limpe reservatório/filtro</string>
+    <string name="roidmi_error_14">Sem reservatório</string>
+    <string name="roidmi_error_15">Limpe reservatório/filtro</string>
+    <string name="roidmi_error_16">Robô preso</string>
+    <string name="roidmi_error_17">Coloque-o no chão</string>
+    <string name="roidmi_error_18">Tanque de água retirado</string>
+    <string name="roidmi_error_19">Pouca água</string>
+    <string name="roidmi_error_20">Não alcança a área</string>
+    <string name="roidmi_error_21">Tire-o da zona proibida</string>
+    <string name="roidmi_error_22">Afaste-o do desnível</string>
+    <string name="roidmi_error_23">Erro de corrente da bomba</string>
+    <string name="roidmi_error_24">Não voltou à base</string>
+    <string name="roidmi_error_25">Circuito da bomba aberto</string>
 
     <string name="pairing_title">Parear com o hub</string>
     <string name="pairing_detail">Pareie uma vez, em casa. A senha só é usada para isso e nunca fica guardada.</string>

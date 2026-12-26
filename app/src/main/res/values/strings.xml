@@ -41,7 +41,7 @@
 
     <string name="home_battery">Battery %1$d%%</string>
     <string name="home_progress">%1$d m² · %2$d min</string>
-    <string name="home_errors">Error codes: %1$s</string>
+    <string name="home_errors">Errors: %1$s</string>
     <string name="home_status_failed">Status unavailable: %1$s</string>
     <string name="home_clean_all">Clean all</string>
     <string name="home_pause">Pause</string>
@@ -217,6 +217,31 @@
     <string name="robot_error_312">Auto-empty station: dust bag full</string>
     <string name="robot_error_313">Auto-empty station error</string>
     <string name="robot_error_520">Trapped</string>
+    <string name="roidmi_error_1">Out of power, recharging</string>
+    <string name="roidmi_error_2">Low battery, shutting down</string>
+    <string name="roidmi_error_3">Main wheel stuck</string>
+    <string name="roidmi_error_4">Bumper stuck</string>
+    <string name="roidmi_error_5">Robot tilted</string>
+    <string name="roidmi_error_6">Top lidar blocked</string>
+    <string name="roidmi_error_7">Wipe front bumper sensor</string>
+    <string name="roidmi_error_8">Wipe right wall sensor</string>
+    <string name="roidmi_error_9">Main brush stuck</string>
+    <string name="roidmi_error_10">Side brush stuck</string>
+    <string name="roidmi_error_11">Check the fan</string>
+    <string name="roidmi_error_12">Lidar cover stuck</string>
+    <string name="roidmi_error_13">Clean dust box and filter</string>
+    <string name="roidmi_error_14">Dust box missing</string>
+    <string name="roidmi_error_15">Clean dust box and filter</string>
+    <string name="roidmi_error_16">Robot trapped</string>
+    <string name="roidmi_error_17">Put it on the floor</string>
+    <string name="roidmi_error_18">Water tank removed</string>
+    <string name="roidmi_error_19">Water low</string>
+    <string name="roidmi_error_20">Can\'t reach the area</string>
+    <string name="roidmi_error_21">Move it out of no-go zone</string>
+    <string name="roidmi_error_22">Move it away from a drop</string>
+    <string name="roidmi_error_23">Water pump current error</string>
+    <string name="roidmi_error_24">Couldn\'t return to dock</string>
+    <string name="roidmi_error_25">Water pump open circuit</string>
 
     <string name="pairing_title">Pair with the hub</string>
     <string name="pairing_detail">Pair once, at home. The password is used only for this and is never kept.</string>
