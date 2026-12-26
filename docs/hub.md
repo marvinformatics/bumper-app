@@ -139,6 +139,7 @@ The hub sends one neutral map, whatever the robot. The T9's live map and the ROI
   - `3` carpet, which stays carpet inside a room. The ROIDMI never sends it;
   - `4` and up, a room's floor, as its index in `rooms` plus 4.
 - **Coordinates.** Every coordinate is in mm, in the robot's own frame. The app draws the map from this and keeps its own geometry code.
+- **Cell lines.** `origin_mm` is always a multiple of `cell_mm`, since the app lays every map on one grid of cells from 0. The T9's map is already on it. The ROIDMI's corner can sit a few mm off, so the hub moves it to the nearest line, at most half a cell. Room centres follow the moved cells; the robot, the dock, the trail and the zones stay as measured.
 - **T9.** For the T9, the hub assembles Bumper's map pieces into these cells, as the app does today. Row 0 is the lowest y, and the frame is cropped to the cells the robot has seen.
 - **Zones etag.** `zones_etag` is the `etag` a `PUT .../zones` needs.
 - **Zone kinds.** `kind` is `no_go`, `no_mop` or `wall`. `editable` is false for a zone the editor can't move or resize, such as a T9 zone that isn't a rectangle.
