@@ -20,6 +20,7 @@ sealed interface PushMessage {
       val areaM2: Int,
       val seconds: Int,
       override val robot: String = "",
+      override val at: Long? = null,
   ) : PushMessage
 
   /** The robot stopped with error [code]. */
@@ -119,6 +120,7 @@ sealed interface PushMessage {
                 number("area_m2") ?: return null,
                 number("seconds") ?: return null,
                 robot,
+                at,
             )
         "error" -> Error(job, number("code") ?: return null, robot, alert, at)
         "resumed" ->

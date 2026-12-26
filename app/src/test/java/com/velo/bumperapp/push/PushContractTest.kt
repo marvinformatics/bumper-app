@@ -24,7 +24,8 @@ class PushContractTest {
 
   @Test
   fun givenTheFinishedFixture_whenRead_thenGivesAreaAndTime() {
-    assertThat(parsed("finished")).isEqualTo(PushMessage.Finished("1700000000", 42, 2460, ROBOT))
+    assertThat(parsed("finished"))
+        .isEqualTo(PushMessage.Finished("1700000000", 42, 2460, ROBOT, at = AT))
   }
 
   @Test

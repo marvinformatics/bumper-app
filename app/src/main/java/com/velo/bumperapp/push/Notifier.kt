@@ -25,6 +25,7 @@ object Notifier {
   const val FINISHED_ID = 1
   const val PROBLEM_ID = 2
   const val SILENT_ID = 3
+  const val KEPT_JOBS = 32
 
   fun createChannels(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
@@ -59,7 +60,8 @@ object Notifier {
       is PushMessage.Reachable,
       is PushMessage.Error,
       is PushMessage.LowBattery -> if (heard.answered(message.at)) manager.cancel(tag, SILENT_ID)
-      is PushMessage.Finished -> manager.cancel(tag, SILENT_ID).also { heard.forget() }
+      is PushMessage.Finished ->
+          manager.cancel(tag, SILENT_ID).also { heard.answered(message.at ?: Long.MAX_VALUE) }
       else -> {}
     }
     if (message is PushMessage.Reachable && !message.ended) return
@@ -104,19 +106,37 @@ object Notifier {
   private class Heard(context: Context, private val tag: String) {
     private val prefs = context.getSharedPreferences("push_heard", Context.MODE_PRIVATE)
 
-    fun since(at: Long?) = at != null && at <= prefs.getLong("answered:$tag", Long.MIN_VALUE)
+    fun since(at: Long?) = at != null && at <= time(ANSWERED)
 
-    fun silent(at: Long?) = prefs.edit().putLong("silent:$tag", at ?: 0).apply()
+    fun silent(at: Long?) = keep(SILENT, at ?: 0)
 
     fun answered(at: Long?): Boolean {
       if (at == null) return true
-      if (at > prefs.getLong("answered:$tag", Long.MIN_VALUE)) {
-        prefs.edit().putLong("answered:$tag", at).apply()
-      }
-      return at > prefs.getLong("silent:$tag", Long.MIN_VALUE)
+      if (at > time(ANSWERED)) keep(ANSWERED, at)
+      return at > time(SILENT)
     }
 
-    fun forget() = prefs.edit().remove("silent:$tag").remove("answered:$tag").apply()
+    private fun time(kind: String) = prefs.getLong("$kind:$tag", Long.MIN_VALUE)
+
+    private fun keep(kind: String, at: Long) {
+      val turn = prefs.getLong(TURN, 0) + 1
+      val edit =
+          prefs.edit().putLong("$kind:$tag", at).putLong("$TOUCHED:$tag", turn).putLong(TURN, turn)
+      prefs.all.keys
+          .filter { it.startsWith("$TOUCHED:") && it != "$TOUCHED:$tag" }
+          .sortedByDescending { prefs.getLong(it, 0) }
+          .drop(KEPT_JOBS - 1)
+          .map { it.substringAfter(':') }
+          .forEach { old -> listOf(SILENT, ANSWERED, TOUCHED).forEach { edit.remove("$it:$old") } }
+      edit.apply()
+    }
+
+    private companion object {
+      const val SILENT = "silent"
+      const val ANSWERED = "answered"
+      const val TOUCHED = "touched"
+      const val TURN = "turn"
+    }
   }
 
   private fun caption(context: Context, view: AlertView): String? =
