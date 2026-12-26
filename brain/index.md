@@ -39,6 +39,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Deploy the push watcher, set the app's Firebase release secret, then publish rc.2](decisions/push-rollout.md)
 - [The next pre-release, v0.1.0-rc.3, waits to bundle the no-go editor with the ROIDMI work](decisions/rc3-with-roidmi.md)
 - [Pre-release v0.1.0-rc.4 with the robot switch and the App section in Settings](decisions/rc4-robot-switch.md)
+- [Pre-release v0.1.0-rc.5 with the silent-robot alert and ROIDMI fault names](decisions/rc5-silent-robot.md)
 
 ### Testing
 

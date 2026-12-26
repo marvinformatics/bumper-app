@@ -184,11 +184,11 @@ merged by the normal rule:
   app only: a late "out of reach" after "finished" is dropped.
 
 The hub sent the "out of reach" push once for the real silent job. rc.4
-ignores that push type, so the phone shows it only from the next release.
-[#41](https://github.com/marvinformatics/bumper-app/pull/41), plain names
-for the ROIDMI's fault codes from the display texts in the public spec, is
-open and under re-review. Next: the owner's word on a release with #38 to
-#42.
+ignores that push type; [rc.5](rc5-silent-robot.md), published 2026-12-26
+on the owner's word, shows it.
+[#41](https://github.com/marvinformatics/bumper-app/pull/41), names for the
+ROIDMI's fault codes from the display texts in the public spec, merged as
+`3931b64` and ships in rc.5.
 
 Dialog 2026-12-26, after an agent's permission request was refused,
 whether it may run the tests for the silent-robot push on the owner's
