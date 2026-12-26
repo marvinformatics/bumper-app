@@ -65,8 +65,9 @@ class PushContractTest {
   }
 
   @Test
-  fun givenTheUnreachableFixture_whenRead_thenThisAppLeavesItOut() {
+  fun givenTheUnreachableAndReachableFixtures_whenRead_thenThisAppLeavesThemOut() {
     assertThat(parsed("unreachable")).isNull()
+    assertThat(parsed("reachable")).isNull()
   }
 
   @Test
@@ -84,6 +85,7 @@ class PushContractTest {
             "not_resumed.json",
             "gave_up.json",
             "unreachable.json",
+            "reachable.json",
         )
   }
 
@@ -99,6 +101,7 @@ class PushContractTest {
             "not_resumed",
             "gave_up",
             "unreachable",
+            "reachable",
         )
         .forEach {
           assertThat(fixture(it)["topic"].asString).`as`(it).isEqualTo(Push.TOPIC)

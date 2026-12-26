@@ -121,7 +121,9 @@ The robot's events go only to the cloud, so the driver polls every 15 seconds. E
   - Tracker posts came during that run, so it would have counted as heard anyway.
   - 10 minutes is more than 3 times the longest silence seen. It rests on two jobs.
   - The silence is counted from the last answer kept in the job's state file, so a hub restart neither restarts the count nor sends the push again. A push the hub was stopped in the middle of sending goes out on its next poll.
-- **Back after unreachable.** A robot that answers again while still in the job carries on as usual: a later end sends `finished`, and a second silence in the same job sends nothing. A robot that comes back with the job already ended gets no `finished`, since nothing on the robot tells a finished clean from one that died: it keeps only lifetime totals and the current or last clean's area and time. The hub logs the area and time the robot reports. The same goes for a job that ends over a shorter silence with its clean time lower than before it, which means the robot's clean record was reset.
+- **Back after unreachable.** The first answer after an `unreachable` push sends `reachable`, once, with `ended` true or false. It is no alert.
+  - A robot that answers again while still in the job sends `reachable` with `ended` false and carries on as usual: a later end sends `finished`, and a second silence in the same job sends nothing.
+  - A robot that comes back with the job already ended sends `reachable` with `ended` true, and gets no `finished`, since nothing on the robot tells a finished clean from one that died: it keeps only lifetime totals and the current or last clean's area and time. The hub logs the area and time the robot reports. The same goes for a job that ends over a shorter silence with its clean time lower than before it, which means the robot's clean record was reset.
 - **Delivery.** Pushes carry `robot` and go to the `bumper-cleaning` topic, but only while `ROIDMI_PUSHES` is on. It is off until the app that reads `robot` is installed (see [Hub, Pushes](hub.md#pushes)).
 
 ### Auto-resume

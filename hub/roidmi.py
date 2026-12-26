@@ -665,7 +665,7 @@ class Watch:
                 job = self._state["job"] = {"key": str(now), "area": None, "seconds": None, "errors": [], "stopped": False}
                 log.info("job %s started", job["key"])
             before = job["seconds"] if job else None
-            gap = self._answered(job, task, now) if job else False
+            gap = self._answered(job, task, now, messages) if job else False
             if job:
                 job.setdefault("tries", {})
                 job.setdefault("armed", [])
@@ -686,6 +686,8 @@ class Watch:
                 unknown = self._unknown_end(job, gap, before, reading.get("seconds"))
                 if unknown:
                     log.info("job %s: %s, so no finished (the robot reports %s m² in %s s)", job["key"], unknown, reading.get("area"), reading.get("seconds"))
+                    if job.get("unreachable") and not job["unreachable"]["back"]:
+                        messages.append(push.reachable(self._robot, job["key"], True, now))
                 elif not error and not job["stopped"]:
                     messages.append(push.finished(self._robot, job["key"], job["area"] or 0, job["seconds"] or 0, now))
                 self._state["job"] = None
@@ -695,12 +697,13 @@ class Watch:
             self._save()
         return messages
 
-    def _answered(self, job, task, now):
+    def _answered(self, job, task, now, messages):
         job["answered_at"] = now
         lost = job.get("unreachable")
         if lost and task and not lost["back"]:
             lost["back"] = True
             log.info("job %s: the robot answers again, still in the job", job["key"])
+            messages.append(push.reachable(self._robot, job["key"], False, now))
         return job.pop("silent", False)
 
     def _unknown_end(self, job, gap, before, seconds):
