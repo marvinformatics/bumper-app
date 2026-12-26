@@ -12,6 +12,9 @@ sources:
   - owner dialog 2026-12-24 "Yes, change it (Recommended)"
   - owner dialog 2026-12-24 "Limpar um cômodo (Recommended)"
   - owner 2026-12-24, a screenshot of the ROIDMI's Map tab failing to load
+  - owner dialog 2026-12-24 "Sim, após a revisão (Recommended)"
+  - https://github.com/marvinformatics/bumper-app/pull/36
+  - https://github.com/marvinformatics/bumper-app/pull/37
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -112,4 +115,34 @@ The app refuses that map, and the same refusal would leave ROIDMI error
 alerts without a picture, so "the app needs no change" did not hold in
 practice. A hub fix is being built, with no app release needed. Not done
 until the owner sees the ROIDMI map in the app. Still not confirmed: a real
+ROIDMI error push with the picture on the phone.
+
+The test clean covered one room, with no error; the robot docked by itself
+and the hub sent the ROIDMI "finished" push, not yet confirmed as seen on
+the phone. Live positions came in bursts, mostly 4 to 6 s apart, with two
+gaps longer than the 2-minute alert limit; an error in such a gap would push
+without a picture. The trail updates only when the job ends. A follow-up
+for those gaps has started.
+
+The map fix is [#36](https://github.com/marvinformatics/bumper-app/pull/36).
+Its hub and app tests pass locally and the app accepted the robot's real
+maps, but CI cannot run the app tests while the site it downloads Java from
+is down. Dialog 2026-12-24, "Mapa", asking to put the fix on the hub before
+the merge if the independent review approves: "Sim, após a revisão
+(Recommended)". A one-time OK to run the hub from #36's reviewed commit
+before the merge, for #36 only; #36 still merges only on green CI. The
+review approved with no findings. #36 runs on the hub since 2026-12-24 and
+is open, waiting for CI, which takes Java from
+[Corretto](java-from-corretto.md) once that change merges.
+
+[#37](https://github.com/marvinformatics/bumper-app/pull/37) keeps the live
+position in the alert through a repeated path upload, makes the heading
+optional, and limits the position's age to 120 s. Open at `7631d93`, under
+re-review, not deployed.
+
+The robot's upload script is getting denser position sources: in a replay
+of a real clean the longest gap between positions was 43 s. Under review,
+not installed; the hub with #37 is deployed before it.
+
+Not confirmed yet: the owner seeing the ROIDMI map in the app, and a real
 ROIDMI error push with the picture on the phone.

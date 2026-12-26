@@ -55,6 +55,23 @@ class DecodeTest(unittest.TestCase):
             with self.subTest(data=data[:4]), self.assertLogs("hub.roidmi", "INFO"):
                 self.assertEqual(roidmi_map.decode(data), EXPECTED)
 
+    def test_given_a_corner_off_the_cell_lines_when_decoded_then_the_origin_moves_to_the_nearest_line_and_positions_stay(self):
+        cases = {
+            "x below, negative": ({"x_min": -1.023}, [-1000, -2000]),
+            "y below, negative": ({"y_min": -2.026}, [-1000, -2050]),
+            "x above, positive": ({"x_min": 0.977}, [1000, -2000]),
+            "y above, positive": ({"y_min": 1.524}, [-1000, 1500]),
+            "half a cell, up": ({"x_min": -1.025}, [-1000, -2000]),
+        }
+        for why, (corner, origin) in cases.items():
+            with self.subTest(why=why), self.assertLogs("hub.roidmi", "INFO"):
+                underTest = roidmi_map.decode(synthetic(corner))
+
+                self.assertEqual(underTest["origin_mm"], origin)
+                shift = [o - a for o, a in zip(origin, EXPECTED["origin_mm"])]
+                self.assertEqual([r["center_mm"] for r in underTest["rooms"]], [[c + s for c, s in zip(r["center_mm"], shift)] for r in EXPECTED["rooms"]])
+                self.assertEqual((underTest["dock_mm"], underTest["zones"], underTest["cells"]), (EXPECTED["dock_mm"], EXPECTED["zones"], EXPECTED["cells"]))
+
     def test_given_a_map_the_hub_cant_read_when_decoded_then_a_map_error(self):
         broken = {
             "cells and size apart": synthetic({"width": 5}),

@@ -7,7 +7,7 @@ nav_order: 3
 
 ## Toolchain
 
-- JDK 21 (the exact Temurin build is in `.java-version`). AGP 8.x does not support JDK 25 yet.
+- JDK 21 (the exact Amazon Corretto release is in `.java-version`). AGP 8.x does not support JDK 25 yet.
 - The Gradle wrapper, pinned by `distributionSha256Sum`. Dependencies are checked against `gradle/verification-metadata.xml`.
 - An Android SDK with platform 36, pointed to by `ANDROID_HOME` or `local.properties`.
 

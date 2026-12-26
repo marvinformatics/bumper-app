@@ -58,6 +58,10 @@ def _constant(text):
     raise MapError(f"the map holds {text}, not a number")
 
 
+def grid_origin(x_min_m, y_min_m, cell_mm):
+    return [(round(v * 1000) + cell_mm // 2) // cell_mm * cell_mm for v in (x_min_m, y_min_m)]
+
+
 def _point(value):
     if isinstance(value, list) and len(value) == 2 and all(map(_real, value)):
         return [round(value[0]), round(value[1])]
@@ -113,7 +117,7 @@ def _decode(data):
             listed[room] = area.get("name") if isinstance(area.get("name"), str) else ""
     present = sorted(set(cells) & set(listed))
     index = {room: FIRST_ROOM + i for i, room in enumerate(present)}
-    origin = [round(x_min * 1000), round(y_min * 1000)]
+    origin = grid_origin(x_min, y_min, cell_mm)
     sums = {room: [0, 0, 0] for room in present}
     for i, byte in enumerate(cells):
         if byte in sums:
