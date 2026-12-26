@@ -209,6 +209,7 @@ object HubJson {
           robot = json.need("robot"),
           map = json.string("map"),
           positions = positions(json),
+          robotAt = json.long("robot_at"),
       )
 
   /** Hub row r and column c cover x = origin_x + c × cell and y = origin_y + r × cell. */

@@ -72,14 +72,47 @@ sealed interface PushMessage {
       override val alert: String? = null,
   ) : PushMessage
 
-  /** Reads the data of a push; null for a type or field this app does not know. */
+  /**
+   * The robot stopped answering during the job; it was last heard from at [lastSeen], in Unix
+   * seconds, or null when the hub doesn't know.
+   */
+  data class Unreachable(
+      override val job: String,
+      val lastSeen: Long?,
+      override val robot: String = "",
+      override val alert: String? = null,
+  ) : PushMessage
+
+  /**
+   * The robot answers again after [Unreachable]; [ended] when its job was over by then, finished or
+   * not.
+   */
+  data class Reachable(
+      override val job: String,
+      val ended: Boolean,
+      override val robot: String = "",
+  ) : PushMessage
+
+  /** A push of a [type] this app doesn't know yet, from a newer hub; it may need someone. */
+  data class Unknown(
+      override val job: String,
+      val type: String,
+      override val robot: String = "",
+      override val alert: String? = null,
+  ) : PushMessage
+
+  /**
+   * Reads the data of a push; null for a field this app can't read, [Unknown] for a type it doesn't
+   * know.
+   */
   companion object {
     fun of(data: Map<String, String>): PushMessage? {
       val job = data["job"] ?: return null
+      val type = data["type"]?.takeIf { it.isNotBlank() } ?: return null
       val robot = data["robot"].orEmpty()
       val alert = data["alert"]?.takeIf { it.isNotBlank() }
       fun number(key: String) = data[key]?.toIntOrNull()
-      return when (data["type"]) {
+      return when (type) {
         "finished" ->
             Finished(
                 job,
@@ -115,7 +148,15 @@ sealed interface PushMessage {
         "not_resumed" -> NotResumed(job, number("code") ?: return null, robot, alert)
         "gave_up" ->
             GaveUp(job, number("code") ?: return null, number("tries") ?: return null, robot, alert)
-        else -> null
+        "unreachable" ->
+            Unreachable(
+                job,
+                data["last_seen"]?.let { it.toLongOrNull() ?: return null },
+                robot,
+                alert,
+            )
+        "reachable" -> Reachable(job, data["ended"]?.toBooleanStrictOrNull() ?: return null, robot)
+        else -> Unknown(job, type, robot, alert)
       }
     }
   }

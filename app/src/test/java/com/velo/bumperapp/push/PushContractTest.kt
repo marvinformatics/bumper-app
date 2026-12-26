@@ -65,9 +65,14 @@ class PushContractTest {
   }
 
   @Test
-  fun givenTheUnreachableAndReachableFixtures_whenRead_thenThisAppLeavesThemOut() {
-    assertThat(parsed("unreachable")).isNull()
-    assertThat(parsed("reachable")).isNull()
+  fun givenTheUnreachableFixture_whenRead_thenGivesWhenTheRobotWasLastSeenAndTheAlertId() {
+    assertThat(parsed("unreachable"))
+        .isEqualTo(PushMessage.Unreachable("1700000000", 1766316000, ROBOT, alert = "alert-1"))
+  }
+
+  @Test
+  fun givenTheReachableFixture_whenRead_thenSaysTheCleanEndedOutOfReach() {
+    assertThat(parsed("reachable")).isEqualTo(PushMessage.Reachable("1700000000", true, ROBOT))
   }
 
   @Test

@@ -63,7 +63,11 @@ Each push names its robot. Each robot's jobs have their own notifications, under
 
 With the hub paired, a notification that needs you (stuck, low battery, not resumed, still stuck) then shows a picture of the map around the robot, about 4 × 4 m, with the robot ringed in red, and names its room and its 1 m square, such as `Kitchen · B10`. Squares count from A1 at the south-west corner of the rooms, letters going east and numbers going north. The picture comes from the hub, never through the push service. Without the hub in 15 s the notification stays text. The ROIDMI's picture needs its live pose from the last 2 minutes, which the robot posts while it moves; without one, its notification stays text too. The robot posts its pose every few seconds, with gaps of up to about 45 s, so the picture can show where it was a little while before.
 
-The hub also sends a notification when a ROIDMI stops answering for 10 minutes in the middle of a clean, with the last place it was seen. The app shows it from the version after 0.1.0-rc.4. Until the app is updated, such a clean gives no notification at all: the hub doesn't claim a finish for a robot that came back with its clean already over, because it can't tell a finished clean from one that died.
+The picture's caption ends with the time the robot was at that spot, such as `Kitchen · B10 · at 14:26`, in the phone's own time format, so an old spot never looks current.
+
+When a ROIDMI stops answering for 10 minutes in the middle of a clean, a notification says it stopped answering and, when the hub knows it, when it was last seen, with the picture of the last place it was seen during that clean. When it answers again with the clean still open, the notification goes away; a later silence in the same clean gets its own notification. When it answers again with the clean already over, it is replaced by one that says the clean ended while it wasn't answering, so it may not have finished: the robot can't tell a finished clean from one that died. A push of a kind this app doesn't know yet, from a newer hub, shows as "Robot needs attention".
+
+These come with the version after 0.1.0-rc.4. On 0.1.0-rc.4, a ROIDMI clean that went silent gives no notification at all, not even a finish.
 
 ## Settings
 

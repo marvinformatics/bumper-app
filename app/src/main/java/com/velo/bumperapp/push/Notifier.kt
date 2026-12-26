@@ -6,16 +6,18 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.ui.MainActivity
+import java.util.Date
 
 /**
- * Shows pushes as notifications. A job's finish has its own notification and clears the job's
- * problem; its error, resumes and give-up replace one another, so the latest news about a problem
- * is the one on screen.
+ * Shows pushes as notifications. A job's finish, or its end out of reach, has its own notification
+ * and clears the job's problem, and so does the robot answering again mid-job; its error, resumes,
+ * give-up and silence replace one another, so the latest news about a problem is the one on screen.
  */
 object Notifier {
   const val CLEANING = "cleaning"
@@ -48,9 +50,14 @@ object Notifier {
       view: AlertView? = null,
   ) {
     val manager = NotificationManagerCompat.from(context)
+    val tag = tag(message)
+    if (message is PushMessage.Reachable && !message.ended) {
+      manager.cancel(tag, PROBLEM_ID)
+      return
+    }
     if (!manager.areNotificationsEnabled()) return
-    val (channel, id) =
-        if (message is PushMessage.Finished) CLEANING to FINISHED_ID else PROBLEMS to PROBLEM_ID
+    val calm = message is PushMessage.Finished || message is PushMessage.Reachable
+    val (channel, id) = if (calm) CLEANING to FINISHED_ID else PROBLEMS to PROBLEM_ID
     val open =
         PendingIntent.getActivity(
             context,
@@ -60,7 +67,9 @@ object Notifier {
         )
     val said = text(context, message, robot?.kind ?: Device.ECOVACS)
     val text =
-        view?.place?.text?.let { context.getString(R.string.push_with_place, said, it) } ?: said
+        view
+            ?.let { caption(context, it) }
+            ?.let { context.getString(R.string.push_with_place, said, it) } ?: said
     val notification =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
@@ -71,12 +80,22 @@ object Notifier {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-    val tag = tag(message)
     try {
       manager.notify(tag, id, notification)
     } catch (_: SecurityException) {}
-    if (message is PushMessage.Finished) manager.cancel(tag, PROBLEM_ID)
+    if (calm) manager.cancel(tag, PROBLEM_ID)
   }
+
+  private fun caption(context: Context, view: AlertView): String? =
+      listOfNotNull(
+              view.place.text,
+              view.at?.let { context.getString(R.string.push_place_at, time(context, it)) },
+          )
+          .joinToString(" · ")
+          .ifEmpty { null }
+
+  private fun time(context: Context, seconds: Long): String =
+      DateFormat.getTimeFormat(context).format(Date(seconds * 1000))
 
   private fun NotificationCompat.Builder.picture(view: AlertView, text: String) {
     val image = view.image
@@ -105,6 +124,9 @@ object Notifier {
             is PushMessage.LowBattery -> R.string.push_low_battery_title
             is PushMessage.NotResumed -> R.string.push_not_resumed_title
             is PushMessage.GaveUp -> R.string.push_gave_up_title
+            is PushMessage.Unreachable -> R.string.push_unreachable_title
+            is PushMessage.Reachable -> R.string.push_ended_out_of_reach_title
+            is PushMessage.Unknown -> R.string.push_unknown_title
           }
       )
 
@@ -144,5 +166,11 @@ object Notifier {
                 RobotErrors.of(context, message.code, kind),
                 message.tries,
             )
+        is PushMessage.Unreachable ->
+            message.lastSeen?.let {
+              context.getString(R.string.push_unreachable_text, time(context, it))
+            } ?: context.getString(R.string.push_unreachable_unseen_text)
+        is PushMessage.Reachable -> context.getString(R.string.push_ended_out_of_reach_text)
+        is PushMessage.Unknown -> context.getString(R.string.push_unknown_text)
       }
 }

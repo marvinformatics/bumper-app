@@ -348,14 +348,20 @@ class HubContractTest {
   }
 
   @Test
-  fun givenTheAlertExample_whenRead_thenGivesTheRobotMapAndPositions() {
+  fun givenTheAlertExample_whenRead_thenGivesTheRobotMapPositionsAndWhenTheRobotWasThere() {
     val underTest = HubClient(link, FakeHub())
 
     val alert = HubJson.alert(underTest.call { alert("alert-1") })
 
     assertThat(alert)
         .isEqualTo(
-            AlertSnapshot("alert-1", "did-1", "mid-1", Positions(PointMm(10, 20), PointMm(0, 0)))
+            AlertSnapshot(
+                "alert-1",
+                "did-1",
+                "mid-1",
+                Positions(PointMm(10, 20), PointMm(0, 0)),
+                robotAt = 1766316000,
+            )
         )
   }
 

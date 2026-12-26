@@ -8,8 +8,11 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** An alert's picture and the place the notification names. */
-class AlertView(val image: AlertImage, val place: AlertPlace)
+/**
+ * An alert's picture, the place the notification names, and when the robot was there, in Unix
+ * seconds.
+ */
+class AlertView(val image: AlertImage, val place: AlertPlace, val at: Long? = null)
 
 /** Reads an alert's snapshot and the robot's map from the hub's API, and draws the picture. */
 class AlertPictures(
@@ -43,6 +46,7 @@ class AlertPictures(
     return AlertView(
         AlertPicture.render(map, robot, snapshot.positions.dock),
         AlertPicture.place(map, robot),
+        snapshot.robotAt,
     )
   }
 
