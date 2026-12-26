@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Every attention push shows on the map where the robot is, then a live trail for the T9
-updated: 2026-12-24
+updated: 2026-12-26
 sources:
   - owner 2026-12-23 "vc consgue acompanhar onde o robo estah no mapa durante a navegacao?"
   - owner dialog 2026-12-23 "Sim, adicionar, mas o mais importante, eh quando houver qualquer notificacao de robo preso ou qualquer coisa q eu precise interferir, que a notificacao inclua a imagem de onde estah o robo, pra ficar facil de encontrar"
@@ -131,18 +131,19 @@ is down. Dialog 2026-12-24, "Mapa", asking to put the fix on the hub before
 the merge if the independent review approves: "Sim, após a revisão
 (Recommended)". A one-time OK to run the hub from #36's reviewed commit
 before the merge, for #36 only; #36 still merges only on green CI. The
-review approved with no findings. #36 runs on the hub since 2026-12-24 and
-is open, waiting for CI, which takes Java from
-[Corretto](java-from-corretto.md) once that change merges.
+review approved with no findings. #36 ran on the hub from 2026-12-24 and
+merged as `4f62dff` once CI, now on [Corretto](java-from-corretto.md), was
+green; the hub runs its code.
 
 [#37](https://github.com/marvinformatics/bumper-app/pull/37) keeps the live
 position in the alert through a repeated path upload, makes the heading
-optional, and limits the position's age to 120 s. Open at `7631d93`, under
-re-review, not deployed.
+optional, and limits the position's age to 120 s. Approved at review, then
+it conflicted with #36 and is being updated from `main`; not merged, not
+deployed.
 
 The robot's upload script is getting denser position sources: in a replay
-of a real clean the longest gap between positions was 43 s. Under review,
-not installed; the hub with #37 is deployed before it.
+of a real clean the longest gap between positions was 43 s. Approved at
+review, not installed; the hub with #37 is deployed before it.
 
 Not confirmed yet: the owner seeing the ROIDMI map in the app, and a real
 ROIDMI error push with the picture on the phone.

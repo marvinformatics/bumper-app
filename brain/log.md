@@ -228,3 +228,9 @@ Append-only. Dates are the owner's local dates.
 - Owner "Quais testes?", a question; nothing recorded.
 - Owner dialog "Trocar para Corretto (Recommended)": CI and the release build take Java from Amazon Corretto instead of Temurin, same version, while the Adoptium API is offline during a security incident; PR being written, not merged ([Corretto](decisions/java-from-corretto.md)).
 - #36 runs on the hub since 2026-12-24 under the one-time OK, open and waiting for CI. #37 (live position kept through a repeated path upload, heading optional, position age limit 120 s) open at `7631d93`, under re-review, not deployed. The robot's denser position script, longest gap 43 s in a replay, under review, not installed, after the hub with #37. Not confirmed: the owner seeing the ROIDMI map, a real error push with the picture ([alerts](decisions/robot-location-in-alerts.md)).
+- Owner dialog "Sim, só no #38 (Recommended)": one admin bypass for #38 alone, if its review approved ([Corretto](decisions/java-from-corretto.md)).
+
+## 2026-12-26
+
+- The bypass for #38 was not used and has no further use: the Adoptium API came back, `main`'s failed build was re-run and went green, and #38 merged as `3cfd0b0` by the normal rule. CI and the release build use Corretto 21.0.13.0.11; a possible follow-up is 21.0.13.1.2, with nine security fixes. Bypass stays for the brain only ([Corretto](decisions/java-from-corretto.md)).
+- #36 merged as `4f62dff`; the hub already runs its code. #37 and the robot's script approved at review; #37 then conflicted with #36 and is being updated from `main`, not merged, not deployed; the script is not installed, the hub goes first. Not confirmed: the owner seeing the ROIDMI map, a real error push with the picture ([alerts](decisions/robot-location-in-alerts.md)).
