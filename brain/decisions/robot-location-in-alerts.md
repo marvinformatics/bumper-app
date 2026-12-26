@@ -15,6 +15,13 @@ sources:
   - owner dialog 2026-12-24 "Sim, após a revisão (Recommended)"
   - https://github.com/marvinformatics/bumper-app/pull/36
   - https://github.com/marvinformatics/bumper-app/pull/37
+  - owner 2026-12-26 "Sim"
+  - owner dialog 2026-12-26 "Desligado, sem luz"
+  - owner dialog 2026-12-26 "Sim, sem apagar nada (Recommended)"
+  - https://github.com/marvinformatics/bumper-app/pull/39
+  - https://github.com/marvinformatics/bumper-app/pull/40
+  - https://github.com/marvinformatics/bumper-app/pull/41
+  - https://github.com/marvinformatics/bumper-app/pull/42
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -150,10 +157,43 @@ On 2026-12-25 the ROIDMI left the network in the middle of its scheduled
 clean and had not come back by the next morning. The cause is unknown; the
 position script installed on 2026-12-24 is not ruled out. The owner was told
 and sent a map with the last position. The hub sent no alert: it alerts
-only on an error the robot reports, not when the robot goes silent. In
-progress, from the owner's order for an error notification with a map: one
-push when the ROIDMI goes silent during a job, with its last known position
-and the time, and no false "finished" push when it returns.
+only on an error the robot reports, not when the robot goes silent.
+
+On 2026-12-26 the owner found it ("Sim", to "Conseguiu encontrar o robô?").
+Dialog 2026-12-26, "Você achou o ROIDMI, mas às [a late-morning hour] ele
+ainda estava fora da rede. Como ele estava?": "Desligado, sem luz". An empty
+battery is likely but not proven; it was still off the network later that
+day. The denser position script stays on hold until the robot's logs are
+read.
+
+Built from the owner's order for an error notification with a map, all
+merged by the normal rule:
+
+- [#39](https://github.com/marvinformatics/bumper-app/pull/39) (`671d1b2`),
+  on the hub: one "out of reach" push when, during a job, neither a poll
+  answer nor a tracker post has come for 10 minutes, with the job's last
+  position and its time; a "back" push when the robot answers again; no
+  "finished" push for a job that ended while out of reach. The 10 minutes
+  rest on two jobs.
+- [#40](https://github.com/marvinformatics/bumper-app/pull/40) (`a5784c0`),
+  on the hub: an error still open when the robot returns is sent again,
+  once per return. In the app, "stopped answering" has its own
+  notification and never clears an error, alert pictures show the time of
+  the position, and unknown push types show "Robot needs attention".
+- [#42](https://github.com/marvinformatics/bumper-app/pull/42) (`940b10c`),
+  app only: a late "out of reach" after "finished" is dropped.
+
+The hub sent the "out of reach" push once for the real silent job. rc.4
+ignores that push type, so the phone shows it only from the next release.
+[#41](https://github.com/marvinformatics/bumper-app/pull/41), plain names
+for the ROIDMI's fault codes from the display texts in the public spec, is
+open and under re-review. Next: the owner's word on a release with #38 to
+#42.
+
+Dialog 2026-12-26, after an agent's permission request was refused,
+whether it may run the tests for the silent-robot push on the owner's
+machine: "Sim, sem apagar nada (Recommended)". The working rule for this
+task: test runs write to new folders and use no delete command.
 
 Not confirmed yet: the owner seeing the ROIDMI map in the app, and a real
 ROIDMI error push with the picture on the phone.
