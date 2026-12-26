@@ -835,17 +835,17 @@ class ResumeTest(unittest.TestCase):
 
         self.assertEqual(self.pushed(), ["error", "resumed", "resumed", "gave_up"])
 
-    def test_given_a_robot_unread_for_30_minutes_when_polled_then_not_resumed(self):
+    def test_given_a_robot_unread_for_30_minutes_when_polled_then_unreachable_then_not_resumed(self):
         self.stuck()
         self.harness.robot.script = [drop] * 3
         with self.assertLogs("hub.roidmi", "INFO"):
             self.later()
             self.poll(roidmi.UNREAD_LIMIT - 1)
-            self.assertEqual(self.pushed(), ["error"])
+            self.assertEqual(self.pushed(), ["error", "unreachable"])
 
             self.poll(1)
 
-        self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error", "not_resumed"]))
+        self.assertEqual((self.harness.actions(), self.pushed()), ([], ["error", "unreachable", "not_resumed"]))
 
     def test_given_a_reading_without_the_battery_when_checked_then_it_counts_as_unread(self):
         self.stuck()
@@ -1275,13 +1275,13 @@ class TrackerTest(unittest.TestCase):
         self.assertEqual(harness.driver.map()["map"], str(MAP_ID))
 
     def test_given_no_live_pose_when_an_alert_takes_its_position_then_the_robot_is_left_out(self):
-        self.assertEqual(self.robot().driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": None, "dock_mm": [-950, -1950]})
+        self.assertEqual(self.robot().driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": None, "robot_at": None, "dock_mm": [-950, -1950]})
 
-    def test_given_a_live_pose_when_an_alert_takes_its_position_then_the_robot_is_there(self):
+    def test_given_a_live_pose_when_an_alert_takes_its_position_then_the_robot_is_there_with_its_time(self):
         harness = self.robot()
-        harness.tracker.alert = [-400, -1200]
+        harness.tracker.alert = {"robot_mm": [-400, -1200], "posted_at": NOW - 20}
 
-        self.assertEqual(harness.driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": [-400, -1200], "dock_mm": [-950, -1950]})
+        self.assertEqual(harness.driver.alert_positions(), {"map": str(MAP_ID), "robot_mm": [-400, -1200], "robot_at": NOW - 20, "dock_mm": [-950, -1950]})
 
     def test_given_a_live_pose_newer_than_the_path_when_read_then_the_robot_is_there_and_the_trail_stays(self):
         harness = self.robot()

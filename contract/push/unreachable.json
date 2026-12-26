@@ -1,0 +1,14 @@
+{
+  "message": {
+    "topic": "bumper-cleaning",
+    "android": {"priority": "high"},
+    "data": {
+      "type": "unreachable",
+      "job": "1700000000",
+      "last_seen": "1766316000",
+      "at": "1766316600",
+      "robot": "did-1",
+      "alert": "alert-1"
+    }
+  }
+}

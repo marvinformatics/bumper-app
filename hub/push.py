@@ -44,3 +44,12 @@ def not_resumed(robot, job, code, at):
 
 def gave_up(robot, job, code, tries, at):
     return _message(robot, {"type": "gave_up", "job": job, "code": code, "tries": tries, "at": at})
+
+
+def unreachable(robot, job, last_seen, at):
+    seen = {} if last_seen is None else {"last_seen": last_seen}
+    return _message(robot, {"type": "unreachable", "job": job, **seen, "at": at})
+
+
+def reachable(robot, job, ended, at):
+    return _message(robot, {"type": "reachable", "job": job, "ended": "true" if ended else "false", "at": at})
