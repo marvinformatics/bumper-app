@@ -45,8 +45,10 @@ class DecodeTest(unittest.TestCase):
             with self.subTest(why=why), self.assertRaises(roidmi_tracker.TrackerError):
                 roidmi_tracker.decode_pos(data)
 
-    def test_given_a_live_pose_when_decoded_then_the_position_in_mm(self):
-        self.assertEqual(roidmi_tracker.decode_pose(b"roidmi-pose 1 -0.4 1.25 -3.1\n"), {"robot_mm": [-400, 1250]})
+    def test_given_a_live_pose_with_or_without_a_heading_when_decoded_then_the_position_in_mm(self):
+        for data in (b"roidmi-pose 1 -0.4 1.25 -3.1\n", b"roidmi-pose 1 -0.4 1.25\n"):
+            with self.subTest(data=data):
+                self.assertEqual(roidmi_tracker.decode_pose(data), {"robot_mm": [-400, 1250]})
 
     def test_given_a_broken_live_pose_when_decoded_then_refused(self):
         cases = {
@@ -56,7 +58,8 @@ class DecodeTest(unittest.TestCase):
             "two lines": b"roidmi-pose 1 0.5 0.5 0.5\nroidmi-pose 1 0.5 0.5 0.5\n",
             "another version": b"roidmi-pose 2 0.5 0.5 0.5\n",
             "no version": b"roidmi-pose 0.5 0.5 0.5\n",
-            "missing heading": b"roidmi-pose 1 0.5 0.5\n",
+            "only x": b"roidmi-pose 1 0.5\n",
+            "trailing space without a heading": b"roidmi-pose 1 0.5 0.5 \n",
             "extra field": b"roidmi-pose 1 0.5 0.5 0.5 0.5\n",
             "double space": b"roidmi-pose 1 0.5  0.5 0.5\n",
             "trailing space": b"roidmi-pose 1 0.5 0.5 0.5 \n",
@@ -336,7 +339,48 @@ class TrackerTest(unittest.TestCase):
 
         self.assertIsNone(self.underTest.alert_pose())
 
-    def test_given_a_live_pose_when_an_alert_comes_then_it_counts_for_two_minutes(self):
+    def test_given_poses_in_bursts_when_the_last_path_and_pos_is_posted_again_mid_job_then_the_map_and_the_alert_keep_the_pose(self):
+        self.underTest.refresh()
+        trail = self.underTest.latest()[0]
+        for at, pose in ((NOW + 4, live_pose(x_m=0.2, y_m=1.3)), (NOW + 9, live_pose(x_m=0.5, y_m=1.3)), (NOW + 15, b"roidmi-pose 1 0.9 1.3\n")):
+            self.fake.post(at, pos=pose)
+            self.underTest.refresh()
+        self.fake.post(NOW + 40, pos=path_and_pos())
+        self.underTest.refresh()
+        self.now = NOW + 15 + 45
+
+        self.assertEqual(self.underTest.alert_pose(), [900, 1300])
+        self.assertEqual(self.underTest.where(), {"robot_mm": [900, 1300], "posted_at": NOW + 15})
+        self.assertEqual(self.underTest.latest()[0], trail)
+
+    def test_given_a_live_pose_when_a_different_path_and_pos_follows_then_the_job_ended_and_the_pose_is_dropped(self):
+        self.underTest.refresh()
+        cases = {
+            "a new session": path_and_pos(session=SESSION + 1),
+            "the same session, its path grown": path_and_pos(points=POINTS + [[-800, -1850]]),
+            "the same session, another position": path_and_pos(x_m=-0.75),
+        }
+        for i, (why, ended) in enumerate(cases.items()):
+            with self.subTest(why=why):
+                self.fake.post(NOW + 10 * i + 1, pos=live_pose(x_m=0.6, y_m=1.1))
+                self.underTest.refresh()
+                self.fake.post(NOW + 10 * i + 5, pos=ended)
+                self.underTest.refresh()
+                self.now = NOW + 10 * i + 6
+
+                self.assertIsNone(self.underTest.alert_pose())
+                self.assertEqual(self.underTest.where()["posted_at"], NOW + 10 * i + 5)
+
+    def test_given_a_hub_restart_mid_job_when_a_path_and_pos_comes_before_any_other_then_it_still_ends_the_job(self):
+        self.fake.post(NOW, pos=live_pose(x_m=0.6, y_m=1.1))
+        self.underTest.refresh()
+        self.fake.post(NOW + 60, pos=path_and_pos())
+        self.underTest.refresh()
+        self.now = NOW + 61
+
+        self.assertIsNone(self.underTest.alert_pose())
+
+    def test_given_a_live_pose_when_an_alert_comes_then_it_counts_for_three_minutes(self):
         self.fake.post(NOW, pos=live_pose())
         for age, robot in ((roidmi_tracker.ALERT_POSE_SECONDS, [-400, -1200]), (roidmi_tracker.ALERT_POSE_SECONDS + 1, None)):
             with self.subTest(age=age):

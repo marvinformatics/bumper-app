@@ -51,10 +51,10 @@ def decode_pose(data):
     if len(data) > POSE_LIMIT or not data.startswith(POSE_TAG) or not data.endswith(b"\n"):
         raise TrackerError("the live pose isn't one roidmi-pose 1 line")
     fields = data[len(POSE_TAG) : -1].split(b" ")
-    if len(fields) != 3 or not all(POSE_NUMBER.fullmatch(f) for f in fields):
-        raise TrackerError("the live pose doesn't hold x, y and heading")
-    x, y, heading = map(float, fields)
-    if max(abs(x), abs(y)) * 1000 > COORDINATE_LIMIT_MM or abs(heading) > HEADING_LIMIT:
+    if len(fields) not in (2, 3) or not all(POSE_NUMBER.fullmatch(f) for f in fields):
+        raise TrackerError("the live pose doesn't hold x, y and maybe a heading")
+    x, y, *heading = map(float, fields)
+    if max(abs(x), abs(y)) * 1000 > COORDINATE_LIMIT_MM or any(abs(h) > HEADING_LIMIT for h in heading):
         raise TrackerError("the live pose is out of range")
     return {"robot_mm": [round(x * 1000), round(y * 1000)]}
 
@@ -226,8 +226,11 @@ class Tracker:
                 self._pose, self._pos_name = pos, name
             return True
         with self._lock:
-            self._pose = None
             old = self._pos
+            if old is not None and all(old[k] == pos[k] for k in ("session", "robot_mm", "points")):
+                self._pos_name = name
+                return True
+            self._pose = None
             if old is None or old["session"] != pos["session"]:
                 self._generation = 0
             elif pos["points"][: len(old["points"])] != old["points"]:

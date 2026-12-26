@@ -24,7 +24,7 @@ from miio_fake import TOKEN, FakeRoidmi, drop, error
 from roidmi_map_fake import MAP_ID, synthetic
 from roidmi_robot_map import decode_upload
 from roidmi_robot_map_fake import grid_map, members, seg_map, upload
-from roidmi_tracker_fake import FakeTracker, live_pose
+from roidmi_tracker_fake import FakeTracker, live_pose, path_and_pos
 from names import RoomNames
 from phones import Phones
 
@@ -1298,7 +1298,7 @@ class AlertPositionTest(unittest.TestCase):
         self.fake = FakeTracker(NOW - 300)
         self.addCleanup(self.fake.close)
         self.fake.bodies["/map/"] = upload()
-        tracker = roidmi_tracker.Tracker(self.fake.url, clock=lambda: NOW)
+        self.tracker = tracker = roidmi_tracker.Tracker(self.fake.url, clock=lambda: NOW)
         tracker.refresh()
         self.harness = Harness(self, map_file=synthetic(), tracker=tracker)
         self.harness.watch.tick(self.harness.driver, self.harness.gate)
@@ -1316,6 +1316,14 @@ class AlertPositionTest(unittest.TestCase):
         self.fake.post(NOW - 20, pos=live_pose(x_m=-0.3, y_m=-1.1))
 
         self.assertEqual(self.error_push()["robot_mm"], [-300, -1100])
+
+    def test_given_a_pose_burst_then_the_old_path_posted_again_mid_job_when_the_error_comes_45_s_later_then_the_alert_has_the_pose(self):
+        for at, pose in ((NOW - 55, live_pose(x_m=-0.5, y_m=-1.2)), (NOW - 50, live_pose(x_m=-0.45, y_m=-1.2)), (NOW - 45, b"roidmi-pose 1 -0.4 -1.2\n")):
+            self.fake.post(at, pos=pose)
+            self.tracker.refresh()
+        self.fake.post(NOW - 20, pos=path_and_pos())
+
+        self.assertEqual(self.error_push()["robot_mm"], [-400, -1200])
 
     def test_given_the_tracker_hanging_when_the_error_is_pushed_then_it_goes_out_on_time_without_a_robot(self):
         self.fake.delay = alerts.WHERE_SECONDS + 2
