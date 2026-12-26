@@ -137,13 +137,23 @@ green; the hub runs its code.
 
 [#37](https://github.com/marvinformatics/bumper-app/pull/37) keeps the live
 position in the alert through a repeated path upload, makes the heading
-optional, and limits the position's age to 120 s. Approved at review, then
-it conflicted with #36 and is being updated from `main`; not merged, not
-deployed.
+optional, and limits the position's age to 120 s. Merged as `ffeb30e` by
+the normal rule after an approving review; the hub runs it since
+2026-12-26.
 
 The robot's upload script is getting denser position sources: in a replay
 of a real clean the longest gap between positions was 43 s. Approved at
-review, not installed; the hub with #37 is deployed before it.
+review, but on hold until the ROIDMI is back and the cause of its silence
+has been looked at.
+
+On 2026-12-25 the ROIDMI left the network in the middle of its scheduled
+clean and had not come back by the next morning. The cause is unknown; the
+position script installed on 2026-12-24 is not ruled out. The owner was told
+and sent a map with the last position. The hub sent no alert: it alerts
+only on an error the robot reports, not when the robot goes silent. In
+progress, from the owner's order for an error notification with a map: one
+push when the ROIDMI goes silent during a job, with its last known position
+and the time, and no false "finished" push when it returns.
 
 Not confirmed yet: the owner seeing the ROIDMI map in the app, and a real
 ROIDMI error push with the picture on the phone.
