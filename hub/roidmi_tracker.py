@@ -147,6 +147,7 @@ class Tracker:
         self._generation = 0
         self._failing = None
         self._posted = None
+        self._tried = False
 
     def latest(self):
         with self._lock:
@@ -208,7 +209,18 @@ class Tracker:
         if name and name != self._pos_name:
             self._step(lambda: self._take_pos(name, get))
 
+    def tried(self):
+        with self._lock:
+            return self._tried
+
     def refresh(self):
+        try:
+            self._refresh()
+        finally:
+            with self._lock:
+                self._tried = True
+
+    def _refresh(self):
         listing = self._step(lambda: json.loads(self._get(self._url + "/", LISTING_LIMIT)))
         if listing is None:
             return

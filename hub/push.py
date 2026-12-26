@@ -47,7 +47,8 @@ def gave_up(robot, job, code, tries, at):
 
 
 def unreachable(robot, job, last_seen, at):
-    return _message(robot, {"type": "unreachable", "job": job, "last_seen": last_seen, "at": at})
+    seen = {} if last_seen is None else {"last_seen": last_seen}
+    return _message(robot, {"type": "unreachable", "job": job, **seen, "at": at})
 
 
 def reachable(robot, job, ended, at):

@@ -47,7 +47,7 @@ class UnreachableTest(unittest.TestCase):
         self.underTest = self.watch()
 
     def watch(self, pushes=True, send=None):
-        watch = roidmi.Watch("roidmi-1", self.directory / "roidmi.json", send or self.alerts.sending(self.sent.append), pushes, clock=lambda: self.now, alive=self.tracker.last_post)
+        watch = roidmi.Watch("roidmi-1", self.directory / "roidmi.json", send or self.alerts.sending(self.sent.append), pushes, clock=lambda: self.now, tracker=self.tracker)
         self.driver = roidmi.Roidmi("roidmi-1", "ROIDMI 1", None, self.gate, watch, clock=lambda: self.now, tracker=self.tracker)
         return watch
 
@@ -219,15 +219,121 @@ class UnreachableTest(unittest.TestCase):
 
         self.assertEqual(self.sent, [])
 
-    def test_given_an_unreachable_push_when_the_robot_comes_back_and_goes_silent_again_in_the_same_job_then_no_second_push(self):
+    def kinds(self):
+        return [(d["type"], d.get("ended")) for d in self.pushed()]
+
+    def test_given_the_robot_back_then_silent_again_when_each_silence_reaches_10_minutes_then_one_unreachable_each_and_no_finished_across_the_last(self):
         self.clean_until_last_answer()
         self.poll_until(LAST_ANSWER + roidmi.UNREACHABLE_SECONDS + 60)
-        self.poll_until(self.now + 120, answer())
+        self.poll_until(self.now + 120, answer(seconds=1600))
 
-        self.poll_until(self.now + 3 * roidmi.UNREACHABLE_SECONDS)
-        self.poll_until(self.now + 120, answer())
+        self.poll_until(self.now + 45 * 60)
+        self.underTest = self.watch()
+        self.poll_until(self.now + 15 * 60)
+        self.poll_until(self.now + 30, answer(roidmi.CHARGING, 0, area=14, seconds=1600))
 
-        self.assertEqual([d["type"] for d in self.pushed()], ["unreachable", "reachable"])
+        self.assertEqual(self.kinds(), [("unreachable", None), ("reachable", "false"), ("unreachable", None), ("reachable", "true")])
+
+    def test_given_an_unreachable_push_when_the_robot_comes_back_in_its_fault_state_with_no_task_then_reachable_and_its_error_alert_takes_only_a_recent_pose(self):
+        self.clean_until_last_answer()
+        self.poll_until(LAST_ANSWER + roidmi.UNREACHABLE_SECONDS + 60)
+
+        self.poll_until(self.now + 15, answer(roidmi.FAULT, 0, error=20))
+
+        self.assertEqual(self.kinds(), [("unreachable", None), ("reachable", "false"), ("error", None)])
+        self.assertIsNone(self.alerts.get(self.pushed()[-1]["alert"])["robot_mm"])
+        self.assertIsNone(self.driver._watch.out_of_sight_since())
+
+    def failing_send(self):
+        self.attempts = []
+        self.fcm_down = True
+
+        def send(message):
+            self.attempts.append((self.now, message["message"]["data"]["type"]))
+            if self.fcm_down:
+                raise OSError("FCM down")
+            self.sent.append(message)
+
+        return send
+
+    def test_given_fcm_failing_when_the_unreachable_push_goes_then_it_is_retried_further_apart_until_it_is_sent_once(self):
+        self.underTest = self.watch(send=self.failing_send())
+        self.clean_until_last_answer()
+
+        with self.assertLogs("hub.roidmi", "ERROR"):
+            self.poll_until(LAST_ANSWER + roidmi.UNREACHABLE_SECONDS + 3600)
+        self.fcm_down = False
+        self.poll_until(self.now + 3600)
+
+        times = [at for at, _ in self.attempts]
+        gaps = [b - a for a, b in zip(times, times[1:])]
+        self.assertEqual([d["type"] for d in self.pushed()], ["unreachable"])
+        self.assertLessEqual(len(times), roidmi.UNREACHABLE_TRIES + 1)
+        self.assertEqual(gaps, sorted(gaps))
+        self.assertGreater(gaps[-1], 10 * roidmi.POLL_SECONDS)
+
+    def test_given_fcm_failing_when_the_robot_comes_back_before_it_is_sent_then_neither_push_goes(self):
+        self.underTest = self.watch(send=self.failing_send())
+        self.clean_until_last_answer()
+        with self.assertLogs("hub.roidmi", "ERROR"):
+            self.poll_until(LAST_ANSWER + roidmi.UNREACHABLE_SECONDS + 120)
+        self.fcm_down = False
+
+        self.poll_until(self.now + 3600, answer())
+
+        self.assertEqual(self.sent, [])
+
+    def old_state_file_job(self):
+        state = {"job": {"key": str(START), "area": None, "seconds": None, "errors": [], "stopped": False}, "loose": [], "last": "robot", "memory": True, "remapped_at": None}
+        (self.directory / "roidmi.json").write_text(json.dumps(state))
+
+    def test_given_an_open_job_from_an_older_state_file_with_a_tracker_post_in_it_when_polls_fail_then_last_seen_is_that_post(self):
+        self.old_state_file_job()
+        self.fake.post(START + 600, pos=live_pose())
+        self.now = START + 3600
+        self.underTest = self.watch()
+
+        self.poll_until(self.now + 15)
+
+        [data] = self.pushed()
+        self.assertEqual((data["type"], int(data["last_seen"])), ("unreachable", START + 600))
+
+    def test_given_an_open_job_from_an_older_state_file_with_nothing_heard_in_it_when_polls_fail_then_10_minutes_from_the_first_and_no_last_seen(self):
+        self.old_state_file_job()
+        self.now = START + 3600
+        self.underTest = self.watch()
+        first = self.now + roidmi.POLL_SECONDS
+
+        self.poll_until(first + roidmi.UNREACHABLE_SECONDS - 1)
+        self.assertEqual(self.sent, [])
+        self.poll_until(self.now + 60)
+
+        [data] = self.pushed()
+        self.assertEqual(data["type"], "unreachable")
+        self.assertNotIn("last_seen", data)
+
+    def test_given_a_hub_restart_when_the_first_poll_fails_before_the_tracker_is_read_then_nothing_is_decided(self):
+        self.clean_until_last_answer()
+        self.fake.post(LAST_ANSWER + 12 * 60, pos=live_pose())
+        self.now = LAST_ANSWER + 13 * 60
+        self.tracker = roidmi_tracker.Tracker(self.fake.url, clock=lambda: self.now)
+        self.underTest = self.watch()
+        self.robot.answer = None
+
+        self.underTest.tick(self.robot, self.gate)
+        self.read = None
+        self.poll_until(self.now + 60)
+
+        self.assertEqual(self.sent, [])
+
+    def test_given_a_tracker_post_stamped_ahead_of_the_hub_clock_when_polls_fail_then_it_counts_as_heard_up_to_now(self):
+        self.clean_until_last_answer()
+        self.poll_until(LAST_ANSWER + 5 * 60)
+        self.fake.post(self.now + 3600, pos=live_pose())
+
+        self.poll_until(LAST_ANSWER + 20 * 60)
+
+        self.assertEqual(self.sent, [])
 
     def test_given_an_error_after_the_robot_came_back_when_pushed_then_its_alert_takes_only_a_recent_pose(self):
         self.clean_until_last_answer()

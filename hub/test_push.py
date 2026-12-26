@@ -45,6 +45,11 @@ class PushContractTest(unittest.TestCase):
     def test_given_an_unreachable_robot_with_its_alert_when_built_then_matches_the_contract(self):
         self.assertEqual(push.with_alert(push.unreachable("did-1", "1700000000", 1766316000, 1766316600), "alert-1"), fixture("unreachable"))
 
+    def test_given_an_unreachable_robot_last_heard_at_no_known_time_when_built_then_it_has_no_last_seen(self):
+        data = push.unreachable("did-1", "1700000000", None, 1766316600)["message"]["data"]
+
+        self.assertEqual(data, {"type": "unreachable", "job": "1700000000", "at": "1766316600", "robot": "did-1"})
+
     def test_given_an_error_with_its_alert_when_built_then_matches_the_contract(self):
         self.assertEqual(push.with_alert(push.error("did-1", "1700000000", 105, 1766316000), "alert-1"), fixture("error_alert"))
 

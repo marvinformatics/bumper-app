@@ -79,6 +79,8 @@ MAX_TRIES = 2
 UNREAD_LIMIT = 30 * 60
 MIN_BATTERY = 20
 UNREACHABLE_SECONDS = 10 * 60
+UNREACHABLE_TRIES = 8
+RETRY_LIMIT = 3600
 
 
 def _key(name):
@@ -429,16 +431,16 @@ class Roidmi:
 
 
 class Watch:
-    """Polls the robot every 15 s, follows jobs, sends the pushes, resumes after an error while `resumes` is on, and counts a tracker post (`alive`) as hearing from it."""
+    """Polls the robot every 15 s, follows jobs, sends the pushes, resumes after an error while `resumes` is on, and counts a post to the `tracker` as hearing from it."""
 
-    def __init__(self, robot_id, path, send, pushes, clock=time.time, resumes=False, alive=None):
+    def __init__(self, robot_id, path, send, pushes, clock=time.time, resumes=False, tracker=None):
         self._robot = robot_id
         self._path = path
         self._send = send
         self._pushes = pushes
         self._resumes = resumes
         self._clock = clock
-        self._alive = alive
+        self._tracker = tracker
         self._lock = threading.Lock()
         self._state = self._load()
         self._seen = None
@@ -496,44 +498,58 @@ class Watch:
             return int(job["key"]) - 2 * POLL_SECONDS if lost and not lost["back"] else None
 
     def _heard(self, job, now):
-        posted = self._alive() if self._alive else None
-        posted = posted if _number(posted) and posted <= now + POLL_SECONDS else 0
-        return max(job["answered_at"], posted)
+        posted = self._tracker.last_post() if self._tracker else None
+        posted = min(posted, now) if _number(posted) and posted >= int(job["key"]) else None
+        return max((t for t in (job.get("answered_at"), posted) if t is not None), default=None)
 
     def _silent(self):
         now = int(self._clock())
         with self._lock:
             job = self._state["job"]
-            if not job or job.get("unreachable"):
+            lost = job.get("unreachable") if job else None
+            if not job or (lost and not lost["back"]):
                 return []
-            job.setdefault("answered_at", now)
+            if self._tracker and not self._tracker.tried():
+                log.info("job %s: the tracker isn't read yet, so this silence isn't counted", job["key"])
+                return []
             job["silent"] = True
             heard = self._heard(job, now)
-            if now - heard < UNREACHABLE_SECONDS:
+            quiet = now - (job.setdefault("silent_since", now) if heard is None else heard)
+            if quiet < UNREACHABLE_SECONDS:
                 self._save()
                 return []
-            log.warning("job %s: no poll answer and no tracker post for %d s, so the unreachable push goes", job["key"], now - heard)
-            job["unreachable"] = {"at": now, "last_seen": heard, "sent": False, "back": False}
+            log.warning("job %s: no poll answer and no tracker post for %d s, so the unreachable push goes", job["key"], quiet)
+            job["unreachable"] = {"at": now, "last_seen": heard, "sent": False, "back": False, "tries": 0, "next_at": now}
             self._save()
             return [self._unreachable(job)]
 
     def _unsent(self):
+        now = int(self._clock())
         with self._lock:
             job = self._state["job"]
             lost = job.get("unreachable") if job else None
-            return [self._unreachable(job)] if lost and not lost["sent"] else []
+            due = lost and not lost["sent"] and not lost["back"] and lost.get("tries", 0) < UNREACHABLE_TRIES and now >= lost.get("next_at", 0)
+            return [self._unreachable(job)] if due else []
 
     def _unreachable(self, job):
         lost = job["unreachable"]
         return push.unreachable(self._robot, job["key"], lost["last_seen"], lost["at"])
 
-    def _sent(self, message):
+    def _sent(self, message, delivered):
         data = message["message"]["data"]
         with self._lock:
             job = self._state["job"]
-            if data["type"] == "unreachable" and job and job["key"] == data["job"] and job.get("unreachable"):
-                job["unreachable"]["sent"] = True
-                self._save()
+            lost = job.get("unreachable") if job else None
+            if data["type"] != "unreachable" or not lost or job["key"] != data["job"]:
+                return
+            if delivered:
+                lost["sent"] = True
+            else:
+                lost["tries"] = lost.get("tries", 0) + 1
+                lost["next_at"] = int(self._clock()) + min(POLL_SECONDS * 2 ** lost["tries"], RETRY_LIMIT)
+                if lost["tries"] >= UNREACHABLE_TRIES:
+                    log.error("job %s: the unreachable push failed %d times, so it is dropped", job["key"], lost["tries"])
+            self._save()
 
     def tick(self, driver, gate):
         with gate.poll() as free:
@@ -561,8 +577,7 @@ class Watch:
         if resume:
             messages += self._resume(driver, *resume)
         for message in messages:
-            self._deliver(message)
-            self._sent(message)
+            self._sent(message, self._deliver(message))
 
     def check(self, reading):
         now = int(self._clock())
@@ -665,7 +680,15 @@ class Watch:
                 job = self._state["job"] = {"key": str(now), "area": None, "seconds": None, "errors": [], "stopped": False}
                 log.info("job %s started", job["key"])
             before = job["seconds"] if job else None
-            gap = self._answered(job, task, now, messages) if job else False
+            gap = self._answered(job, now) if job else False
+            lost = job.get("unreachable") if job else None
+            back = bool(lost and not lost["back"])
+            ends = bool(job) and not task and state in ENDED
+            if back:
+                lost["back"] = True
+                log.info("job %s: the robot answers again%s", job["key"], "" if lost["sent"] else ", before the unreachable push went, so neither goes")
+                if lost["sent"] and not ends:
+                    messages.append(push.reachable(self._robot, job["key"], False, now))
             if job:
                 job.setdefault("tries", {})
                 job.setdefault("armed", [])
@@ -681,12 +704,12 @@ class Watch:
                 messages.append(self._error(self._state["last"], error, reading, now))
             if not error:
                 self._state["loose"] = []
-            if job and not task and state in ENDED:
+            if ends:
                 log.info("job %s ended", job["key"])
-                unknown = self._unknown_end(job, gap, before, reading.get("seconds"))
+                unknown = self._unknown_end(back, gap, before, reading.get("seconds"))
                 if unknown:
                     log.info("job %s: %s, so no finished (the robot reports %s m² in %s s)", job["key"], unknown, reading.get("area"), reading.get("seconds"))
-                    if job.get("unreachable") and not job["unreachable"]["back"]:
+                    if back and lost["sent"]:
                         messages.append(push.reachable(self._robot, job["key"], True, now))
                 elif not error and not job["stopped"]:
                     messages.append(push.finished(self._robot, job["key"], job["area"] or 0, job["seconds"] or 0, now))
@@ -697,19 +720,14 @@ class Watch:
             self._save()
         return messages
 
-    def _answered(self, job, task, now, messages):
+    def _answered(self, job, now):
         job["answered_at"] = now
-        lost = job.get("unreachable")
-        if lost and task and not lost["back"]:
-            lost["back"] = True
-            log.info("job %s: the robot answers again, still in the job", job["key"])
-            messages.append(push.reachable(self._robot, job["key"], False, now))
+        job.pop("silent_since", None)
         return job.pop("silent", False)
 
-    def _unknown_end(self, job, gap, before, seconds):
-        lost = job.get("unreachable")
-        if lost and not lost["back"]:
-            return "it ended out of sight, after the unreachable push"
+    def _unknown_end(self, back, gap, before, seconds):
+        if back:
+            return f"it ended out of sight, over at least {UNREACHABLE_SECONDS} s unanswered"
         if gap and _number(before) and _number(seconds) and seconds < before:
             return f"its clean time went back from {before} s to {seconds} s over missed polls"
         return None
@@ -723,12 +741,14 @@ class Watch:
         kind = message["message"]["data"]["type"]
         if not self._pushes:
             log.info("push %s not sent, ROIDMI_PUSHES is off", kind)
-            return
+            return True
         try:
             self._send(message)
             log.info("push %s sent", kind)
+            return True
         except Exception:
             log.exception("push %s failed", kind)
+            return False
 
 
 def poll_forever(watch, driver, gate, beat, stopping, seconds=POLL_SECONDS):
