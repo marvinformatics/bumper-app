@@ -63,7 +63,7 @@ Each push names its robot. Each robot's jobs have their own notifications, under
 
 With the hub paired, a notification that needs you (stuck, low battery, not resumed, still stuck) then shows a picture of the map around the robot, about 4 × 4 m, with the robot ringed in red, and names its room and its 1 m square, such as `Kitchen · B10`. Squares count from A1 at the south-west corner of the rooms, letters going east and numbers going north. The picture comes from the hub, never through the push service. Without the hub in 15 s the notification stays text. The ROIDMI's picture needs its live pose from the last 2 minutes, which the robot posts while it moves; without one, its notification stays text too. The robot posts its pose every few seconds, with gaps of up to about 45 s, so the picture can show where it was a little while before.
 
-A ROIDMI fault shows by name, in the notification and on Home, such as "Side brush fault". The names come from the robot's public MIoT spec. A fault the spec leaves unclear shows as its number, such as "Error 7".
+A ROIDMI fault shows by name, in the notification and on Home, such as "Side brush stuck". The names come from the display texts of the robot's public MIoT spec, mostly the Chinese ones, which cover every fault. A code outside the spec shows as its number, such as "Error 26".
 
 The picture's caption ends with the time the robot was at that spot, such as `Kitchen · B10 · at 14:26`, in the phone's own time format, so an old spot never looks current.
 
