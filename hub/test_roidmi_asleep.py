@@ -41,16 +41,29 @@ class AsleepTest(unittest.TestCase):
         self.now = START
         self.sent = []
         self.failing = 0
+        self.failing_unreachable = False
+        self.tries = []
         self.underTest = self.watch()
 
-    def watch(self):
-        return roidmi.Watch("roidmi-1", self.path, self.send, True, clock=lambda: self.now)
+    def watch(self, tracker=None):
+        return roidmi.Watch("roidmi-1", self.path, self.send, True, clock=lambda: self.now, tracker=tracker)
 
     def send(self, message):
-        if self.failing and message["message"]["data"]["type"] == "reachable":
-            self.failing -= 1
+        data = message["message"]["data"]
+        self.tries.append((data["type"], data["at"], self.now))
+        if self.failing and data["type"] == "reachable" or self.failing_unreachable and data["type"] == "unreachable":
+            self.failing -= data["type"] == "reachable"
             raise OSError("FCM is down")
         self.sent.append(message)
+
+    def reachable_tries(self):
+        return [(at, when) for kind, at, when in self.tries if kind == "reachable"]
+
+    def split_with_reachable_failing(self, failing):
+        self.asleep_after_a_pause()
+        self.tick(None, polls=45)
+        self.failing = failing
+        self.tick(reading(roidmi.CLEANING, 1, area=1, seconds=30), every=1000)
 
     def feed(self, *readings, minutes=0, watch=None):
         for r in readings:
@@ -272,3 +285,102 @@ class AsleepTest(unittest.TestCase):
             self.underTest.tick(robot, miot.Gate())
 
         self.assertEqual(self.pushed(), [])
+
+    def test_given_a_failed_reachable_when_the_hub_restarts_then_it_is_still_sent(self):
+        self.split_with_reachable_failing(1)
+
+        self.underTest = self.watch()
+        self.tick(reading(roidmi.CLEANING, 1, area=2, seconds=60), polls=4, every=1000)
+
+        self.assertEqual([t for t, _ in self.pushed()], ["unreachable", "reachable"])
+
+    def test_given_a_failed_reachable_when_retried_then_the_tries_wait_30_s_then_doubling_gaps(self):
+        self.split_with_reachable_failing(3)
+
+        self.tick(reading(roidmi.CLEANING, 1, area=2, seconds=60), polls=40, every=1000)
+
+        [first, *rest] = [when for _, when in self.reachable_tries()]
+        self.assertEqual([when - first for when in rest], [30, 90, 210])
+
+    def test_given_a_reachable_that_always_fails_when_retried_then_it_is_tried_8_times_in_all(self):
+        self.split_with_reachable_failing(1000)
+
+        self.tick(reading(roidmi.CLEANING, 1, area=2, seconds=60), polls=4 * 60 * 6, every=1000)
+
+        self.assertEqual(len(self.reachable_tries()), roidmi.UNREACHABLE_TRIES)
+
+    def test_given_a_failed_reachable_when_the_tracker_isnt_read_yet_after_a_restart_then_it_still_goes(self):
+        self.split_with_reachable_failing(1)
+
+        self.underTest = self.watch(tracker=UnreadTracker())
+        self.tick(None, polls=4)
+
+        self.assertEqual([t for t, _ in self.pushed()], ["unreachable", "reachable"])
+
+    def test_given_an_unreachable_that_never_went_when_a_new_clean_closes_the_old_job_then_no_reachable(self):
+        self.asleep_after_a_pause()
+        self.failing_unreachable = True
+        self.tick(None, polls=45)
+
+        self.tick(reading(roidmi.CLEANING, 1, area=1, seconds=30), polls=3, every=1000)
+
+        self.assertEqual({kind for kind, _, _ in self.tries}, {"unreachable"})
+
+    def test_given_a_reachable_that_failed_6_times_when_a_later_silence_sends_another_then_the_new_one_gets_its_own_8_tries(self):
+        self.failing = 1000
+        self.feed(CLEANING)
+        self.tick(None, polls=45)
+        self.tick(CLEANING, polls=67, every=1000)
+        first = {at for at, _ in self.reachable_tries()}
+        self.tick(None, polls=45)
+
+        self.tick(CLEANING, polls=4 * 60 * 6, every=1000)
+
+        later = [at for at, _ in self.reachable_tries() if at not in first]
+        self.assertEqual((len(self.reachable_tries()) - len(later), len(later)), (6, roidmi.UNREACHABLE_TRIES))
+
+    def test_given_a_malformed_owed_reachable_in_the_state_file_when_polled_then_it_is_left_out_and_the_good_one_goes(self):
+        good = {"job": "1766318415", "ended": True, "at": START, "tries": 1, "next_at": START}
+        self.path.write_text(json.dumps({"job": None, "owed": [{}, {"job": "x"}, good]}))
+        self.underTest = self.watch()
+
+        self.tick(DOCKED, polls=2, every=1000)
+
+        self.assertEqual(self.pushed(), [("reachable", "1766318415")])
+
+    def test_given_a_robot_asleep_after_a_pause_when_the_dock_reads_no_area_and_no_time_then_finished_keeps_the_figures_from_before_the_sleep(self):
+        self.asleep_after_a_pause()
+
+        self.feed(reading(roidmi.CHARGING, 0, area=0, seconds=0))
+
+        self.assertEqual([(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]], [("9", "696")])
+
+    def test_given_a_robot_stuck_in_its_fault_state_when_it_falls_asleep_with_the_error_cleared_then_no_finished(self):
+        self.feed(CLEANING, *[reading(roidmi.FAULT, 1, area=9, seconds=696, error=5)] * 40)
+
+        self.feed(ASLEEP, minutes=10)
+        self.feed(DOCKED)
+
+        self.assertEqual(self.pushed(), [("error", str(START + 15))])
+
+    def test_given_a_fault_that_is_cleared_and_resumed_when_the_clean_docks_then_finished_still_goes(self):
+        self.feed(CLEANING, reading(roidmi.FAULT, 1, area=9, seconds=696, error=5), reading(roidmi.CLEANING, 1, area=10, seconds=720))
+
+        self.feed(reading(roidmi.RETURNING, 0, area=12, seconds=900), DOCKED)
+
+        self.assertEqual(self.pushed(), [("error", str(START + 15)), ("finished", str(START + 15))])
+
+    def test_given_a_fault_that_is_cleared_and_resumed_when_the_robot_falls_asleep_between_polls_then_finished_still_goes(self):
+        self.feed(CLEANING, reading(roidmi.FAULT, 1, area=9, seconds=696, error=5), reading(roidmi.CLEANING, 1, area=10, seconds=720))
+
+        self.feed(ASLEEP)
+
+        self.assertEqual(self.pushed(), [("error", str(START + 15)), ("finished", str(START + 15))])
+
+
+class UnreadTracker:
+    def tried(self):
+        return False
+
+    def last_post(self):
+        return None
