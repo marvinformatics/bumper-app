@@ -67,6 +67,7 @@ sources:
   - owner 2026-12-24 "ok"
   - owner dialog 2026-12-27 "Mesmo lugar"
   - owner dialog 2026-12-27 "Vou colocar ele na base manualmente"
+  - owner dialog 2026-12-27 "Pode restaurar (Recommended)"
   - owner 2026-12-24 "On error I would like a notification, with map so I can help the robot. Roidmi just errored on me"
 ---
 
@@ -543,15 +544,23 @@ On 2026-12-27, at the start of its clean, the robot failed to find itself
 on its map and began a new one with no rooms. The cause is not known; the
 dock had not moved. Dialog 2026-12-27, "O ROIDMI não reconheceu a casa
 [at the scheduled clean], descartou o mapa e começou outro do zero. A base
-dele está no mesmo lugar de antes do dia 25?": "Mesmo lugar". The good map
-is still the robot's saved copy, matching the backup, but a normal
-low-battery shutdown would overwrite that copy with the new map.
+dele está no mesmo lugar de antes do dia 25?": "Mesmo lugar".
 
 Dialog 2026-12-27, "Posso restaurar o mapa bom do ROIDMI, com os [rooms], e
 reiniciar o robô? Só faço isso com ele de volta na base, no lugar
-original.", options "Restaurar e reiniciar (Recommended)" and "Ainda não".
-The owner typed: "Vou colocar ele na base manualmente". That is not a clear
-yes to the restore, so the restore waits for the owner's word.
+original.": the owner typed "Vou colocar ele na base manualmente", not a
+clear yes. Asked again once the robot was docked, "O ROIDMI está na base
+desde as [a late-morning hour], carregando. Posso recuperar agora o mapa
+bom, com os [rooms], e reiniciar o robô?": "Pode restaurar (Recommended)".
+
+Restored 2026-12-27: with the robot docked and charging, it was restarted
+without its normal shutdown, so it reloaded its last saved map, the good
+one; no file on the robot was written, and its state before the restart is
+backed up privately. Checked after: the robot has the good map again, the
+hub reads it with its rooms, the position script restarted by itself, and
+no push was sent. Not confirmed: that the robot finds itself on this map at
+its next clean. The cause of the failure is still unknown, so it may
+happen again.
 
 The robot's uploader used to try once with no retry, so an upload could be
 missed right after a restart; the restored map was sent to the tracker by

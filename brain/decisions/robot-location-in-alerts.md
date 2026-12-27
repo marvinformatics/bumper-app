@@ -24,6 +24,7 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/41
   - https://github.com/marvinformatics/bumper-app/pull/42
   - https://github.com/marvinformatics/bumper-app/pull/43
+  - https://github.com/marvinformatics/bumper-app/pull/44
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -186,8 +187,10 @@ evidence says about the power loss:
 - On 2026-12-27 the robot did not switch off, but the clean was short: the
   owner paused it after about 12 minutes ("Sim, fui eu", to whether the
   pause from an app was the owner's), so the abrupt stop of 2026-12-25 was
-  neither reproduced nor explained. Its battery charged and drained fast,
-  which suggests a worn battery; not proven.
+  neither reproduced nor explained. Its battery drained fast during the
+  clean; the quick rise after the boot of 2026-12-26 may have been the gauge
+  settling, since a later charge looked slower. A worn battery stays a
+  suspicion, not a finding.
 
 The hub behaved as designed in its first real case: map memory on, the
 robot seen answering again, the job ended out of sight so no "finished"
@@ -210,9 +213,13 @@ push; no app release needed. The rule now:
 
 Manager decision, not an owner order: no "paused and asleep" push for now,
 since it would need a new push type and an app release. The owner was told
-and has not answered. Not confirmed on the real robot: its readings when it
-wakes, docks after a sleep, or starts a new clean. A small follow-up with
-the review's non-blocking findings is in progress.
+and has not answered. Seen on the real robot 2026-12-27: put back on its
+dock, it went from asleep to idle for about 11 seconds, then to charging,
+and #43 holds the job open through that. Not confirmed on the real robot:
+its readings when it starts a new clean after a sleep.
+[#44](https://github.com/marvinformatics/bumper-app/pull/44), the small
+follow-up with the review's non-blocking findings, is open, not reviewed
+yet.
 
 Built from the owner's order for an error notification with a map, all
 merged by the normal rule:
