@@ -69,6 +69,8 @@ ACTIONS = {
 }
 CONTROLS = {"pause", "resume", "stop", "dock"}
 ENDED = {SLEEPING, IDLE, CHARGING, FULL}
+PAUSES = {PAUSED, RETURN_PAUSED}
+PAUSE_ENDS = {CLEANING, RETURNING, CHARGING, FULL}
 LOW_BATTERY = {1, 2}
 FAULTS = range(1, 26)
 POLL_SECONDS = 15
@@ -449,7 +451,7 @@ class Watch:
 
     def _load(self):
         state = _read(self._path, {})
-        empty = {"job": None, "loose": [], "last": NO_JOB, "memory": None, "remapped_at": None}
+        empty = {"job": None, "loose": [], "last": NO_JOB, "memory": None, "remapped_at": None, "owed": []}
         if not isinstance(state, dict) or not isinstance(state.get("job") or {}, dict):
             log.error("%s doesn't hold a job, so it starts empty", self._path)
             return empty
@@ -458,6 +460,8 @@ class Watch:
             loaded["memory"] = None
         if not _number(loaded["remapped_at"]):
             loaded["remapped_at"] = None
+        if not isinstance(loaded["owed"], list) or not all(isinstance(o, dict) for o in loaded["owed"]):
+            loaded["owed"] = []
         return loaded
 
     @property
@@ -525,13 +529,15 @@ class Watch:
 
     def _unsent(self):
         now = int(self._clock())
+        with self._lock:
+            owed = [push.reachable(self._robot, o["job"], o["ended"], o["at"]) for o in self._state["owed"] if now >= o["next_at"]]
         if self._tracker and not self._tracker.tried():
-            return []
+            return owed
         with self._lock:
             job = self._state["job"]
             lost = job.get("unreachable") if job else None
             due = lost and not lost["sent"] and not lost["back"] and lost.get("tries", 0) < UNREACHABLE_TRIES and now >= lost.get("next_at", 0)
-            return [self._unreachable(job)] if due else []
+            return owed + ([self._unreachable(job)] if due else [])
 
     def _unreachable(self, job):
         lost = job["unreachable"]
@@ -540,6 +546,9 @@ class Watch:
     def _sent(self, message, delivered):
         data = message["message"]["data"]
         with self._lock:
+            if data["type"] == "reachable":
+                self._owe(data, delivered)
+                return
             job = self._state["job"]
             lost = job.get("unreachable") if job else None
             if data["type"] != "unreachable" or not lost or job["key"] != data["job"]:
@@ -552,6 +561,18 @@ class Watch:
                 if lost["tries"] >= UNREACHABLE_TRIES:
                     log.error("job %s: the unreachable push failed %d times, so it is dropped", job["key"], lost["tries"])
             self._save()
+
+    def _owe(self, data, delivered):
+        owed = self._state["owed"]
+        tries = next((o["tries"] for o in owed if o["job"] == data["job"]), 0) + 1
+        owed = [o for o in owed if o["job"] != data["job"]]
+        if not delivered and tries < UNREACHABLE_TRIES:
+            due = int(self._clock()) + min(POLL_SECONDS * 2**tries, RETRY_LIMIT)
+            owed.append({"job": data["job"], "ended": data["ended"] == "true", "at": int(data["at"]), "tries": tries, "next_at": due})
+        elif not delivered:
+            log.error("job %s: the reachable push failed %d times, so it is dropped", data["job"], tries)
+        self._state["owed"] = owed
+        self._save()
 
     def tick(self, driver, gate):
         with gate.poll() as free:
@@ -678,6 +699,10 @@ class Watch:
         messages = []
         with self._lock:
             job = self._state["job"]
+            slept = job.get("slept") if job else None
+            if slept and task:
+                messages += self._woke(job, slept["seconds"], reading.get("seconds"), now)
+                job = self._state["job"]
             if job is None and task:
                 job = self._state["job"] = {"key": str(now), "area": None, "seconds": None, "errors": [], "stopped": False}
                 log.info("job %s started", job["key"])
@@ -685,7 +710,13 @@ class Watch:
             gap = self._answered(job, now) if job else False
             lost = job.get("unreachable") if job else None
             back = bool(lost and not lost["back"])
-            ends = bool(job) and not task and state in ENDED
+            held = bool(job) and not task and not error and not job["stopped"] and self._asleep(job, state)
+            ends = bool(job) and not task and state in ENDED and not held
+            if held and not job.get("slept"):
+                log.info("job %s: the robot fell asleep paused, so the job stays open", job["key"])
+                job["slept"] = {"seconds": before}
+            if job:
+                job["paused"] = state in PAUSES or (bool(job.get("paused")) and state not in PAUSE_ENDS)
             if back:
                 lost["back"] = True
                 log.info("job %s: the robot answers again%s", job["key"], "" if lost["sent"] else ", before the unreachable push went, so neither goes")
@@ -694,6 +725,7 @@ class Watch:
             if job:
                 job.setdefault("tries", {})
                 job.setdefault("armed", [])
+            if job and not held:
                 job["area"] = reading.get("area") if reading.get("area") is not None else job["area"]
                 job["seconds"] = reading.get("seconds") if reading.get("seconds") is not None else job["seconds"]
             if error and job and error not in job["errors"]:
@@ -730,10 +762,30 @@ class Watch:
         job.pop("silent_since", None)
         return job.pop("silent", False)
 
+    @staticmethod
+    def _restarted(before, seconds):
+        return _number(before) and _number(seconds) and seconds < before
+
+    @staticmethod
+    def _asleep(job, state):
+        return state == SLEEPING and bool(job.get("paused")) or state in (SLEEPING, IDLE) and bool(job.get("slept"))
+
+    def _woke(self, job, before, seconds, now):
+        if self._restarted(before, seconds):
+            log.info("job %s: a new clean started while it slept paused, so it closes with no finished", job["key"])
+            lost = job.get("unreachable")
+            self._state["job"] = None
+            if lost and lost["sent"] and not lost["back"]:
+                return [push.reachable(self._robot, job["key"], True, now)]
+        elif not _number(before) or _number(seconds) and seconds > before:
+            log.info("job %s: resumed after its sleep", job["key"])
+            job["slept"] = None
+        return []
+
     def _unknown_end(self, back, gap, before, seconds):
         if back:
             return f"it ended out of sight, over at least {UNREACHABLE_SECONDS} s unanswered"
-        if gap and _number(before) and _number(seconds) and seconds < before:
+        if gap and self._restarted(before, seconds):
             return f"its clean time went back from {before} s to {seconds} s over missed polls"
         return None
 
