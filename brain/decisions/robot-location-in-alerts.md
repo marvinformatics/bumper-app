@@ -23,6 +23,7 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/40
   - https://github.com/marvinformatics/bumper-app/pull/41
   - https://github.com/marvinformatics/bumper-app/pull/42
+  - https://github.com/marvinformatics/bumper-app/pull/43
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -193,9 +194,25 @@ robot seen answering again, the job ended out of sight so no "finished"
 push, and one "back" push sent, the first real one. Whether the owner's
 phone showed it is not confirmed.
 
-A new hub bug, 2026-12-27: after the owner's pause the robot fell asleep
-off its dock, and the hub pushed "finished". The coding agent is on it; no
-PR yet.
+A hub bug found 2026-12-27: after the owner's pause the robot fell asleep
+off its dock, and the hub pushed "finished". Fixed by
+[#43](https://github.com/marvinformatics/bumper-app/pull/43), merged
+2026-12-27 as `38ee1f0` after an independent approving review and green CI,
+deployed to the hub the same day and watched for 5 minutes with no unwanted
+push; no app release needed. The rule now:
+
+- A job paused and then asleep off its dock stays open and sends no
+  "finished". It goes on if resumed, and ends when the robot docks, which
+  still sends "finished", or when a new clean starts.
+- A robot that falls asleep with an error open closes the job with only its
+  error.
+- A failed "back" push is retried like an "out of reach" one.
+
+Manager decision, not an owner order: no "paused and asleep" push for now,
+since it would need a new push type and an app release. The owner was told
+and has not answered. Not confirmed on the real robot: its readings when it
+wakes, docks after a sleep, or starts a new clean. A small follow-up with
+the review's non-blocking findings is in progress.
 
 Built from the owner's order for an error notification with a map, all
 merged by the normal rule:
