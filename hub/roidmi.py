@@ -69,6 +69,8 @@ ACTIONS = {
 }
 CONTROLS = {"pause", "resume", "stop", "dock"}
 ENDED = {SLEEPING, IDLE, CHARGING, FULL}
+PAUSES = {PAUSED, RETURN_PAUSED}
+ACTIVE = {CLEANING, RETURNING, CHARGING, FULL}
 LOW_BATTERY = {1, 2}
 FAULTS = range(1, 26)
 POLL_SECONDS = 15
@@ -678,6 +680,10 @@ class Watch:
         messages = []
         with self._lock:
             job = self._state["job"]
+            if job and job.get("asleep") and task and self._restarted(job["seconds"], reading.get("seconds")):
+                log.info("job %s: a new clean started while it slept paused, so it closes with no finished", job["key"])
+                self._state["last"] = job["key"]
+                job = self._state["job"] = None
             if job is None and task:
                 job = self._state["job"] = {"key": str(now), "area": None, "seconds": None, "errors": [], "stopped": False}
                 log.info("job %s started", job["key"])
@@ -685,7 +691,13 @@ class Watch:
             gap = self._answered(job, now) if job else False
             lost = job.get("unreachable") if job else None
             back = bool(lost and not lost["back"])
-            ends = bool(job) and not task and state in ENDED
+            asleep = bool(job) and not task and state == SLEEPING and bool(job.get("paused")) and not job["stopped"]
+            ends = bool(job) and not task and state in ENDED and not asleep
+            if asleep and not job.get("asleep"):
+                log.info("job %s: the robot fell asleep paused, so the job stays open", job["key"])
+            if job:
+                job["asleep"] = asleep
+                job["paused"] = state in PAUSES or (bool(job.get("paused")) and state not in ACTIVE)
             if back:
                 lost["back"] = True
                 log.info("job %s: the robot answers again%s", job["key"], "" if lost["sent"] else ", before the unreachable push went, so neither goes")
@@ -730,10 +742,14 @@ class Watch:
         job.pop("silent_since", None)
         return job.pop("silent", False)
 
+    @staticmethod
+    def _restarted(before, seconds):
+        return _number(before) and _number(seconds) and seconds < before
+
     def _unknown_end(self, back, gap, before, seconds):
         if back:
             return f"it ended out of sight, over at least {UNREACHABLE_SECONDS} s unanswered"
-        if gap and _number(before) and _number(seconds) and seconds < before:
+        if gap and self._restarted(before, seconds):
             return f"its clean time went back from {before} s to {seconds} s over missed polls"
         return None
 
