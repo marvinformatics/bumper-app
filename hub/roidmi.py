@@ -724,7 +724,7 @@ class Watch:
                 job["slept"] = {"seconds": before}
             if job:
                 job["paused"] = state in PAUSES or (bool(job.get("paused")) and state not in PAUSE_ENDS)
-                job["faulted"] = state == FAULT or (bool(job.get("faulted")) and state not in PAUSE_ENDS | PAUSES)
+                job["faulted"] = state == FAULT or (bool(job.get("faulted")) and state not in PAUSE_ENDS)
             if back:
                 lost["back"] = True
                 log.info("job %s: the robot answers again%s", job["key"], "" if lost["sent"] else ", before the unreachable push went, so neither goes")
@@ -733,7 +733,7 @@ class Watch:
             if job:
                 job.setdefault("tries", {})
                 job.setdefault("armed", [])
-            if job and not held and not (ends and job.get("slept")):
+            if job and not held and (not job.get("slept") or self._restarted(reading.get("seconds"), job["slept"]["seconds"])):
                 job["area"] = reading.get("area") if reading.get("area") is not None else job["area"]
                 job["seconds"] = reading.get("seconds") if reading.get("seconds") is not None else job["seconds"]
             if error and job and error not in job["errors"]:

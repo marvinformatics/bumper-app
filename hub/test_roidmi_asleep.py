@@ -355,6 +355,34 @@ class AsleepTest(unittest.TestCase):
 
         self.assertEqual([(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]], [("9", "696")])
 
+    def test_given_a_robot_asleep_after_a_pause_when_it_resumes_unseen_and_docks_with_more_then_finished_has_the_dock_figures(self):
+        self.asleep_after_a_pause()
+
+        self.feed(reading(roidmi.CHARGING, 0, area=20, seconds=1500))
+
+        self.assertEqual([(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]], [("20", "1500")])
+
+    def test_given_a_robot_asleep_after_a_pause_when_it_goes_home_and_docks_reading_no_area_and_no_time_then_finished_keeps_the_figures_from_before_the_sleep(self):
+        self.asleep_after_a_pause()
+
+        self.feed(reading(roidmi.RETURNING, 0, area=0, seconds=0), reading(roidmi.CHARGING, 0, area=0, seconds=0))
+
+        self.assertEqual([(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]], [("9", "696")])
+
+    def test_given_a_robot_in_its_fault_state_when_it_is_docked_after_missed_polls_then_finished_still_goes(self):
+        self.feed(CLEANING, *[reading(roidmi.FAULT, 1, area=9, seconds=696, error=5)] * 4)
+
+        self.feed(reading(roidmi.CHARGING, 0, area=9, seconds=696), minutes=8)
+
+        self.assertEqual(self.pushed(), [("error", str(START + 15)), ("finished", str(START + 15))])
+
+    def test_given_a_robot_in_its_fault_state_when_it_turns_idle_after_missed_polls_then_finished_still_goes(self):
+        self.feed(CLEANING, *[reading(roidmi.FAULT, 1, area=9, seconds=696, error=5)] * 4)
+
+        self.feed(reading(roidmi.IDLE, 0, area=9, seconds=696), minutes=8)
+
+        self.assertEqual(self.pushed(), [("error", str(START + 15)), ("finished", str(START + 15))])
+
     def test_given_a_robot_stuck_in_its_fault_state_when_it_falls_asleep_with_the_error_cleared_then_no_finished(self):
         self.feed(CLEANING, *[reading(roidmi.FAULT, 1, area=9, seconds=696, error=5)] * 40)
 
