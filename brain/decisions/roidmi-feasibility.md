@@ -65,6 +65,8 @@ sources:
   - owner dialog 2026-12-24 "Restore and restart (Recommended)"
   - owner dialog 2026-12-24 "Run only if restored (Recommended)"
   - owner 2026-12-24 "ok"
+  - owner dialog 2026-12-27 "Mesmo lugar"
+  - owner dialog 2026-12-27 "Vou colocar ele na base manualmente"
   - owner 2026-12-24 "On error I would like a notification, with map so I can help the robot. Roidmi just errored on me"
 ---
 
@@ -536,6 +538,20 @@ last map saved in its flash and loses later map updates and counters, since
 it saves only on a normal shutdown. After its abrupt stop on 2026-12-25 the
 saved map was intact and matched the backup
 ([alerts](robot-location-in-alerts.md)).
+
+On 2026-12-27, at the start of its clean, the robot failed to find itself
+on its map and began a new one with no rooms. The cause is not known; the
+dock had not moved. Dialog 2026-12-27, "O ROIDMI não reconheceu a casa
+[at the scheduled clean], descartou o mapa e começou outro do zero. A base
+dele está no mesmo lugar de antes do dia 25?": "Mesmo lugar". The good map
+is still the robot's saved copy, matching the backup, but a normal
+low-battery shutdown would overwrite that copy with the new map.
+
+Dialog 2026-12-27, "Posso restaurar o mapa bom do ROIDMI, com os [rooms], e
+reiniciar o robô? Só faço isso com ele de volta na base, no lugar
+original.", options "Restaurar e reiniciar (Recommended)" and "Ainda não".
+The owner typed: "Vou colocar ele na base manualmente". That is not a clear
+yes to the restore, so the restore waits for the owner's word.
 
 The robot's uploader used to try once with no retry, so an upload could be
 missed right after a restart; the restored map was sent to the tracker by

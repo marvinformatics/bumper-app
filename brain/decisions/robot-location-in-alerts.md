@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Every attention push shows on the map where the robot is, then a live trail for the T9
-updated: 2026-12-26
+updated: 2026-12-27
 sources:
   - owner 2026-12-23 "vc consgue acompanhar onde o robo estah no mapa durante a navegacao?"
   - owner dialog 2026-12-23 "Sim, adicionar, mas o mais importante, eh quando houver qualquer notificacao de robo preso ou qualquer coisa q eu precise interferir, que a notificacao inclua a imagem de onde estah o robo, pra ficar facil de encontrar"
@@ -18,6 +18,7 @@ sources:
   - owner 2026-12-26 "Sim"
   - owner dialog 2026-12-26 "Desligado, sem luz"
   - owner dialog 2026-12-26 "Sim, sem apagar nada (Recommended)"
+  - owner dialog 2026-12-27 "Sim, fui eu"
   - https://github.com/marvinformatics/bumper-app/pull/39
   - https://github.com/marvinformatics/bumper-app/pull/40
   - https://github.com/marvinformatics/bumper-app/pull/41
@@ -150,7 +151,11 @@ the normal rule after an approving review; the hub runs it since
 
 The robot's upload script is getting denser position sources: in a replay
 of a real clean the longest gap between positions was 43 s. Approved at
-review; its install is being run, not yet confirmed.
+review and installed on 2026-12-26, still running, with the old script kept
+for rollback; nothing is posted while the robot is docked. Its first real
+clean, a short one, sent 66 live positions over about 11 minutes: median gap
+5 s, 90th percentile 18 s, longest 80 s. Half carried no heading, so the
+heading-less form from #37 is needed in practice.
 
 On 2026-12-25 the ROIDMI left the network in the middle of its scheduled
 clean and had not come back by the next morning. The owner was told and
@@ -176,13 +181,21 @@ evidence says about the power loss:
   script installed on 2026-12-24 is neither shown to be the cause nor ruled
   out; it ran through a full clean on 2026-12-25 without trouble.
 - After an abrupt stop the robot returns to the last map saved in its flash
-  and loses later map updates and counters. The saved map is intact and
-  matches the backup.
+  and loses later map updates and counters.
+- On 2026-12-27 the robot did not switch off, but the clean was short: the
+  owner paused it after about 12 minutes ("Sim, fui eu", to whether the
+  pause from an app was the owner's), so the abrupt stop of 2026-12-25 was
+  neither reproduced nor explained. Its battery charged and drained fast,
+  which suggests a worn battery; not proven.
 
 The hub behaved as designed in its first real case: map memory on, the
 robot seen answering again, the job ended out of sight so no "finished"
 push, and one "back" push sent, the first real one. Whether the owner's
 phone showed it is not confirmed.
+
+A new hub bug, 2026-12-27: after the owner's pause the robot fell asleep
+off its dock, and the hub pushed "finished". The coding agent is on it; no
+PR yet.
 
 Built from the owner's order for an error notification with a map, all
 merged by the normal rule:
