@@ -98,6 +98,11 @@ def _number(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _owed(entry):
+    fields = ("at", "tries", "next_at")
+    return isinstance(entry, dict) and isinstance(entry.get("job"), str) and isinstance(entry.get("ended"), bool) and all(_number(entry.get(f)) for f in fields)
+
+
 def _rooms(rooms, found):
     known = {room["id"] for room in found["rooms"]}
     if not isinstance(rooms, list) or not rooms or len(set(map(str, rooms))) != len(rooms) or not all(isinstance(r, str) and r in known for r in rooms):
@@ -460,8 +465,10 @@ class Watch:
             loaded["memory"] = None
         if not _number(loaded["remapped_at"]):
             loaded["remapped_at"] = None
-        if not isinstance(loaded["owed"], list) or not all(isinstance(o, dict) for o in loaded["owed"]):
-            loaded["owed"] = []
+        owed = loaded["owed"] if isinstance(loaded["owed"], list) else None
+        loaded["owed"] = [o for o in owed or [] if _owed(o)]
+        if owed is None or len(loaded["owed"]) != len(owed):
+            log.error("%s holds a malformed owed reachable, so it is left out", self._path)
         return loaded
 
     @property
@@ -564,7 +571,7 @@ class Watch:
 
     def _owe(self, data, delivered):
         owed = self._state["owed"]
-        tries = next((o["tries"] for o in owed if o["job"] == data["job"]), 0) + 1
+        tries = next((o["tries"] for o in owed if o["job"] == data["job"] and o["at"] == int(data["at"])), 0) + 1
         owed = [o for o in owed if o["job"] != data["job"]]
         if not delivered and tries < UNREACHABLE_TRIES:
             due = int(self._clock()) + min(POLL_SECONDS * 2**tries, RETRY_LIMIT)
@@ -717,6 +724,7 @@ class Watch:
                 job["slept"] = {"seconds": before}
             if job:
                 job["paused"] = state in PAUSES or (bool(job.get("paused")) and state not in PAUSE_ENDS)
+                job["faulted"] = state == FAULT or (bool(job.get("faulted")) and state not in PAUSE_ENDS)
             if back:
                 lost["back"] = True
                 log.info("job %s: the robot answers again%s", job["key"], "" if lost["sent"] else ", before the unreachable push went, so neither goes")
@@ -725,7 +733,7 @@ class Watch:
             if job:
                 job.setdefault("tries", {})
                 job.setdefault("armed", [])
-            if job and not held:
+            if job and not held and (not job.get("slept") or self._restarted(reading.get("seconds"), job["slept"]["seconds"])):
                 job["area"] = reading.get("area") if reading.get("area") is not None else job["area"]
                 job["seconds"] = reading.get("seconds") if reading.get("seconds") is not None else job["seconds"]
             if error and job and error not in job["errors"]:
@@ -748,6 +756,8 @@ class Watch:
                     log.info("job %s: %s, so no finished (the robot reports %s m² in %s s)", job["key"], unknown, reading.get("area"), reading.get("seconds"))
                     if back and lost["sent"]:
                         messages.append(push.reachable(self._robot, job["key"], True, now))
+                elif state == SLEEPING and job["faulted"]:
+                    log.info("job %s: the robot fell asleep in its fault state, so no finished", job["key"])
                 elif not error and not job["stopped"]:
                     messages.append(push.finished(self._robot, job["key"], job["area"] or 0, job["seconds"] or 0, now))
                 self._state["job"] = None
