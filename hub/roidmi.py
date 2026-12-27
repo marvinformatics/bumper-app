@@ -707,7 +707,7 @@ class Watch:
         with self._lock:
             job = self._state["job"]
             slept = job.get("slept") if job else None
-            if slept and task:
+            if slept and (task or self._restarted(reading.get("seconds"), slept["seconds"])):
                 messages += self._woke(job, slept["seconds"], reading.get("seconds"), now)
                 job = self._state["job"]
             if job is None and task:
@@ -733,7 +733,7 @@ class Watch:
             if job:
                 job.setdefault("tries", {})
                 job.setdefault("armed", [])
-            if job and not held and (not job.get("slept") or self._restarted(reading.get("seconds"), job["slept"]["seconds"])):
+            if job and not held and (not job.get("slept") or not _number(job["slept"]["seconds"]) or self._restarted(reading.get("seconds"), job["slept"]["seconds"])):
                 job["area"] = reading.get("area") if reading.get("area") is not None else job["area"]
                 job["seconds"] = reading.get("seconds") if reading.get("seconds") is not None else job["seconds"]
             if error and job and error not in job["errors"]:

@@ -405,6 +405,41 @@ class AsleepTest(unittest.TestCase):
 
         self.assertEqual(self.pushed(), [("error", str(START + 15)), ("finished", str(START + 15))])
 
+    def test_given_a_job_with_no_clean_time_read_when_it_sleeps_paused_and_docks_with_figures_then_finished_has_them(self):
+        self.feed(reading(roidmi.CLEANING, 1), reading(roidmi.PAUSED, 1), ASLEEP_UNTIMED)
+
+        self.feed(reading(roidmi.CHARGING, 0, area=20, seconds=1500))
+
+        self.assertEqual([(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]], [("20", "1500")])
+
+    def test_given_a_robot_asleep_after_a_pause_when_it_resumes_unseen_and_goes_home_then_idle_off_the_dock_then_one_finished(self):
+        self.asleep_after_a_pause()
+
+        self.feed(reading(roidmi.RETURNING, 0, area=20, seconds=1500), reading(roidmi.IDLE, 0, area=20, seconds=1500))
+
+        self.assertEqual(self.pushed(), [("finished", str(START + 15))])
+        self.assertEqual((self.sent[0]["message"]["data"]["area_m2"], self.sent[0]["message"]["data"]["seconds"]), ("20", "1500"))
+
+    def test_given_a_robot_asleep_after_a_pause_when_it_resumes_unseen_goes_home_and_falls_asleep_off_the_dock_then_one_finished(self):
+        self.asleep_after_a_pause()
+
+        self.feed(reading(roidmi.RETURNING, 0, area=20, seconds=1500), reading(roidmi.SLEEPING, 0, area=20, seconds=1500))
+
+        self.assertEqual(self.pushed(), [("finished", str(START + 15))])
+
+    def test_given_a_robot_that_resumed_unseen_after_a_sleep_when_it_pauses_again_and_sleeps_then_no_finished_until_docked(self):
+        self.asleep_after_a_pause()
+        self.feed(reading(roidmi.CLEANING, 1, area=20, seconds=1500), reading(roidmi.PAUSED, 1, area=21, seconds=1560))
+
+        self.feed(reading(roidmi.SLEEPING, 0, area=21, seconds=1560), minutes=10)
+        asleep = self.pushed()
+        self.feed(reading(roidmi.CHARGING, 0, area=0, seconds=0))
+
+        self.assertEqual((asleep, [(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]]), ([], [("21", "1560")]))
+
+
+ASLEEP_UNTIMED = reading(roidmi.SLEEPING, 0)
+
 
 class UnreadTracker:
     def tried(self):
