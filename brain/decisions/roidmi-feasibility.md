@@ -531,6 +531,12 @@ Likely cause, an inference: map memory was set only in the robot's running
 settings, so a restart lost it, and the next scheduled clean began an empty
 map. Lesson: after changing a ROIDMI setting, check that it is also saved.
 
+An abrupt stop has the same effect on the map: the robot returns to the
+last map saved in its flash and loses later map updates and counters, since
+it saves only on a normal shutdown. After its abrupt stop on 2026-12-25 the
+saved map was intact and matched the backup
+([alerts](robot-location-in-alerts.md)).
+
 The robot's uploader used to try once with no retry, so an upload could be
 missed right after a restart; the restored map was sent to the tracker by
 hand once. On the owner's "ok" (2026-12-24), the robot's uploader now

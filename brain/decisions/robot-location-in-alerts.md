@@ -150,21 +150,39 @@ the normal rule after an approving review; the hub runs it since
 
 The robot's upload script is getting denser position sources: in a replay
 of a real clean the longest gap between positions was 43 s. Approved at
-review, but on hold until the ROIDMI is back and the cause of its silence
-has been looked at.
+review; its install is being run, not yet confirmed.
 
 On 2026-12-25 the ROIDMI left the network in the middle of its scheduled
-clean and had not come back by the next morning. The cause is unknown; the
-position script installed on 2026-12-24 is not ruled out. The owner was told
-and sent a map with the last position. The hub sent no alert: it alerts
-only on an error the robot reports, not when the robot goes silent.
+clean and had not come back by the next morning. The owner was told and
+sent a map with the last position. The hub sent no alert then: it alerted
+only on an error the robot reports, not when the robot went silent.
 
 On 2026-12-26 the owner found it ("Sim", to "Conseguiu encontrar o robô?").
 Dialog 2026-12-26, "Você achou o ROIDMI, mas às [a late-morning hour] ele
-ainda estava fora da rede. Como ele estava?": "Desligado, sem luz". An empty
-battery is likely but not proven; it was still off the network later that
-day. The denser position script stays on hold until the robot's logs are
-read.
+ainda estava fora da rede. Como ele estava?": "Desligado, sem luz".
+
+The ROIDMI came back on 2026-12-26, booted, docked and charging, with no
+fault in its log since boot (the manager's read-only findings). What the
+evidence says about the power loss:
+
+- On a normal low-battery shutdown this robot saves its working map and
+  logs to its flash; its last saved log, from June, shows exactly that. On
+  2026-12-25 nothing was saved, so that shutdown did not run: the robot
+  stopped abruptly. The cause is not known; a battery or contact fault, or
+  a crash, are only guesses.
+- It had been back from its earlier clean that day for some hours before
+  the lost job; its battery level at the loss is not known.
+- The lost job's logs were in memory only and are gone. The position
+  script installed on 2026-12-24 is neither shown to be the cause nor ruled
+  out; it ran through a full clean on 2026-12-25 without trouble.
+- After an abrupt stop the robot returns to the last map saved in its flash
+  and loses later map updates and counters. The saved map is intact and
+  matches the backup.
+
+The hub behaved as designed in its first real case: map memory on, the
+robot seen answering again, the job ended out of sight so no "finished"
+push, and one "back" push sent, the first real one. Whether the owner's
+phone showed it is not confirmed.
 
 Built from the owner's order for an error notification with a map, all
 merged by the normal rule:

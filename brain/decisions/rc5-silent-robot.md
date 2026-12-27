@@ -47,6 +47,7 @@ its low-battery title.
 
 Published 2026-12-26 on the owner's word as the
 [pre-release `v0.1.0-rc.5`](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.5)
-from `3931b64`, signed with the same EC key as rc.4, checks passed. The hub
+from `3931b64`, versionCode 10005, signed with the same EC key as rc.4,
+checks passed. The hub
 runs `a5784c0`, which has all the hub code rc.5 needs. Not yet installed on
 the owner's phone ([master plan](../plan/master-plan.md)).
