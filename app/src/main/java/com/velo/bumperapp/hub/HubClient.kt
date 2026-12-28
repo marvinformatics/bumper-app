@@ -9,6 +9,7 @@ import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.LanLogin
 import com.velo.bumperapp.model.Phone
+import com.velo.bumperapp.push.AlertSnapshot
 import feign.Client
 import feign.Feign
 import feign.FeignException
@@ -34,6 +35,8 @@ class HubClient(val link: HubLink, client: Client? = null) {
   fun robots(): List<Device> = HubJson.robots(call { api.robots() })
 
   fun call(block: HubApi.() -> JsonObject?): JsonObject = Hub.call { api.block() }
+
+  fun alert(id: String): AlertSnapshot = HubJson.alert(call { alert(id) })
 
   fun currentMap(robot: String): String? =
       try {

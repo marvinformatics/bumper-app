@@ -74,6 +74,7 @@ import com.velo.bumperapp.map.Touch
 import com.velo.bumperapp.map.Viewport
 import com.velo.bumperapp.map.ZoneDraft
 import com.velo.bumperapp.model.Device
+import com.velo.bumperapp.push.AlertPicture
 import kotlin.math.abs
 
 private enum class MapMode(
@@ -97,6 +98,7 @@ private class ZoneEditing(
 private val NO_GO = Color(0xFFE15759)
 private val DOCK = Color(MapColors.DOCK)
 private val ROBOT = Color(MapColors.ROBOT)
+private val HALO = Color(AlertPicture.HALO)
 private val TRAIL = Color(MapColors.TRAIL)
 private const val TRAIL_WIDTH_DP = 2
 private const val HANDLE_REACH_DP = 24
@@ -186,6 +188,7 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
               }
           MapCanvas(
               ui = ui,
+              alertSpot = state.alertSpot(),
               camera = camera,
               names = names,
               selected = selected,
@@ -338,6 +341,7 @@ fun MapScreen(state: UiState, session: Session, modifier: Modifier = Modifier) {
 @Composable
 private fun MapCanvas(
     ui: MapUi,
+    alertSpot: PointMm?,
     camera: MapCamera,
     names: Map<String, String>,
     selected: Set<String>,
@@ -517,6 +521,9 @@ private fun MapCanvas(
       drawPath(trail, TRAIL, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
     ui.map.positions.dock?.let { drawCircle(DOCK, radius = 10f, center = toScreen(it)) }
+    alertSpot?.let {
+      drawCircle(HALO, radius = 22f, center = toScreen(it), style = Stroke(6f))
+    }
     ui.map.positions.robot?.let {
       drawCircle(Color.White, radius = 13f, center = toScreen(it))
       drawCircle(ROBOT, radius = 10f, center = toScreen(it))

@@ -73,16 +73,30 @@ object Notifier {
           message is PushMessage.Unreachable -> PROBLEMS to SILENT_ID
           else -> PROBLEMS to PROBLEM_ID
         }
-    val open =
-        PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
     val said = text(context, message, robot?.kind ?: Device.ECOVACS)
     val caption = view?.let { caption(context, it) }
     val text = caption?.let { context.getString(R.string.push_with_place, said, it) } ?: said
+    val tap =
+        AlertTap(
+            message.robot.ifEmpty { null },
+            message.job,
+            message.alert,
+            title(context, message),
+            text,
+            message.at ?: (System.currentTimeMillis() / 1000),
+        )
+    val open =
+        PendingIntent.getActivity(
+            context,
+            "$tag/$id".hashCode(),
+            tap.into(Intent(context, MainActivity::class.java), tag, id)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                ),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     val summary = if (message is PushMessage.Unreachable) caption ?: text else text
     val notification =
         NotificationCompat.Builder(context, channel)

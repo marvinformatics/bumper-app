@@ -13,6 +13,7 @@ import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.LanLogin
 import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Phone
+import com.velo.bumperapp.push.AlertSnapshot
 import feign.Client
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,8 @@ interface Remote {
   fun publicUrl(hub: HubLink): String
 
   fun currentMap(hub: HubLink, robot: String): String?
+
+  fun alert(hub: HubLink, id: String): AlertSnapshot
 
   fun uploadRoomNames(hub: HubLink, robot: String, mid: String, names: Map<String, String>)
 
@@ -61,6 +64,8 @@ class Network(
   override fun publicUrl(hub: HubLink) = HubClient(hub, this.hub).publicUrl()
 
   override fun currentMap(hub: HubLink, robot: String) = HubClient(hub, this.hub).currentMap(robot)
+
+  override fun alert(hub: HubLink, id: String) = HubClient(hub, this.hub).alert(id)
 
   override fun uploadRoomNames(
       hub: HubLink,

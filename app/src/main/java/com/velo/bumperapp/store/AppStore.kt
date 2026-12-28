@@ -113,6 +113,8 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
     }
   }
 
+  override fun robotName(id: String) = knownRobot(id)?.name
+
   fun knownRobot(id: String): KnownRobot? {
     val name = prefs.getString("$ROBOT$id.name", null) ?: return null
     return KnownRobot(name, prefs.getString("$ROBOT$id.kind", null) ?: Device.ECOVACS)

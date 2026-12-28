@@ -1,6 +1,7 @@
 package com.velo.bumperapp.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -10,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -49,6 +52,7 @@ import com.velo.bumperapp.BumperApp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.Link
+import com.velo.bumperapp.push.AlertTap
 
 /** The single activity; hosts the Compose screens. */
 class MainActivity : ComponentActivity() {
@@ -58,7 +62,14 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     if (savedInstanceState == null) askToNotify()
+    AlertTap.launched(intent, savedInstanceState != null)?.let(viewModel.session::openAlert)
     setContent { BumperTheme { App(viewModel.session) } }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    AlertTap.launched(intent, false)?.let(viewModel.session::openAlert)
   }
 
   private fun askToNotify() {
@@ -110,9 +121,20 @@ internal fun App(session: Session) {
   val tabs = Tab.entries.filter { it != Tab.MAP || device?.can(Device.MAP) == true }
   val shown = tab.takeIf { it in tabs } ?: Tab.HOME
   LaunchedEffect(device?.did) { if (device != null) tab = shown }
-  fun back() = AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME)
+  val alert = state.alert
+  var opened by rememberSaveable { mutableStateOf("") }
+  LaunchedEffect(alert?.opened, device?.did) {
+    val now = "${alert?.opened}/${device?.did}"
+    if (alert != null && device?.did == alert.tap.robot && now != opened) {
+      opened = now
+      tab = if (alert.opensMap(device)) Tab.MAP else Tab.HOME
+    }
+  }
+  fun back() =
+      AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME, alert != null)
   BackHandler(enabled = back() != null) {
     when (back() ?: return@BackHandler) {
+      AppBack.CLOSE_ALERT -> session.dismissAlert()
       AppBack.CANCEL_EDIT -> session.editConnection(false)
       AppBack.HOME -> tab = Tab.HOME
     }
@@ -165,15 +187,18 @@ internal fun App(session: Session) {
         }
       },
   ) { padding ->
-    val modifier = Modifier.padding(padding)
-    if (device == null || state.editingConnection) {
-      ConnectionScreen(state, session, modifier)
-    } else {
-      key(device.did) {
-        when (shown) {
-          Tab.HOME -> HomeScreen(state, session, modifier)
-          Tab.MAP -> MapScreen(state, session, modifier)
-          Tab.SETTINGS -> SettingsScreen(state, session, modifier)
+    Column(Modifier.padding(padding).fillMaxSize()) {
+      alert?.let { AlertCard(it, state, session::dismissAlert) }
+      val modifier = Modifier.weight(1f)
+      if (device == null || state.editingConnection) {
+        ConnectionScreen(state, session, modifier)
+      } else {
+        key(device.did) {
+          when (shown) {
+            Tab.HOME -> HomeScreen(state, session, modifier)
+            Tab.MAP -> MapScreen(state, session, modifier)
+            Tab.SETTINGS -> SettingsScreen(state, session, modifier)
+          }
         }
       }
     }

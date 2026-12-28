@@ -2,12 +2,19 @@ package com.velo.bumperapp.ui
 
 /** What system Back undoes on the main screen; null lets the system close the app. */
 enum class AppBack {
+  CLOSE_ALERT,
   CANCEL_EDIT,
   HOME;
 
   companion object {
-    fun of(configured: Boolean, editingConnection: Boolean, onHome: Boolean): AppBack? =
+    fun of(
+        configured: Boolean,
+        editingConnection: Boolean,
+        onHome: Boolean,
+        alertShown: Boolean = false,
+    ): AppBack? =
         when {
+          alertShown -> CLOSE_ALERT
           !configured -> null
           editingConnection -> CANCEL_EDIT
           !onHome -> HOME

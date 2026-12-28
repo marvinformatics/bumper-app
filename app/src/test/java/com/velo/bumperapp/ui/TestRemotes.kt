@@ -13,6 +13,7 @@ import com.velo.bumperapp.model.LanLogin
 import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Phone
 import com.velo.bumperapp.model.Server
+import com.velo.bumperapp.push.AlertSnapshot
 import com.velo.bumperapp.robot.Remote
 
 /** A map image for JVM tests, which can't make a real one. */
@@ -82,6 +83,8 @@ class BumperRemote(
   override fun publicUrl(hub: HubLink): String = error("no hub")
 
   override fun currentMap(hub: HubLink, robot: String): String = error("no hub")
+
+  override fun alert(hub: HubLink, id: String): AlertSnapshot = error("no hub")
 
   override fun uploadRoomNames(
       hub: HubLink,

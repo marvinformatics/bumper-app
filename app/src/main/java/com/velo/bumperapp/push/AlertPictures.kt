@@ -31,7 +31,7 @@ class AlertPictures(
 
   fun of(hub: HubLink, id: String): AlertView? {
     val hubClient = client(hub)
-    val snapshot = HubJson.alert(hubClient.call { alert(id) })
+    val snapshot = hubClient.alert(id)
     val robot = snapshot.positions.robot ?: return null
     val mid = snapshot.map ?: return null
     val map =

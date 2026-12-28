@@ -277,4 +277,15 @@
     <string name="error_changed">A lista do robô mudou desde a leitura. Ela foi lida de novo.</string>
     <string name="error_throttled">Muitas tentativas de login erradas. Tente de novo em %1$d s.</string>
     <string name="error_token_unreadable">Não foi possível ler o pareamento com o hub agora. Feche e abra o app para tentar de novo.</string>
+    <string name="alert_dismiss">Fechar o alerta</string>
+    <string name="alert_legend_at">Anel vermelho: onde ele estava às %1$s. Ponto azul: onde ele está agora.</string>
+    <string name="alert_legend">Anel vermelho: onde ele estava. Ponto azul: onde ele está agora.</string>
+    <string name="alert_loading">Procurando onde ele estava…</string>
+    <string name="alert_no_position">O hub não tem a posição deste alerta.</string>
+    <string name="alert_out_of_reach">Sem acesso ao hub para mostrar onde ele estava.</string>
+    <string name="alert_other_map">Ele estava em outro mapa, então o anel não aparece aqui.</string>
+    <string name="alert_saved_picture">Onde ele estava quando veio o alerta</string>
+    <string name="alert_kept">Salve ou descarte as mudanças nas zonas proibidas e depois escolha %1$s para ver.</string>
+    <string name="alert_unknown">O hub não lista mais este robô.</string>
+    <string name="alert_from">%1$s · %2$s</string>
 </resources>

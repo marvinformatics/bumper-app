@@ -35,6 +35,8 @@ object Alerting {
     Notifier.show(context, message, robot)
     val alert = message.alert ?: return
     val link = hub() ?: return
-    pictures.within(link, alert, PICTURE_MILLIS)?.let { Notifier.show(context, message, robot, it) }
+    val view = pictures.within(link, alert, PICTURE_MILLIS) ?: return
+    Notifier.show(context, message, robot, view)
+    runCatching { AlertPictureCache(context).save(alert, view.image) }
   }
 }
