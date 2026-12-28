@@ -1,7 +1,9 @@
 package com.velo.bumperapp.ui
 
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.BumperException
 import com.velo.bumperapp.bumper.BumperException.Reason
@@ -27,6 +29,8 @@ import com.velo.bumperapp.model.Settings
 import com.velo.bumperapp.model.Status
 import com.velo.bumperapp.model.Suction
 import com.velo.bumperapp.model.Water
+import com.velo.bumperapp.push.AlertSnapshot
+import com.velo.bumperapp.push.AlertTap
 import com.velo.bumperapp.robot.CleaningRobot
 import com.velo.bumperapp.robot.Remote
 import com.velo.bumperapp.robot.ZonesFailure
@@ -66,6 +70,32 @@ sealed interface Message {
   data class ZonesNotSaved(@param:StringRes val text: Int) : Message
 }
 
+/** The tab a tap opens, once. */
+enum class AlertTab {
+  HOME,
+  MAP,
+}
+
+/** How much of a tapped alert's position the app found. */
+enum class AlertFound {
+  NONE,
+  LOADING,
+  SHOWN,
+  NO_POSITION,
+  OUT_OF_REACH,
+}
+
+/** A tapped notification on screen; [kept] while unsaved no-go zones keep its robot unselected. */
+data class AlertUi(
+    val tap: AlertTap,
+    val robotName: String?,
+    val found: AlertFound,
+    val opened: Int,
+    val spot: AlertSnapshot? = null,
+    val kept: Boolean = false,
+    val picture: ImageBitmap? = null,
+)
+
 /** A hub or server just connected to, not chosen until one of its robots is selected. */
 data class Candidate(val link: Link, val devices: List<Device>)
 
@@ -96,6 +126,8 @@ data class UiState(
     val phonesLoading: Boolean = false,
     val loginsUsed: Int = 0,
     val message: Message? = null,
+    val alert: AlertUi? = null,
+    val alertTab: AlertTab? = null,
 ) {
   val server: Server?
     get() = ((candidate?.link ?: link) as? Link.Bumper)?.server
@@ -117,6 +149,10 @@ interface SessionStore : LocalRoomNames {
   fun forgetRoomNames(mid: String)
 
   fun rememberRobots(devices: List<Device>) {}
+
+  fun robotName(id: String): String? = null
+
+  fun keptPicture(alert: String): Bitmap? = null
 }
 
 /**
@@ -131,6 +167,7 @@ class Session(
     private val render: suspend (RobotMap) -> MapUi?,
 ) {
   private var tokenUnreadable = false
+  private var taps = 0
   private val _state = MutableStateFlow(UiState(link = saved(), lanUrl = store.lanUrl))
   val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -164,12 +201,14 @@ class Session(
       if (did == null && link !is Link.Hub) return@launchSafely
       _state.update { it.copy(connecting = true) }
       val devices = listed(link)
-      val device = devices.find { it.did == did }
+      val alert = _state.value.alert
+      val wanted = alert?.tap?.robot?.let { id -> devices.find { it.did == id } }
+      val device = wanted ?: devices.find { it.did == did }
       _state.update { it.copy(link = link, devices = devices, connecting = false) }
       if (device == null) {
         _state.update { it.copy(editingConnection = true, candidate = Candidate(link, devices)) }
       } else {
-        select(device)
+        select(device, alert?.copy(robotName = wanted?.label ?: alert.robotName))
       }
       if (link is Link.Hub) uploadCurrentMapsRoomNames(link.hub, devices)
     }
@@ -260,7 +299,82 @@ class Session(
     it.copy(editingConnection = editing, candidate = null)
   }
 
-  fun select(device: Device) {
+  fun openAlert(tap: AlertTap) {
+    val current = _state.value
+    val device = tap.robot?.let { id -> current.devices.find { it.did == id } }
+    val unsaved = current.zonesSaving || current.zoneDraft?.changes?.isNotEmpty() == true
+    val switching = device != null && device.did != current.device?.did
+    val kept = switching && unsaved
+    val hub = (current.link as? Link.Hub)?.hub
+    val id = tap.alert
+    val alert =
+        AlertUi(
+            tap,
+            device?.label ?: tap.robot?.let(store::robotName),
+            if (id != null && hub != null) AlertFound.LOADING else AlertFound.NONE,
+            ++taps,
+            kept = kept,
+        )
+    if (switching && !kept) {
+      select(device, alert)
+    } else {
+      _state.update { it.copy(alert = alert, alertTab = tabFor(alert, it.device) ?: it.alertTab) }
+    }
+    if (id != null) loadPicture(id, alert.opened)
+    if (id != null && hub != null) readAlert(hub, id, alert)
+  }
+
+  private fun loadPicture(id: String, opened: Int) {
+    scope.launch {
+      val picture =
+          withContext(io) { runCatching { store.keptPicture(id) }.getOrNull() } ?: return@launch
+      _state.update { s ->
+        val shown = s.alert?.takeIf { it.opened == opened } ?: return@update s
+        s.copy(alert = shown.copy(picture = picture.asImageBitmap()))
+      }
+    }
+  }
+
+  fun dismissAlert() = _state.update { it.copy(alert = null) }
+
+  fun alertTabOpened() = _state.update { it.copy(alertTab = null) }
+
+  private fun tabFor(alert: AlertUi, device: Device?): AlertTab? =
+      when {
+        alert.kept || device == null || device.did != alert.tap.robot -> null
+        alert.tap.alert != null && device.can(Device.MAP) -> AlertTab.MAP
+        else -> AlertTab.HOME
+      }
+
+  private fun readAlert(hub: HubLink, id: String, alert: AlertUi) {
+    scope.launch {
+      val (found, spot) =
+          try {
+            val snapshot = withContext(io) { remote.alert(hub, id) }
+            if (snapshot.positions.robot == null || snapshot.robot != alert.tap.robot) {
+              AlertFound.NO_POSITION to null
+            } else {
+              AlertFound.SHOWN to snapshot
+            }
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: BumperException) {
+            val away = e.reason is Reason.Unreachable || e.reason is Reason.Throttled
+            (if (away) AlertFound.OUT_OF_REACH else AlertFound.NO_POSITION) to null
+          } catch (_: RuntimeException) {
+            AlertFound.NO_POSITION to null
+          }
+      _state.update { s ->
+        val shown = s.alert?.takeIf { it.opened == alert.opened } ?: return@update s
+        s.copy(alert = shown.copy(found = found, spot = spot))
+      }
+    }
+  }
+
+  fun select(device: Device) =
+      select(device, _state.value.alert?.takeIf { it.tap.robot == device.did }?.copy(kept = false))
+
+  private fun select(device: Device, alert: AlertUi?) {
     val current = _state.value
     val link = current.candidate?.link ?: current.link ?: return
     val devices = current.candidate?.devices ?: current.devices
@@ -283,6 +397,8 @@ class Session(
           device = device,
           lanUrl = it.lanUrl,
           message = it.message,
+          alert = alert,
+          alertTab = alert?.let { a -> tabFor(a, device) },
       )
     }
     restartPolling()

@@ -278,4 +278,15 @@
     <string name="error_changed">The robot\'s list changed since it was read. It was read again.</string>
     <string name="error_throttled">Too many failed logins. Try again in %1$d s.</string>
     <string name="error_token_unreadable">The pairing with the hub couldn\'t be read just now. Close and reopen the app to try again.</string>
+    <string name="alert_dismiss">Close the alert</string>
+    <string name="alert_legend_at">Red ring: where it was at %1$s. Blue dot: where it is now.</string>
+    <string name="alert_legend">Red ring: where it was. Blue dot: where it is now.</string>
+    <string name="alert_loading">Finding where it was…</string>
+    <string name="alert_no_position">The hub has no position for this alert.</string>
+    <string name="alert_out_of_reach">Can\'t reach the hub to show where it was.</string>
+    <string name="alert_other_map">It was on another map, so the ring isn\'t shown here.</string>
+    <string name="alert_saved_picture">Where it was when the alert came</string>
+    <string name="alert_kept">Save or discard the no-go zone changes, then pick %1$s to see it.</string>
+    <string name="alert_unknown">The hub no longer lists this robot.</string>
+    <string name="alert_from">%1$s · %2$s</string>
 </resources>

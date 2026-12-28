@@ -74,6 +74,30 @@ class AlertingTest {
   }
 
   @Test
+  fun givenAStuckRobotsPush_whenItsPictureIsShown_thenThePhoneKeepsItForTheApp() {
+    show(stuck(), FakeHub())
+
+    val kept = AlertPictureCache(app).load(stuck().alert!!)!!
+    val size = AlertPicture.SPAN_CELLS * AlertPicture.SCALE
+    assertThat(kept.width to kept.height).isEqualTo(size to size)
+  }
+
+  @Test
+  fun givenThePhoneUnpairedWhileThePictureIsFetched_whenItArrives_thenItIsNeitherShownNorKept() {
+    var asked = 0
+    Alerting.show(
+        app,
+        stuck(),
+        null,
+        { link.takeIf { asked++ == 0 } },
+        AlertPictures({ HubClient(it, FakeHub()) }, HashMap()),
+    )
+
+    assertThat(shown().picture()).isNull()
+    assertThat(AlertPictureCache(app).load(stuck().alert!!)).isNull()
+  }
+
+  @Test
   fun givenAnUnreachableRobotsPush_whenShown_thenThePictureSaysWhenTheRobotWasThere() {
     show(fixture("unreachable"), FakeHub(alertWith { it.replace(ROBOT_AT, "$KEY 1766315160") }))
 

@@ -1,6 +1,7 @@
 package com.velo.bumperapp.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -10,6 +11,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -42,13 +47,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velo.bumperapp.BumperApp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.Link
+import com.velo.bumperapp.push.AlertTap
 
 /** The single activity; hosts the Compose screens. */
 class MainActivity : ComponentActivity() {
@@ -58,7 +66,15 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     if (savedInstanceState == null) askToNotify()
+    AlertTap.launched(intent, savedInstanceState != null, AlertTap.secret(this))
+        ?.let(viewModel.session::openAlert)
     setContent { BumperTheme { App(viewModel.session) } }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    AlertTap.launched(intent, false, AlertTap.secret(this))?.let(viewModel.session::openAlert)
   }
 
   private fun askToNotify() {
@@ -73,6 +89,10 @@ class MainActivity : ComponentActivity() {
     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
   }
 }
+
+private val CARD_FRAME = 40.dp
+
+internal const val APP_CONTENT_TAG = "app-content"
 
 private enum class Tab(val icon: ImageVector, val label: Int) {
   HOME(Icons.Filled.Home, R.string.tab_home),
@@ -110,9 +130,17 @@ internal fun App(session: Session) {
   val tabs = Tab.entries.filter { it != Tab.MAP || device?.can(Device.MAP) == true }
   val shown = tab.takeIf { it in tabs } ?: Tab.HOME
   LaunchedEffect(device?.did) { if (device != null) tab = shown }
-  fun back() = AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME)
+  val alert = state.alert
+  LaunchedEffect(state.alertTab) {
+    val open = state.alertTab ?: return@LaunchedEffect
+    tab = if (open == AlertTab.MAP) Tab.MAP else Tab.HOME
+    session.alertTabOpened()
+  }
+  fun back() =
+      AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME, alert != null)
   BackHandler(enabled = back() != null) {
     when (back() ?: return@BackHandler) {
+      AppBack.CLOSE_ALERT -> session.dismissAlert()
       AppBack.CANCEL_EDIT -> session.editConnection(false)
       AppBack.HOME -> tab = Tab.HOME
     }
@@ -165,15 +193,26 @@ internal fun App(session: Session) {
         }
       },
   ) { padding ->
-    val modifier = Modifier.padding(padding)
-    if (device == null || state.editingConnection) {
-      ConnectionScreen(state, session, modifier)
-    } else {
-      key(device.did) {
-        when (shown) {
-          Tab.HOME -> HomeScreen(state, session, modifier)
-          Tab.MAP -> MapScreen(state, session, modifier)
-          Tab.SETTINGS -> SettingsScreen(state, session, modifier)
+    BoxWithConstraints(Modifier.padding(padding).fillMaxSize().testTag(APP_CONTENT_TAG)) {
+      val wide = maxWidth > maxHeight
+      val liveMap = state.map != null && device != null && !state.editingConnection
+      val cap = maxHeight * if (wide && liveMap) ALERT_CARD_SHARE_BESIDE_MAP else ALERT_CARD_SHARE
+      Column(Modifier.fillMaxSize()) {
+        val beside = (cap - CARD_FRAME).takeIf { wide }
+        alert?.let {
+          AlertCard(it, state, session::dismissAlert, Modifier.heightIn(max = cap), beside)
+        }
+        val modifier = Modifier.weight(1f)
+        if (device == null || state.editingConnection) {
+          ConnectionScreen(state, session, modifier)
+        } else {
+          key(device.did) {
+            when (shown) {
+              Tab.HOME -> HomeScreen(state, session, modifier)
+              Tab.MAP -> MapScreen(state, session, modifier)
+              Tab.SETTINGS -> SettingsScreen(state, session, modifier)
+            }
+          }
         }
       }
     }
