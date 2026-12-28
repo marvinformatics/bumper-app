@@ -6,6 +6,7 @@ sources:
   - owner dialog 2026-12-28 "Publicar agora (Recommended)"
   - owner 2026-12-28 "Pode liberar"
   - https://github.com/marvinformatics/bumper-app/pull/46
+  - https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.6
 ---
 
 # Pre-release v0.1.0-rc.6, where tapping an alert opens the robot's map
@@ -37,4 +38,9 @@ Nothing.
 
 ## Applied
 
-Being published; not yet confirmed ([master plan](../plan/master-plan.md)).
+Published 2026-12-28 on the owner's word as the
+[pre-release `v0.1.0-rc.6`](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.6)
+from `b1c28b5`, versionCode 10006. The APK's checksum, version and signing
+certificate were checked, and an Obtainium-style check finds it. The OK is
+used. Not yet confirmed: the owner installing it and tapping an alert
+([master plan](../plan/master-plan.md)).
