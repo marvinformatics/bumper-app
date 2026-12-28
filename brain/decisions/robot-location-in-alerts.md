@@ -223,9 +223,15 @@ its readings when it starts a new clean after a sleep.
 follow-up with the review's non-blocking findings, was approved and merged
 as `c0e1d9e`, deployed to the hub 2026-12-27, with the running code checked
 against the commit. [#45](https://github.com/marvinformatics/bumper-app/pull/45),
-more follow-ups for a held sleep (figures when no clean time was read
-before the sleep, and a higher clean time counting as a resume), is open
-and in review, not merged.
+more follow-ups for a held sleep, was approved and merged as `b3fecc4`,
+deployed to the hub 2026-12-28 and checked against the commit. The rule
+now: after a held sleep, a higher clean time counts as a resume only while
+the robot is cleaning, going home or docked, never asleep or idle. A rule
+that kept the higher figures on readings with the task off was tried and
+dropped: it could silence the "finished" of an ordinary clean after a
+missed poll, only to guard against a zero reading on the dock that nobody
+has seen. Accepted as is: a robot resumed unseen, then going home, then
+docked with zero readings reports zeros.
 
 Built from the owner's order for an error notification with a map, all
 merged by the normal rule:
