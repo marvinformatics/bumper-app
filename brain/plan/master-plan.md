@@ -101,9 +101,10 @@ only API, installed on the phone through Obtainium
 1. The owner installs rc.6, published 2026-12-28, through Obtainium and
    taps an alert to see the robot's map
    ([decision](../decisions/rc6-alert-tap.md)).
-2. #47, open and in review: a paired phone that cannot reach the hub keeps
-   its robot and offers a retry instead of the pairing form; a later
-   release, on the owner's word; then the Map screen's own landscape layout
+2. The owner's word on rc.7 with #47, merged as `61f3b46`: a paired phone
+   that cannot reach its hub keeps the pairing, shows its robot's name and
+   retries by itself; then #47's small review follow-ups and the Map
+   screen's own landscape layout
    ([decision](../decisions/alert-tap-opens-robot.md)).
 3. The owner sees the ROIDMI map in the app's Map tab: #36 is merged and on
    the hub; so far the owner has seen it only in an alert picture

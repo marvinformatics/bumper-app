@@ -52,8 +52,19 @@ manager decision and not an owner order:
 - Kept pictures are deleted on unpairing.
 
 Next, a manager call:
-[#47](https://github.com/marvinformatics/bumper-app/pull/47), open and in
-review: a paired phone that cannot reach the hub keeps its robot and offers
-a retry instead of the pairing form; it needs a later release. A follow-up
-is noted: the Map screen needs its own landscape layout
+[#47](https://github.com/marvinformatics/bumper-app/pull/47): a paired
+phone that cannot reach its hub keeps the pairing, shows its robot's name
+and retries by itself, instead of the pairing form. Approved after two
+review rounds and merged as `61f3b46`. It needs a release, rc.7; the owner
+is being asked, not decided.
+
+Small follow-ups from its review:
+
+- After pairing a new hub, Cancel can bring back the old hub's robot until
+  a robot is picked; `main` already did this before #47.
+- The usage page should say that a network change also retries in the
+  background.
+- A new pairing does not reset the retry delay.
+
+Also noted: the Map screen needs its own landscape layout
 ([master plan](../plan/master-plan.md)).

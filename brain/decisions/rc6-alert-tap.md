@@ -29,7 +29,7 @@ map with its location ([decision](alert-tap-opens-robot.md)).
 
 - `v0.1.0-rc.6` ships from `b1c28b5`, with
   [#46](https://github.com/marvinformatics/bumper-app/pull/46).
-- The OK covers this release only. The out-of-reach screen (#47) needs a
+- The OK covers this release only. The out-of-reach screen (#47, merged) needs a
   later release, on the owner's word.
 
 ## Replaced
