@@ -42,6 +42,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Pre-release v0.1.0-rc.4 with the robot switch and the App section in Settings](decisions/rc4-robot-switch.md)
 - [Pre-release v0.1.0-rc.5 with the silent-robot alert and ROIDMI fault names](decisions/rc5-silent-robot.md)
 - [Pre-release v0.1.0-rc.6, where tapping an alert opens the robot's map](decisions/rc6-alert-tap.md)
+- [Pre-release v0.1.0-rc.7, where a phone that cannot reach its hub keeps its robot](decisions/rc7-hub-out-of-reach.md)
 
 ### Testing
 

@@ -55,8 +55,8 @@ Next, a manager call:
 [#47](https://github.com/marvinformatics/bumper-app/pull/47): a paired
 phone that cannot reach its hub keeps the pairing, shows its robot's name
 and retries by itself, instead of the pairing form. Approved after two
-review rounds and merged as `61f3b46`. It needs a release, rc.7; the owner
-is being asked, not decided.
+review rounds and merged as `61f3b46`. It ships in
+[rc.7](rc7-hub-out-of-reach.md), approved by the owner 2026-12-28.
 
 Small follow-ups from its review:
 
