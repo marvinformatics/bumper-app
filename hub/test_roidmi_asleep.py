@@ -470,6 +470,16 @@ class AsleepTest(unittest.TestCase):
 
         self.assertEqual([kind for kind, _ in self.pushed()], ["finished"])
 
+    def test_given_a_robot_asleep_after_a_pause_when_it_wakes_paused_with_a_higher_time_then_its_finished_reports_it(self):
+        self.asleep_after_a_pause()
+
+        self.feed(reading(roidmi.PAUSED, 0, area=20, seconds=1500), DOCKED)
+
+        self.assertEqual(
+            [(m["message"]["data"]["type"], m["message"]["data"]["area_m2"], m["message"]["data"]["seconds"]) for m in self.sent],
+            [("finished", "20", "1500")],
+        )
+
 
 ASLEEP_UNTIMED = reading(roidmi.SLEEPING, 0)
 
