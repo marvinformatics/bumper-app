@@ -437,6 +437,51 @@ class AsleepTest(unittest.TestCase):
 
         self.assertEqual((asleep, [(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]]), ([], [("21", "1560")]))
 
+    def test_given_a_pause_last_read_before_its_final_seconds_when_the_robot_sleeps_and_wakes_idle_then_no_finished(self):
+        self.feed(CLEANING, reading(roidmi.PAUSED, 1, area=9, seconds=690))
+
+        self.feed(ASLEEP, minutes=10)
+        self.feed(reading(roidmi.IDLE, 0, area=9, seconds=696))
+
+        self.assertEqual(self.pushed(), [])
+
+    def test_given_a_robot_that_resumed_and_paused_again_unseen_when_it_sleeps_and_wakes_idle_then_no_finished(self):
+        self.asleep_after_a_pause()
+
+        self.feed(reading(roidmi.SLEEPING, 0, area=20, seconds=1500), minutes=30)
+        self.feed(reading(roidmi.IDLE, 0, area=20, seconds=1500))
+
+        self.assertEqual(self.pushed(), [])
+
+    def test_given_a_pause_last_read_before_its_final_seconds_when_asleep_for_an_hour_then_the_sleep_is_logged_once(self):
+        self.feed(CLEANING, reading(roidmi.PAUSED, 1, area=9, seconds=690))
+
+        with self.assertLogs("hub.roidmi", "INFO") as logs:
+            self.feed(*[ASLEEP] * 240)
+
+        self.assertEqual([sum("fell asleep paused" in line for line in logs.output), sum("resumed after its sleep" in line for line in logs.output)], [1, 0])
+
+    def test_given_a_robot_that_resumed_unseen_and_went_home_when_the_dock_reads_no_area_and_no_time_then_finished_keeps_the_home_figures(self):
+        self.asleep_after_a_pause()
+
+        self.feed(reading(roidmi.RETURNING, 0, area=20, seconds=1500), reading(roidmi.CHARGING, 0, area=0, seconds=0))
+
+        self.assertEqual([(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]], [("20", "1500")])
+
+    def test_given_a_clean_whose_time_reads_lower_with_the_task_on_when_it_docks_then_finished_has_the_later_figures(self):
+        self.feed(reading(roidmi.CLEANING, 1, area=20, seconds=900), reading(roidmi.CLEANING, 1, area=4, seconds=300))
+
+        self.feed(reading(roidmi.RETURNING, 0), DOCKED)
+
+        self.assertEqual([(d["area_m2"], d["seconds"]) for d in [m["message"]["data"] for m in self.sent]], [("4", "300")])
+
+    def test_given_an_area_but_no_clean_time_before_the_sleep_when_the_dock_reads_zeros_then_finished_keeps_the_area(self):
+        self.feed(reading(roidmi.CLEANING, 1, area=9), reading(roidmi.PAUSED, 1, area=9), ASLEEP_UNTIMED)
+
+        self.feed(reading(roidmi.CHARGING, 0, area=0, seconds=0))
+
+        self.assertEqual(self.sent[0]["message"]["data"]["area_m2"], "9")
+
 
 ASLEEP_UNTIMED = reading(roidmi.SLEEPING, 0)
 

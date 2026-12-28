@@ -707,7 +707,7 @@ class Watch:
         with self._lock:
             job = self._state["job"]
             slept = job.get("slept") if job else None
-            if slept and (task or self._restarted(reading.get("seconds"), slept["seconds"])):
+            if slept and (task or state in PAUSE_ENDS and self._restarted(reading.get("seconds"), slept["seconds"])):
                 messages += self._woke(job, slept["seconds"], reading.get("seconds"), now)
                 job = self._state["job"]
             if job is None and task:
@@ -734,8 +734,8 @@ class Watch:
                 job.setdefault("tries", {})
                 job.setdefault("armed", [])
             if job and not held and (not job.get("slept") or not _number(job["slept"]["seconds"]) or self._restarted(reading.get("seconds"), job["slept"]["seconds"])):
-                job["area"] = reading.get("area") if reading.get("area") is not None else job["area"]
-                job["seconds"] = reading.get("seconds") if reading.get("seconds") is not None else job["seconds"]
+                job["area"] = self._figure(job["area"], reading.get("area"), task)
+                job["seconds"] = self._figure(job["seconds"], reading.get("seconds"), task)
             if error and job and error not in job["errors"]:
                 job["errors"].append(error)
                 messages.append(self._error(job["key"], error, reading, now))
@@ -775,6 +775,12 @@ class Watch:
     @staticmethod
     def _restarted(before, seconds):
         return _number(before) and _number(seconds) and seconds < before
+
+    @staticmethod
+    def _figure(kept, read, task):
+        if read is None or not task and _number(kept) and _number(read) and read < kept:
+            return kept
+        return read
 
     @staticmethod
     def _asleep(job, state):
