@@ -5,6 +5,7 @@ updated: 2026-12-28
 sources:
   - owner 2026-12-28 "Eu recebi uma notificação de erro e está com o map. Ótimo. Mas quando cliquei abre o app e não aparece nada. Especialmente o não com a localização seria ótimo"
   - https://github.com/marvinformatics/bumper-app/pull/46
+  - https://github.com/marvinformatics/bumper-app/pull/47
 ---
 
 # Tapping an alert opens the robot, its error and the map with its location
@@ -38,8 +39,10 @@ Nothing.
 ## Applied
 
 [#46](https://github.com/marvinformatics/bumper-app/pull/46), tapping an
-alert opens that robot's map, is open; its review requested changes, being
-fixed. Its design, a manager decision and not an owner order:
+alert opens that robot's map, was approved after three review rounds, with
+the emulator, and merged as `b1c28b5`. It ships in
+[rc.6](rc6-alert-tap.md), approved by the owner 2026-12-28. Its design, a
+manager decision and not an owner order:
 
 - The alert's position is a red ring on the live map, next to the robot's
   live blue dot, with a card for the robot, the error and the time.
@@ -48,6 +51,9 @@ fixed. Its design, a manager decision and not an owner order:
 - Only the app's own notifications may open a card.
 - Kept pictures are deleted on unpairing.
 
-Planned next, a manager call in a separate PR after #46: a paired phone
-that cannot reach the hub does not show the pairing form; it keeps the
-saved robot and says the hub is out of reach ([master plan](../plan/master-plan.md)).
+Next, a manager call:
+[#47](https://github.com/marvinformatics/bumper-app/pull/47), open and in
+review: a paired phone that cannot reach the hub keeps its robot and offers
+a retry instead of the pairing form; it needs a later release. A follow-up
+is noted: the Map screen needs its own landscape layout
+([master plan](../plan/master-plan.md)).

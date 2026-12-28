@@ -41,6 +41,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [The next pre-release, v0.1.0-rc.3, waits to bundle the no-go editor with the ROIDMI work](decisions/rc3-with-roidmi.md)
 - [Pre-release v0.1.0-rc.4 with the robot switch and the App section in Settings](decisions/rc4-robot-switch.md)
 - [Pre-release v0.1.0-rc.5 with the silent-robot alert and ROIDMI fault names](decisions/rc5-silent-robot.md)
+- [Pre-release v0.1.0-rc.6, where tapping an alert opens the robot's map](decisions/rc6-alert-tap.md)
 
 ### Testing
 
