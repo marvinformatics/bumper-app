@@ -1,7 +1,7 @@
 ---
 type: decision
 title: Every attention push shows on the map where the robot is, then a live trail for the T9
-updated: 2026-12-27
+updated: 2026-12-28
 sources:
   - owner 2026-12-23 "vc consgue acompanhar onde o robo estah no mapa durante a navegacao?"
   - owner dialog 2026-12-23 "Sim, adicionar, mas o mais importante, eh quando houver qualquer notificacao de robo preso ou qualquer coisa q eu precise interferir, que a notificacao inclua a imagem de onde estah o robo, pra ficar facil de encontrar"
@@ -25,6 +25,8 @@ sources:
   - https://github.com/marvinformatics/bumper-app/pull/42
   - https://github.com/marvinformatics/bumper-app/pull/43
   - https://github.com/marvinformatics/bumper-app/pull/44
+  - https://github.com/marvinformatics/bumper-app/pull/45
+  - owner 2026-12-28 "Eu recebi uma notificação de erro e está com o map. Ótimo."
 ---
 
 # Every attention push shows on the map where the robot is, then a live trail for the T9
@@ -218,8 +220,12 @@ dock, it went from asleep to idle for about 11 seconds, then to charging,
 and #43 holds the job open through that. Not confirmed on the real robot:
 its readings when it starts a new clean after a sleep.
 [#44](https://github.com/marvinformatics/bumper-app/pull/44), the small
-follow-up with the review's non-blocking findings, is open, not reviewed
-yet.
+follow-up with the review's non-blocking findings, was approved and merged
+as `c0e1d9e`, deployed to the hub 2026-12-27, with the running code checked
+against the commit. [#45](https://github.com/marvinformatics/bumper-app/pull/45),
+more follow-ups for a held sleep (figures when no clean time was read
+before the sleep, and a higher clean time counting as a resume), is open
+and in review, not merged.
 
 Built from the owner's order for an error notification with a map, all
 merged by the normal rule:
@@ -250,5 +256,9 @@ whether it may run the tests for the silent-robot push on the owner's
 machine: "Sim, sem apagar nada (Recommended)". The working rule for this
 task: test runs write to new folders and use no delete command.
 
-Not confirmed yet: the owner seeing the ROIDMI map in the app, and a real
-ROIDMI error push with the picture on the phone.
+A real ROIDMI error push with its picture reached the owner's phone,
+confirmed by the owner (2026-12-27 or 2026-12-28): "Eu recebi uma
+notificação de erro e está com o map. Ótimo." Tapping it opened the app on
+its home tab with nothing about the alert; the owner wants the tap to open
+the robot, its error and the map with its location
+([decision](alert-tap-opens-robot.md)).

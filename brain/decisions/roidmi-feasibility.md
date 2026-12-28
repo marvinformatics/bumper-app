@@ -558,8 +558,10 @@ without its normal shutdown, so it reloaded its last saved map, the good
 one; no file on the robot was written, and its state before the restart is
 backed up privately. Checked after: the robot has the good map again, the
 hub reads it with its rooms, the position script restarted by itself, and
-no push was sent. Not confirmed: that the robot finds itself on this map at
-its next clean. The cause of the failure is still unknown, so it may
+no push was sent. Its next whole-home clean, on 2026-12-28, ran without
+the lost-position error, and the hub saw no map change; it stopped on a
+main-brush fault, so a full clean on the restored map is not yet
+confirmed. The cause of the earlier failure is still unknown, so it may
 happen again.
 
 The robot's uploader used to try once with no retry, so an upload could be

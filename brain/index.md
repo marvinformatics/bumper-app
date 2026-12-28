@@ -20,6 +20,7 @@ How the brain works: [AGENTS.md](AGENTS.md).
 - [Four gaps from the original app join the plan](decisions/original-app-gaps.md)
 - [A no-go zone editor in the app, started ahead of the other original-app gaps](decisions/no-go-editor.md)
 - [Every attention push shows on the map where the robot is, then a live trail for the T9](decisions/robot-location-in-alerts.md)
+- [Tapping an alert opens the robot, its error and the map with its location](decisions/alert-tap-opens-robot.md)
 - [A quick switch between robots in the app](decisions/robot-switch.md)
 - [The ROIDMI EVE joins the app through the hub, then is cut off the internet](decisions/roidmi-feasibility.md)
 - [One hub service is the app's only API and the only service reachable from the internet](decisions/single-gateway.md)
