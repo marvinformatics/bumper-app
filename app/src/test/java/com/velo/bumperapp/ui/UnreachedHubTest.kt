@@ -349,9 +349,11 @@ class UnreachedHubTest : AppTest() {
     }
 
     assertShown(R.string.connection_robots)
-    assertGone(R.string.cancel)
     assertGone(R.string.unreached_hub)
     assertThat(paired.hub).isNotEqualTo(pairing)
+    text(R.string.cancel).performClick()
+    assertShown(R.string.connection_robots)
+    assertGone(R.string.unreached_hub)
   }
 
   @Test
@@ -366,7 +368,9 @@ class UnreachedHubTest : AppTest() {
     assertShown(R.string.connection_robots)
     assertShown("Robot 1")
     assertGone(R.string.unreached_hub)
-    assertGone(R.string.cancel)
+    text(R.string.cancel).performClick()
+    assertShown(R.string.connection_robots)
+    assertGone(R.string.home_clean_all)
   }
 
   @Test

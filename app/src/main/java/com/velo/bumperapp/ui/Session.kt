@@ -134,7 +134,7 @@ data class UiState(
     val unreached: Unreached? = null,
 ) {
   val configured: Boolean
-    get() = device != null || unreached != null
+    get() = device != null || unreached != null || editingConnection
 
   val server: Server?
     get() = ((candidate?.link ?: link) as? Link.Bumper)?.server
@@ -346,9 +346,26 @@ class Session(
     store.server = null
     store.deviceId = null
     val link = Link.Hub(hub)
-    _state.update { it.copy(link = link, lanUrl = login.url, unreached = null) }
+    robotJob?.cancel()
+    robotJob = null
+    poller = null
+    robot = null
+    retryWait?.cancel()
+    retries = 0
+    _state.update {
+      UiState(
+          link = link,
+          editingConnection = it.editingConnection,
+          connecting = true,
+          lanUrl = login.url,
+          loginsUsed = it.loginsUsed,
+          message = it.message,
+      )
+    }
     val devices = listed(link)
-    _state.update { it.copy(candidate = Candidate(link, devices), connecting = false) }
+    _state.update {
+      it.copy(devices = devices, candidate = Candidate(link, devices), connecting = false)
+    }
     uploadCurrentMapsRoomNames(hub, devices)
   }
 
