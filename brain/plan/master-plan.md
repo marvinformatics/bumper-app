@@ -102,8 +102,9 @@ only API, installed on the phone through Obtainium
 1. The owner installs rc.7, published 2026-12-28, through Obtainium, taps
    an alert to see the robot's map, and sees the out-of-reach screen away
    from home ([decision](../decisions/rc7-hub-out-of-reach.md)).
-2. #47's small review follow-ups and the Map screen's own landscape layout
-   ([alerts](../decisions/alert-tap-opens-robot.md)).
+2. The Map screen's own landscape layout; #48, #47's review follow-ups,
+   is merged as `e4623ee` and waits for the next release, on the owner's
+   word, no hurry ([alerts](../decisions/alert-tap-opens-robot.md)).
 3. The owner sees the ROIDMI map in the app's Map tab: #36 is merged and on
    the hub; so far the owner has seen it only in an alert picture
    ([alerts](../decisions/robot-location-in-alerts.md)).

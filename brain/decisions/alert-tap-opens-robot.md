@@ -6,6 +6,7 @@ sources:
   - owner 2026-12-28 "Eu recebi uma notificação de erro e está com o map. Ótimo. Mas quando cliquei abre o app e não aparece nada. Especialmente o não com a localização seria ótimo"
   - https://github.com/marvinformatics/bumper-app/pull/46
   - https://github.com/marvinformatics/bumper-app/pull/47
+  - https://github.com/marvinformatics/bumper-app/pull/48
 ---
 
 # Tapping an alert opens the robot, its error and the map with its location
@@ -58,13 +59,12 @@ and retries by itself, instead of the pairing form. Approved after two
 review rounds and merged as `61f3b46`. It ships in
 [rc.7](rc7-hub-out-of-reach.md), approved by the owner 2026-12-28.
 
-Small follow-ups from its review:
+[#48](https://github.com/marvinformatics/bumper-app/pull/48) closes #47's
+review follow-ups: after pairing a new hub nothing of the old one comes
+back, and Cancel or Back lead to the new hub's robot list; the usage page
+describes the retries; plus a hub test, with no hub code change. Approved
+and merged as `e4623ee`. It is not in rc.7 and goes in the next release, on
+the owner's word, with no hurry.
 
-- After pairing a new hub, Cancel can bring back the old hub's robot until
-  a robot is picked; `main` already did this before #47.
-- The usage page should say that a network change also retries in the
-  background.
-- A new pairing does not reset the retry delay.
-
-Also noted: the Map screen needs its own landscape layout
+Remaining app follow-up: the Map screen needs its own landscape layout
 ([master plan](../plan/master-plan.md)).
