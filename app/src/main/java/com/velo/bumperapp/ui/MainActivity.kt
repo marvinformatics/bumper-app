@@ -121,7 +121,9 @@ internal fun App(session: Session) {
     val connectivity = context.getSystemService(ConnectivityManager::class.java)
     val back =
         object : ConnectivityManager.NetworkCallback() {
-          override fun onAvailable(network: Network) = session.retry()
+          override fun onAvailable(network: Network) = session.networkChanged(network)
+
+          override fun onLost(network: Network) = session.networkChanged(null)
         }
     connectivity.registerDefaultNetworkCallback(back, Handler(Looper.getMainLooper()))
     onDispose { connectivity.unregisterNetworkCallback(back) }
@@ -176,7 +178,7 @@ internal fun App(session: Session) {
               } else {
                 Text(
                     device?.label
-                        ?: state.unreached?.robot
+                        ?: state.unreached?.let { it.robot ?: stringResource(R.string.app_name) }
                         ?: stringResource(
                             if (state.link is Link.Bumper) R.string.connection_title
                             else R.string.pairing_title

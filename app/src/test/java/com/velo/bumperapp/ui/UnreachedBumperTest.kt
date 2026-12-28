@@ -22,6 +22,8 @@ class UnreachedBumperTest : AppTest() {
 
   @Volatile private var failure: Reason? = null
 
+  @Volatile private var held: IdlingDispatcher.Gate? = null
+
   private val server = Server("http://bumper.test")
 
   private val saved = MemoryStore(server, FakeBumper.DEVICE.did)
@@ -30,7 +32,10 @@ class UnreachedBumperTest : AppTest() {
 
   override fun remote(store: MemoryStore): Remote =
       BumperRemote(
-          { failure?.let { throw BumperException(it) } ?: listOf(FakeBumper.DEVICE) },
+          {
+            held?.pass(60_000)
+            failure?.let { throw BumperException(it) } ?: listOf(FakeBumper.DEVICE)
+          },
           store,
       ) { server, device ->
         Robot(robot.client(server), device, io = work, compute = work)
@@ -94,5 +99,30 @@ class UnreachedBumperTest : AppTest() {
 
     assertShown(R.string.connection_url)
     assertGone(R.string.unreached_server)
+  }
+
+  @Test
+  fun givenTheServerOutOfReachAtStart_whenItRejectsTheLoginOnRetry_thenTheBumperFormShows() {
+    failure = Reason.Unreachable("timeout")
+    coldStart()
+    failure = Reason.Unauthorized
+
+    text(R.string.retry).performClick()
+
+    assertShown(R.string.connection_url)
+    assertGone(R.string.unreached_server)
+  }
+
+  @Test
+  fun givenAServerThatHasNotAnsweredYet_whenTheAppOpens_thenItSaysConnectingWithoutTheForm() {
+    held = work.Gate()
+
+    coldStart()
+
+    assertShown("Some Robot")
+    assertShown(R.string.unreached_connecting_server)
+    assertGone(R.string.connection_url)
+    held!!.open()
+    assertShown(R.string.home_clean_all)
   }
 }

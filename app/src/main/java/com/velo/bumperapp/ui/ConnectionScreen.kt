@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
+import com.velo.bumperapp.bumper.BumperException.Reason
 import com.velo.bumperapp.hub.HubUrls
 import com.velo.bumperapp.model.LanLogin
 import com.velo.bumperapp.model.Link
@@ -94,29 +95,44 @@ fun UnreachedScreen(state: UiState, unreached: Unreached, session: Session, modi
       modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
+    val reason = unreached.reason
     Text(
-        stringResource(if (hub) R.string.unreached_hub else R.string.unreached_server),
+        stringResource(
+            when {
+              reason == null && hub -> R.string.unreached_connecting_hub
+              reason == null -> R.string.unreached_connecting_server
+              hub -> R.string.unreached_hub
+              else -> R.string.unreached_server
+            }
+        ),
         style = MaterialTheme.typography.titleLarge,
     )
-    Text(
-        stringResource(if (hub) R.string.unreached_hub_detail else R.string.unreached_server_detail)
-    )
-    Text(
-        Labels.of(context, unreached.reason),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (reason != null) {
+      Text(
+          stringResource(
+              if (hub) R.string.unreached_hub_detail else R.string.unreached_server_detail
+          )
+      )
+      Text(
+          if (reason is Reason.Unreachable) stringResource(R.string.unreached_no_answer)
+          else Labels.of(context, reason),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-      Button(enabled = !state.connecting, onClick = session::retry) {
-        Text(stringResource(R.string.retry))
+      if (reason != null) {
+        Button(enabled = !unreached.trying, onClick = session::retry) {
+          Text(stringResource(R.string.retry))
+        }
       }
       TextButton(onClick = { session.editConnection(true) }) {
         Text(stringResource(R.string.unreached_change))
       }
-      if (state.connecting) CircularProgressIndicator()
+      if (unreached.trying) CircularProgressIndicator()
     }
   }
 }

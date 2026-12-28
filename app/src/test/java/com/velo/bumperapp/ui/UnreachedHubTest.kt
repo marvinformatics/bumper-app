@@ -1,6 +1,7 @@
 package com.velo.bumperapp.ui
 
 import android.net.ConnectivityManager
+import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -18,6 +19,8 @@ import com.velo.bumperapp.push.AlertTap
 import com.velo.bumperapp.robot.Network
 import com.velo.bumperapp.robot.Remote
 import java.io.IOException
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
@@ -31,12 +34,25 @@ class UnreachedHubTest : AppTest() {
 
   @Volatile private var answer: Answer? = null
 
+  @Volatile private var held: IdlingDispatcher.Gate? = null
+
+  private val tries = AtomicInteger()
+
+  private val listings = AtomicInteger()
+
   private val hub = FakeHub {
-    if (away) throw IOException("no route to hub")
+    if (it == "GET /api/v1/hub") held?.pass(60_000)
+    if (it == "GET /api/v1/hub") tries.incrementAndGet()
+    if (it == "GET /api/v1/robots") listings.incrementAndGet()
+    if (away) throw IOException("connect to hub.example.test/192.0.2.7 failed")
     answer?.let {
       return@FakeHub it
     }
-    if (it == "GET /api/v1/robots") Answer(200, FakeHub.robots("map")) else null
+    when (it) {
+      "GET /api/v1/robots" -> Answer(200, FakeHub.robots("map"))
+      "GET /api/v1/alerts/alert-1" -> Answer(200, FakeHub.example("api", "alert"))
+      else -> null
+    }
   }
 
   private val pairing = HubLink("https://hub.example.test", "token")
@@ -58,14 +74,32 @@ class UnreachedHubTest : AppTest() {
     }
     session = cold
     settle()
+    tries.set(0)
   }
 
   private fun shown() = session.state.value
 
-  private fun assertGone(id: Int) {
+  private fun elapse(seconds: Long) {
+    compose.runOnUiThread { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds)) }
     settle()
-    assertThat(compose.onAllNodes(hasText(activity.getString(id))).fetchSemanticsNodes())
-        .withFailMessage("\"%s\" still shown", activity.getString(id))
+  }
+
+  private fun networkIs(id: Int) {
+    compose.runOnUiThread {
+      val connectivity = activity.getSystemService(ConnectivityManager::class.java)
+      shadowOf(connectivity).networkCallbacks.forEach {
+        it.onAvailable(ShadowNetwork.newInstance(id))
+      }
+    }
+    settle()
+  }
+
+  private fun assertGone(id: Int) = assertGone(activity.getString(id))
+
+  private fun assertGone(text: String) {
+    settle()
+    assertThat(compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes())
+        .withFailMessage("\"%s\" still shown", text)
         .isEmpty()
   }
 
@@ -83,12 +117,95 @@ class UnreachedHubTest : AppTest() {
     assertShown("Robot 1")
     assertShown(R.string.unreached_hub)
     assertShown(R.string.unreached_hub_detail)
-    assertShown(activity.getString(R.string.error_unreachable, "no route to hub"))
+    assertShown(R.string.unreached_no_answer)
+    assertGone("192.0.2.7")
     text(R.string.retry).assertIsDisplayed()
     text(R.string.unreached_change).assertIsDisplayed()
     assertGone(R.string.pairing_url)
     assertGone(R.string.pairing_title)
     assertStillPaired()
+  }
+
+  @Test
+  fun givenTheHubOutOfReach_whenTheAppStarts_thenItGivesUpAfterTheFirstCall() {
+    away = true
+    listings.set(0)
+
+    coldStart()
+
+    assertShown(R.string.unreached_hub)
+    assertThat(listings.get()).isZero()
+  }
+
+  @Test
+  fun givenAHubThatHasNotAnsweredYet_whenTheAppOpens_thenItSaysConnectingAndNeverShowsTheForm() {
+    held = work.Gate()
+    val cold = newSession()
+    newActivity()
+    activity.setContent { App(cold) }
+    session = cold
+
+    assertShown(R.string.unreached_connecting_hub)
+    assertShown("Robot 1")
+    assertGone(R.string.pairing_url)
+    compose.runOnUiThread { cold.start() }
+    assertShown(R.string.unreached_connecting_hub)
+    assertGone(R.string.pairing_url)
+    assertGone(R.string.retry)
+    text(R.string.unreached_change).assertIsDisplayed()
+
+    held!!.open()
+
+    assertShown(R.string.home_clean_all)
+  }
+
+  @Test
+  fun givenAHubThatHasNotAnsweredYet_whenItRejectsTheToken_thenThePairingFormShows() {
+    held = work.Gate()
+    answer = Answer(401, """{"error":"unauthorized"}""")
+    coldStart()
+    assertGone(R.string.pairing_url)
+
+    held!!.open()
+
+    assertShown(R.string.pairing_url)
+    assertGone(R.string.unreached_connecting_hub)
+    assertThat(paired.hub).isNull()
+  }
+
+  @Test
+  fun givenTheFormOpenedWhileConnecting_whenTheHubAnswers_thenTheFormStaysAndCancelShowsTheRobot() {
+    held = work.Gate()
+    paired.lanUrl = "https://hub.example.test:30843"
+    coldStart()
+    text(R.string.unreached_change).performClick()
+    assertShown(R.string.pairing_url)
+    text(R.string.pairing_pair).assertIsDisplayed()
+
+    held!!.open()
+
+    assertShown(R.string.pairing_url)
+    text(R.string.cancel).performClick()
+    assertShown(R.string.home_clean_all)
+  }
+
+  @Test
+  fun givenANewPairingWhileTheOldHubHangs_whenTheOldHubAnswers_thenTheNewPairingStays() {
+    held = work.Gate()
+    coldStart()
+    text(R.string.unreached_change).performClick()
+    compose.runOnUiThread {
+      session.pair(LanLogin("https://lan.example.test:30843", "owner", "secret"), "Phone")
+    }
+    assertShown(R.string.connection_robots)
+    val fresh = paired.hub
+
+    held!!.open()
+
+    assertShown(R.string.connection_robots)
+    assertThat(fresh).isNotEqualTo(pairing)
+    assertThat(paired.hub).isEqualTo(fresh)
+    assertThat(shown().device).isNull()
   }
 
   @Test
@@ -113,33 +230,69 @@ class UnreachedHubTest : AppTest() {
 
     assertShown(R.string.unreached_hub)
     assertGone(R.string.pairing_url)
-    assertThat(shown().connecting).isFalse()
+    assertThat(tries.get()).isEqualTo(1)
+    text(R.string.retry).assertIsDisplayed()
     assertStillPaired()
   }
 
   @Test
-  fun givenTheHubOutOfReachAtStart_whenTheAppComesBackToTheForeground_thenItReconnects() {
+  fun givenTheAppOpenAndOutOfReach_whenTimePasses_thenItRetriesLessAndLessOften() {
     away = true
     coldStart()
-    away = false
 
-    compose.runOnUiThread { leaveAndReturn() }
+    elapse(9)
+    assertThat(tries.get()).isZero()
+    elapse(1)
+    assertThat(tries.get()).isEqualTo(1)
+    elapse(19)
+    assertThat(tries.get()).isEqualTo(1)
+    elapse(1)
+    assertThat(tries.get()).isEqualTo(2)
+    away = false
+    elapse(40)
 
     assertShown(R.string.home_clean_all)
   }
 
   @Test
-  fun givenTheHubOutOfReachAtStart_whenTheNetworkComesBack_thenItReconnects() {
+  fun givenTheAppInTheBackground_whenRetriesFallDue_thenNoneRunsUntilItComesBack() {
     away = true
     coldStart()
+
+    compose.runOnUiThread { session.setForeground(false) }
+    elapse(600)
+    assertThat(tries.get()).isZero()
+    away = false
+    compose.runOnUiThread { session.setForeground(true) }
+
+    assertShown(R.string.home_clean_all)
+    assertThat(tries.get()).isEqualTo(1)
+  }
+
+  @Test
+  fun givenTheOutOfReachScreen_whenTheActivityIsRecreated_thenNoRetryRuns() {
+    away = true
+    coldStart()
+    networkIs(1)
+
+    compose.runOnUiThread { leaveAndReturn() }
+    newActivity()
+    activity.setContent { App(session) }
+    networkIs(1)
+
+    assertThat(tries.get()).isEqualTo(1)
+    assertShown(R.string.unreached_hub)
+  }
+
+  @Test
+  fun givenTheHubOutOfReachAtStart_whenTheNetworkChanges_thenItReconnects() {
+    away = true
+    coldStart()
+    networkIs(7)
+    assertThat(tries.get()).isEqualTo(1)
     away = false
 
-    compose.runOnUiThread {
-      val connectivity = activity.getSystemService(ConnectivityManager::class.java)
-      shadowOf(connectivity).networkCallbacks.forEach {
-        it.onAvailable(ShadowNetwork.newInstance(7))
-      }
-    }
+    networkIs(8)
 
     assertShown(R.string.home_clean_all)
   }
@@ -232,16 +385,31 @@ class UnreachedHubTest : AppTest() {
   }
 
   @Test
-  fun givenTheFormOpenedFromOutOfReach_whenTheAppComesBack_thenTheFormStays() {
+  fun givenTheFormOpenedFromOutOfReach_whenRetriesFallDue_thenTheFormStaysUntilItCloses() {
     away = true
     coldStart()
     text(R.string.unreached_change).performClick()
     away = false
 
+    elapse(600)
     compose.runOnUiThread { leaveAndReturn() }
 
     assertShown(R.string.pairing_url)
-    assertThat(shown().device).isNull()
+    assertThat(tries.get()).isZero()
+    text(R.string.cancel).performClick()
+    assertShown(R.string.home_clean_all)
+  }
+
+  @Test
+  fun givenTheFormOpenedFromOutOfReach_whenTheNetworkChanges_thenNoRetryRuns() {
+    away = true
+    coldStart()
+    text(R.string.unreached_change).performClick()
+
+    networkIs(5)
+
+    assertThat(tries.get()).isZero()
+    assertShown(R.string.pairing_url)
   }
 
   @Test
@@ -271,5 +439,27 @@ class UnreachedHubTest : AppTest() {
     assertShown("Stuck")
     assertShown(R.string.unreached_hub)
     text(R.string.retry).assertIsDisplayed()
+  }
+
+  @Test
+  fun givenAnAlertCardOutOfReach_whenRetryReachesTheHub_thenTheRingShowsWhereItWas() {
+    away = true
+    coldStart(
+        AlertTap(FakeHub.ECOVACS, "job-1", "alert-1", "Robot needs help", "Stuck", 1766316000)
+    )
+    assertShown(R.string.alert_out_of_reach)
+    away = false
+
+    text(R.string.retry).performClick()
+
+    assertShown(R.string.map_hint_rooms)
+    assertGone(R.string.alert_out_of_reach)
+    settle()
+    assertThat(
+            compose
+                .onAllNodes(hasText("Red ring: where it was at", substring = true))
+                .fetchSemanticsNodes()
+        )
+        .isNotEmpty()
   }
 }
