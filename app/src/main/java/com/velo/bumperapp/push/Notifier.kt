@@ -89,7 +89,7 @@ object Notifier {
         PendingIntent.getActivity(
             context,
             "$tag/$id".hashCode(),
-            tap.into(Intent(context, MainActivity::class.java), tag, id)
+            tap.into(Intent(context, MainActivity::class.java), tag, id, AlertTap.secret(context))
                 .addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or

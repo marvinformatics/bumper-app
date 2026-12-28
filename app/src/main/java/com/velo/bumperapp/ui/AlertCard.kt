@@ -5,9 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
@@ -17,23 +19,29 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.map.PointMm
 import com.velo.bumperapp.model.Device
-import com.velo.bumperapp.push.AlertPictureCache
 import java.util.Date
 
 /** The tapped notification, above every screen until closed, with what the app found about it. */
 @Composable
-internal fun AlertCard(alert: AlertUi, state: UiState, onDismiss: () -> Unit) {
+internal fun AlertCard(
+    alert: AlertUi,
+    state: UiState,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    beside: Dp? = null,
+) {
   val context = LocalContext.current
   val tap = alert.tap
   val shownOnMap = alert.found == AlertFound.SHOWN && state.device?.did == alert.spot?.robot
@@ -62,15 +70,9 @@ internal fun AlertCard(alert: AlertUi, state: UiState, onDismiss: () -> Unit) {
       else -> {}
     }
   }
-  val saved =
-      remember(tap.alert, alert.found) {
-        tap.alert
-            ?.takeIf { alert.found == AlertFound.OUT_OF_REACH || alert.kept }
-            ?.let { runCatching { AlertPictureCache(context).load(it) }.getOrNull() }
-            ?.asImageBitmap()
-      }
+  val saved = alert.picture?.takeIf { alert.found != AlertFound.SHOWN }
   Card(
-      modifier = Modifier.fillMaxWidth().padding(8.dp).testTag(ALERT_CARD_TAG),
+      modifier = modifier.fillMaxWidth().padding(8.dp).testTag(ALERT_CARD_TAG),
       colors =
           CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
   ) {
@@ -81,22 +83,39 @@ internal fun AlertCard(alert: AlertUi, state: UiState, onDismiss: () -> Unit) {
                 ?: tap.title,
             style = MaterialTheme.typography.titleSmall,
         )
-        if (tap.text.isNotEmpty()) Text(tap.text, style = MaterialTheme.typography.bodyMedium)
+        if (tap.text.isNotEmpty()) {
+          Text(
+              tap.text,
+              style = MaterialTheme.typography.bodyMedium,
+              maxLines = TEXT_LINES,
+              overflow = TextOverflow.Ellipsis,
+          )
+        }
         notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (beside == null) {
+          saved?.let {
+            Picture(
+                it,
+                Modifier.padding(top = 4.dp)
+                    .weight(1f, fill = false)
+                    .align(Alignment.CenterHorizontally)
+                    .widthIn(max = PICTURE_MAX_DP.dp)
+                    .aspectRatio(1f, matchHeightConstraintsFirst = true),
+            )
+          }
+        }
       }
-      saved?.let {
-        Image(
-            it,
-            stringResource(R.string.alert_saved_picture),
-            Modifier.padding(top = 8.dp).size(PICTURE_DP.dp).align(Alignment.Top),
-        )
-      }
+      if (beside != null) saved?.let { Picture(it, Modifier.padding(top = 12.dp).size(beside)) }
       IconButton(onClick = onDismiss) {
         Icon(Icons.Filled.Close, stringResource(R.string.alert_dismiss))
       }
     }
   }
 }
+
+@Composable
+private fun Picture(image: ImageBitmap, modifier: Modifier) =
+    Image(image, stringResource(R.string.alert_saved_picture), modifier)
 
 /** Where the robot was at the tapped alert, when it is on the map shown now. */
 internal fun UiState.alertSpot(): PointMm? =
@@ -112,4 +131,7 @@ internal fun AlertUi.opensMap(device: Device?) =
     tap.alert != null && !kept && device?.did == tap.robot && device?.can(Device.MAP) == true
 
 internal const val ALERT_CARD_TAG = "alert-card"
-private const val PICTURE_DP = 96
+private const val PICTURE_MAX_DP = 480
+private const val TEXT_LINES = 4
+
+internal const val ALERT_CARD_SHARE = 0.75f

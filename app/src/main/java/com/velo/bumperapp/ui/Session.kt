@@ -1,7 +1,9 @@
 package com.velo.bumperapp.ui
 
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.velo.bumperapp.R
 import com.velo.bumperapp.bumper.BumperException
 import com.velo.bumperapp.bumper.BumperException.Reason
@@ -85,6 +87,7 @@ data class AlertUi(
     val opened: Int,
     val spot: AlertSnapshot? = null,
     val kept: Boolean = false,
+    val picture: ImageBitmap? = null,
 )
 
 /** A hub or server just connected to, not chosen until one of its robots is selected. */
@@ -141,6 +144,8 @@ interface SessionStore : LocalRoomNames {
   fun rememberRobots(devices: List<Device>) {}
 
   fun robotName(id: String): String? = null
+
+  fun keptPicture(alert: String): Bitmap? = null
 }
 
 /**
@@ -155,6 +160,7 @@ class Session(
     private val render: suspend (RobotMap) -> MapUi?,
 ) {
   private var tokenUnreadable = false
+  private var taps = 0
   private val _state = MutableStateFlow(UiState(link = saved(), lanUrl = store.lanUrl))
   val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -299,11 +305,23 @@ class Session(
             tap,
             device?.label ?: tap.robot?.let(store::robotName),
             if (id != null && hub != null) AlertFound.LOADING else AlertFound.NONE,
-            (current.alert?.opened ?: 0) + 1,
+            ++taps,
             kept = kept,
         )
     if (switching && !kept) select(device, alert) else _state.update { it.copy(alert = alert) }
+    if (id != null) loadPicture(id, alert.opened)
     if (id != null && hub != null) readAlert(hub, id, alert)
+  }
+
+  private fun loadPicture(id: String, opened: Int) {
+    scope.launch {
+      val picture =
+          withContext(io) { runCatching { store.keptPicture(id) }.getOrNull() } ?: return@launch
+      _state.update { s ->
+        val shown = s.alert?.takeIf { it.opened == opened } ?: return@update s
+        s.copy(alert = shown.copy(picture = picture.asImageBitmap()))
+      }
+    }
   }
 
   fun dismissAlert() = _state.update { it.copy(alert = null) }

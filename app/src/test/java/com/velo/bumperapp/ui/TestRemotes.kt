@@ -13,8 +13,10 @@ import com.velo.bumperapp.model.LanLogin
 import com.velo.bumperapp.model.Link
 import com.velo.bumperapp.model.Phone
 import com.velo.bumperapp.model.Server
+import com.velo.bumperapp.push.AlertPictureCache
 import com.velo.bumperapp.push.AlertSnapshot
 import com.velo.bumperapp.robot.Remote
+import org.robolectric.RuntimeEnvironment
 
 /** A map image for JVM tests, which can't make a real one. */
 object BlankImage : ImageBitmap {
@@ -65,6 +67,11 @@ open class MemoryStore(
   override fun rememberRobots(devices: List<Device>) {
     robots = devices
   }
+
+  override fun robotName(id: String) = robots.find { it.did == id }?.label
+
+  override fun keptPicture(alert: String) =
+      AlertPictureCache(RuntimeEnvironment.getApplication()).load(alert)
 }
 
 /** A [Remote] that reaches only Bumper robots, the way the tests built them before the hub. */

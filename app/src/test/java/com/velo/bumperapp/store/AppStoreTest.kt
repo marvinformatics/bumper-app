@@ -6,6 +6,8 @@ import com.velo.bumperapp.R
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.Server
+import com.velo.bumperapp.push.AlertImage
+import com.velo.bumperapp.push.AlertPictureCache
 import com.velo.bumperapp.push.KnownRobot
 import com.velo.bumperapp.ui.AppTestRunner
 import com.velo.bumperapp.ui.BumperRemote
@@ -43,6 +45,40 @@ class AppStoreTest {
   private fun paired() {
     AppStore(app, FakeCipher()).hub = link
     AppStore(app, FakeCipher()).phoneId = "0123456789abcdef"
+  }
+
+  private val pictures = AlertPictureCache(app)
+
+  private fun keepPicture() = pictures.save("alert-1", AlertImage(2, 2, IntArray(4)))
+
+  @Test
+  fun givenAKeptPicture_whenTheHubMovesToAnotherUrl_thenThePictureStays() {
+    paired()
+    keepPicture()
+
+    AppStore(app, FakeCipher()).hub = link.copy(url = "https://public.example.test")
+
+    assertThat(pictures.load("alert-1")).isNotNull()
+  }
+
+  @Test
+  fun givenAKeptPicture_whenThePhoneIsUnpaired_thenThePictureIsDeleted() {
+    paired()
+    keepPicture()
+
+    AppStore(app, FakeCipher()).hub = null
+
+    assertThat(pictures.load("alert-1")).isNull()
+  }
+
+  @Test
+  fun givenAKeptPicture_whenPairedWithAnotherHub_thenThePictureIsDeleted() {
+    paired()
+    keepPicture()
+
+    AppStore(app, FakeCipher()).hub = HubLink("https://other.example.test", "another-token")
+
+    assertThat(pictures.load("alert-1")).isNull()
   }
 
   @Test

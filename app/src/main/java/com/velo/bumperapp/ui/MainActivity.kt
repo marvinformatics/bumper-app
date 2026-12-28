@@ -11,8 +11,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -46,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velo.bumperapp.BumperApp
@@ -62,14 +65,15 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     if (savedInstanceState == null) askToNotify()
-    AlertTap.launched(intent, savedInstanceState != null)?.let(viewModel.session::openAlert)
+    AlertTap.launched(intent, savedInstanceState != null, AlertTap.secret(this))
+        ?.let(viewModel.session::openAlert)
     setContent { BumperTheme { App(viewModel.session) } }
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    AlertTap.launched(intent, false)?.let(viewModel.session::openAlert)
+    AlertTap.launched(intent, false, AlertTap.secret(this))?.let(viewModel.session::openAlert)
   }
 
   private fun askToNotify() {
@@ -84,6 +88,8 @@ class MainActivity : ComponentActivity() {
     requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
   }
 }
+
+private val CARD_FRAME = 40.dp
 
 private enum class Tab(val icon: ImageVector, val label: Int) {
   HOME(Icons.Filled.Home, R.string.tab_home),
@@ -187,17 +193,24 @@ internal fun App(session: Session) {
         }
       },
   ) { padding ->
-    Column(Modifier.padding(padding).fillMaxSize()) {
-      alert?.let { AlertCard(it, state, session::dismissAlert) }
-      val modifier = Modifier.weight(1f)
-      if (device == null || state.editingConnection) {
-        ConnectionScreen(state, session, modifier)
-      } else {
-        key(device.did) {
-          when (shown) {
-            Tab.HOME -> HomeScreen(state, session, modifier)
-            Tab.MAP -> MapScreen(state, session, modifier)
-            Tab.SETTINGS -> SettingsScreen(state, session, modifier)
+    BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+      val cap = maxHeight * ALERT_CARD_SHARE
+      val wide = maxWidth > maxHeight
+      Column(Modifier.fillMaxSize()) {
+        val beside = (cap - CARD_FRAME).takeIf { wide }
+        alert?.let {
+          AlertCard(it, state, session::dismissAlert, Modifier.heightIn(max = cap), beside)
+        }
+        val modifier = Modifier.weight(1f)
+        if (device == null || state.editingConnection) {
+          ConnectionScreen(state, session, modifier)
+        } else {
+          key(device.did) {
+            when (shown) {
+              Tab.HOME -> HomeScreen(state, session, modifier)
+              Tab.MAP -> MapScreen(state, session, modifier)
+              Tab.SETTINGS -> SettingsScreen(state, session, modifier)
+            }
           }
         }
       }

@@ -8,8 +8,10 @@ import androidx.core.content.edit
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.HubLink
 import com.velo.bumperapp.model.Server
+import com.velo.bumperapp.push.AlertPictureCache
 import com.velo.bumperapp.push.KnownRobot
 import com.velo.bumperapp.ui.SessionStore
+import java.security.MessageDigest
 import java.security.UnrecoverableKeyException
 import javax.crypto.AEADBadTagException
 
@@ -17,6 +19,7 @@ import javax.crypto.AEADBadTagException
 class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCipher()) :
     SessionStore {
   private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+  private val pictures = AlertPictureCache(context)
 
   override var server: Server?
     get() =
@@ -51,7 +54,10 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
       val sealed = value?.let {
         Base64.encodeToString(cipher.seal(it.token.toByteArray()), Base64.NO_WRAP)
       }
+      val pairing = value?.token?.let(::digest)
+      if (pairing == null || pairing != prefs.getString(PICTURES_FOR, null)) pictures.clear()
       prefs.edit {
+        if (pairing == null) remove(PICTURES_FOR) else putString(PICTURES_FOR, pairing)
         if (value == null || sealed == null) {
           remove(HUB_URL)
           remove(HUB_TOKEN)
@@ -115,12 +121,19 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
 
   override fun robotName(id: String) = knownRobot(id)?.name
 
+  override fun keptPicture(alert: String) = pictures.load(alert)
+
   fun knownRobot(id: String): KnownRobot? {
     val name = prefs.getString("$ROBOT$id.name", null) ?: return null
     return KnownRobot(name, prefs.getString("$ROBOT$id.kind", null) ?: Device.ECOVACS)
   }
 
   private fun roomKey(mid: String, mssid: String) = "$ROOM$mid.$mssid"
+
+  private fun digest(token: String) =
+      MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") {
+        "%02x".format(it)
+      }
 
   private companion object {
     const val FILE = "bumper"
@@ -132,6 +145,7 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
     const val HUB_TOKEN = "hub.token"
     const val LAN_URL = "hub.lan"
     const val PHONE_ID = "hub.phone"
+    const val PICTURES_FOR = "hub.pictures"
     const val ROOM = "room."
     const val ROBOT = "robot."
   }

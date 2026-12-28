@@ -23,6 +23,10 @@ class AlertPictureCache(context: Context) {
         .forEach { it.delete() }
   }
 
+  fun clear() {
+    folder.listFiles().orEmpty().forEach { it.delete() }
+  }
+
   fun load(alert: String): Bitmap? =
       file(alert)
           .takeIf { name.matches(alert) && it.isFile }
