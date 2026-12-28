@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
@@ -30,7 +32,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.velo.bumperapp.R
 import com.velo.bumperapp.map.PointMm
-import com.velo.bumperapp.model.Device
 import java.util.Date
 
 /** The tapped notification, above every screen until closed, with what the app found about it. */
@@ -76,38 +77,43 @@ internal fun AlertCard(
       colors =
           CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
   ) {
-    Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 8.dp)) {
-      Column(Modifier.weight(1f).padding(top = 8.dp), Arrangement.spacedBy(4.dp)) {
-        Text(
-            alert.robotName?.let { stringResource(R.string.alert_from, it, tap.title) }
-                ?: tap.title,
-            style = MaterialTheme.typography.titleSmall,
-        )
-        if (tap.text.isNotEmpty()) {
+    Column(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 8.dp)) {
+      Row {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp),
+            Arrangement.spacedBy(4.dp),
+        ) {
           Text(
-              tap.text,
-              style = MaterialTheme.typography.bodyMedium,
-              maxLines = TEXT_LINES,
-              overflow = TextOverflow.Ellipsis,
+              alert.robotName?.let { stringResource(R.string.alert_from, it, tap.title) }
+                  ?: tap.title,
+              style = MaterialTheme.typography.titleSmall,
           )
-        }
-        notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-        if (beside == null) {
-          saved?.let {
-            Picture(
-                it,
-                Modifier.padding(top = 4.dp)
-                    .weight(1f, fill = false)
-                    .align(Alignment.CenterHorizontally)
-                    .widthIn(max = PICTURE_MAX_DP.dp)
-                    .aspectRatio(1f, matchHeightConstraintsFirst = true),
+          if (tap.text.isNotEmpty()) {
+            Text(
+                tap.text,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = TEXT_LINES,
+                overflow = TextOverflow.Ellipsis,
             )
           }
+          notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+        if (beside != null) saved?.let { Picture(it, Modifier.padding(top = 12.dp).size(beside)) }
+        IconButton(onClick = onDismiss) {
+          Icon(Icons.Filled.Close, stringResource(R.string.alert_dismiss))
         }
       }
-      if (beside != null) saved?.let { Picture(it, Modifier.padding(top = 12.dp).size(beside)) }
-      IconButton(onClick = onDismiss) {
-        Icon(Icons.Filled.Close, stringResource(R.string.alert_dismiss))
+      if (beside == null) {
+        saved?.let {
+          Picture(
+              it,
+              Modifier.padding(top = 4.dp, end = 12.dp)
+                  .weight(1f, fill = false)
+                  .align(Alignment.CenterHorizontally)
+                  .widthIn(max = PICTURE_MAX_DP.dp)
+                  .aspectRatio(1f, matchHeightConstraintsFirst = true),
+          )
+        }
       }
     }
   }
@@ -126,12 +132,9 @@ internal fun UiState.alertSpot(): PointMm? =
         ?.positions
         ?.robot
 
-/** Where a tap opens: the map when there is a spot to show on it, else home. */
-internal fun AlertUi.opensMap(device: Device?) =
-    tap.alert != null && !kept && device?.did == tap.robot && device?.can(Device.MAP) == true
-
 internal const val ALERT_CARD_TAG = "alert-card"
 private const val PICTURE_MAX_DP = 480
 private const val TEXT_LINES = 4
 
 internal const val ALERT_CARD_SHARE = 0.75f
+internal const val ALERT_CARD_SHARE_BESIDE_MAP = 0.4f

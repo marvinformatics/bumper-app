@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -91,6 +92,8 @@ class MainActivity : ComponentActivity() {
 
 private val CARD_FRAME = 40.dp
 
+internal const val APP_CONTENT_TAG = "app-content"
+
 private enum class Tab(val icon: ImageVector, val label: Int) {
   HOME(Icons.Filled.Home, R.string.tab_home),
   MAP(Icons.Filled.Place, R.string.tab_map),
@@ -128,13 +131,10 @@ internal fun App(session: Session) {
   val shown = tab.takeIf { it in tabs } ?: Tab.HOME
   LaunchedEffect(device?.did) { if (device != null) tab = shown }
   val alert = state.alert
-  var opened by rememberSaveable { mutableStateOf("") }
-  LaunchedEffect(alert?.opened, device?.did) {
-    val now = "${alert?.opened}/${device?.did}"
-    if (alert != null && device?.did == alert.tap.robot && now != opened) {
-      opened = now
-      tab = if (alert.opensMap(device)) Tab.MAP else Tab.HOME
-    }
+  LaunchedEffect(state.alertTab) {
+    val open = state.alertTab ?: return@LaunchedEffect
+    tab = if (open == AlertTab.MAP) Tab.MAP else Tab.HOME
+    session.alertTabOpened()
   }
   fun back() =
       AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME, alert != null)
@@ -193,9 +193,10 @@ internal fun App(session: Session) {
         }
       },
   ) { padding ->
-    BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
-      val cap = maxHeight * ALERT_CARD_SHARE
+    BoxWithConstraints(Modifier.padding(padding).fillMaxSize().testTag(APP_CONTENT_TAG)) {
       val wide = maxWidth > maxHeight
+      val liveMap = state.map != null && device != null && !state.editingConnection
+      val cap = maxHeight * if (wide && liveMap) ALERT_CARD_SHARE_BESIDE_MAP else ALERT_CARD_SHARE
       Column(Modifier.fillMaxSize()) {
         val beside = (cap - CARD_FRAME).takeIf { wide }
         alert?.let {

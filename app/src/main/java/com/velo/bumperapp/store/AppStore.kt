@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.util.Base64
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import com.velo.bumperapp.model.Device
 import com.velo.bumperapp.model.HubLink
@@ -20,6 +21,7 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
     SessionStore {
   private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
   private val pictures = AlertPictureCache(context)
+  private val notifications = NotificationManagerCompat.from(context)
 
   override var server: Server?
     get() =
@@ -55,7 +57,10 @@ class AppStore(context: Context, private val cipher: TokenCipher = KeystoreCiphe
         Base64.encodeToString(cipher.seal(it.token.toByteArray()), Base64.NO_WRAP)
       }
       val pairing = value?.token?.let(::digest)
-      if (pairing == null || pairing != prefs.getString(PICTURES_FOR, null)) pictures.clear()
+      if (pairing == null || pairing != prefs.getString(PICTURES_FOR, null)) {
+        pictures.clear()
+        notifications.cancelAll()
+      }
       prefs.edit {
         if (pairing == null) remove(PICTURES_FOR) else putString(PICTURES_FOR, pairing)
         if (value == null || sealed == null) {

@@ -83,6 +83,21 @@ class AlertingTest {
   }
 
   @Test
+  fun givenThePhoneUnpairedWhileThePictureIsFetched_whenItArrives_thenItIsNeitherShownNorKept() {
+    var asked = 0
+    Alerting.show(
+        app,
+        stuck(),
+        null,
+        { link.takeIf { asked++ == 0 } },
+        AlertPictures({ HubClient(it, FakeHub()) }, HashMap()),
+    )
+
+    assertThat(shown().picture()).isNull()
+    assertThat(AlertPictureCache(app).load(stuck().alert!!)).isNull()
+  }
+
+  @Test
   fun givenAnUnreachableRobotsPush_whenShown_thenThePictureSaysWhenTheRobotWasThere() {
     show(fixture("unreachable"), FakeHub(alertWith { it.replace(ROBOT_AT, "$KEY 1766315160") }))
 

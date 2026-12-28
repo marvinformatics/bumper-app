@@ -70,6 +70,12 @@ sealed interface Message {
   data class ZonesNotSaved(@param:StringRes val text: Int) : Message
 }
 
+/** The tab a tap opens, once. */
+enum class AlertTab {
+  HOME,
+  MAP,
+}
+
 /** How much of a tapped alert's position the app found. */
 enum class AlertFound {
   NONE,
@@ -121,6 +127,7 @@ data class UiState(
     val loginsUsed: Int = 0,
     val message: Message? = null,
     val alert: AlertUi? = null,
+    val alertTab: AlertTab? = null,
 ) {
   val server: Server?
     get() = ((candidate?.link ?: link) as? Link.Bumper)?.server
@@ -308,7 +315,11 @@ class Session(
             ++taps,
             kept = kept,
         )
-    if (switching && !kept) select(device, alert) else _state.update { it.copy(alert = alert) }
+    if (switching && !kept) {
+      select(device, alert)
+    } else {
+      _state.update { it.copy(alert = alert, alertTab = tabFor(alert, it.device) ?: it.alertTab) }
+    }
     if (id != null) loadPicture(id, alert.opened)
     if (id != null && hub != null) readAlert(hub, id, alert)
   }
@@ -325,6 +336,15 @@ class Session(
   }
 
   fun dismissAlert() = _state.update { it.copy(alert = null) }
+
+  fun alertTabOpened() = _state.update { it.copy(alertTab = null) }
+
+  private fun tabFor(alert: AlertUi, device: Device?): AlertTab? =
+      when {
+        alert.kept || device == null || device.did != alert.tap.robot -> null
+        alert.tap.alert != null && device.can(Device.MAP) -> AlertTab.MAP
+        else -> AlertTab.HOME
+      }
 
   private fun readAlert(hub: HubLink, id: String, alert: AlertUi) {
     scope.launch {
@@ -378,6 +398,7 @@ class Session(
           lanUrl = it.lanUrl,
           message = it.message,
           alert = alert,
+          alertTab = alert?.let { a -> tabFor(a, device) },
       )
     }
     restartPolling()
