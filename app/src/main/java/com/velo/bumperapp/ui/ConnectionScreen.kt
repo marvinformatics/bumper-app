@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -54,7 +55,9 @@ fun ConnectionScreen(state: UiState, session: Session, modifier: Modifier = Modi
       )
     }
 
-    val devices = state.candidate?.devices ?: state.devices.takeIf { state.link != null }
+    val devices =
+        state.candidate?.devices
+            ?: state.devices.takeIf { state.link != null && state.unreached == null }
     if (devices != null && !state.connecting) {
       Text(stringResource(R.string.connection_robots), style = MaterialTheme.typography.titleMedium)
       if (devices.isEmpty()) Text(stringResource(R.string.connection_no_robots))
@@ -78,6 +81,42 @@ fun ConnectionScreen(state: UiState, session: Session, modifier: Modifier = Modi
             modifier = Modifier.clickable { session.select(device) },
         )
       }
+    }
+  }
+}
+
+/** A stored hub or Bumper server that didn't answer: the pairing stays, with a retry. */
+@Composable
+fun UnreachedScreen(state: UiState, unreached: Unreached, session: Session, modifier: Modifier) {
+  val context = LocalContext.current
+  val hub = state.link !is Link.Bumper
+  Column(
+      modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text(
+        stringResource(if (hub) R.string.unreached_hub else R.string.unreached_server),
+        style = MaterialTheme.typography.titleLarge,
+    )
+    Text(
+        stringResource(if (hub) R.string.unreached_hub_detail else R.string.unreached_server_detail)
+    )
+    Text(
+        Labels.of(context, unreached.reason),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Button(enabled = !state.connecting, onClick = session::retry) {
+        Text(stringResource(R.string.retry))
+      }
+      TextButton(onClick = { session.editConnection(true) }) {
+        Text(stringResource(R.string.unreached_change))
+      }
+      if (state.connecting) CircularProgressIndicator()
     }
   }
 }
@@ -202,7 +241,7 @@ private fun Actions(
     Button(enabled = enabled && !state.connecting, onClick = onConnect) {
       Text(stringResource(connect))
     }
-    if (state.device != null) {
+    if (state.configured) {
       TextButton(onClick = { session.editConnection(false) }) {
         Text(stringResource(R.string.cancel))
       }

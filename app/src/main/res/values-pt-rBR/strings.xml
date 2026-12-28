@@ -288,4 +288,9 @@
     <string name="alert_kept">Salve ou descarte as mudanças nas zonas proibidas e depois escolha %1$s para ver.</string>
     <string name="alert_unknown">O hub não lista mais este robô.</string>
     <string name="alert_from">%1$s · %2$s</string>
+    <string name="unreached_hub">Não foi possível acessar o hub</string>
+    <string name="unreached_hub_detail">Este celular continua pareado. O hub pode responder só na rede de casa: conecte-se a ela ou veja se o hub está ligado. O app tenta de novo quando você volta a ele ou a rede muda.</string>
+    <string name="unreached_server">Não foi possível acessar o servidor Bumper</string>
+    <string name="unreached_server_detail">O login do Bumper continua guardado. O servidor pode responder só na rede de casa: conecte-se a ela ou veja se o servidor está ligado. O app tenta de novo quando você volta a ele ou a rede muda.</string>
+    <string name="unreached_change">Mudar a conexão</string>
 </resources>

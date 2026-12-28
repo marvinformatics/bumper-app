@@ -96,6 +96,9 @@ data class AlertUi(
     val picture: ImageBitmap? = null,
 )
 
+/** A stored hub or server that didn't answer; [robot] is the saved robot's name. */
+data class Unreached(val robot: String?, val reason: BumperException.Reason)
+
 /** A hub or server just connected to, not chosen until one of its robots is selected. */
 data class Candidate(val link: Link, val devices: List<Device>)
 
@@ -128,7 +131,11 @@ data class UiState(
     val message: Message? = null,
     val alert: AlertUi? = null,
     val alertTab: AlertTab? = null,
+    val unreached: Unreached? = null,
 ) {
+  val configured: Boolean
+    get() = device != null || unreached != null
+
   val server: Server?
     get() = ((candidate?.link ?: link) as? Link.Bumper)?.server
 
@@ -194,17 +201,33 @@ class Session(
     val saved = saved()
     _state.update { it.copy(link = saved) }
     if (tokenUnreadable) fail(Reason.TokenUnreadable)
+    reconnect(saved)
+  }
+
+  /** Tries the stored hub or server again, if it didn't answer. */
+  fun retry() {
+    val current = _state.value
+    if (current.unreached == null || current.connecting || current.editingConnection) return
+    _state.update { it.copy(connecting = true) }
+    reconnect(saved())
+  }
+
+  private fun reconnect(saved: Link?) {
     val did = store.deviceId
-    launchSafely {
-      val link =
-          (saved as? Link.Hub)?.let { followPublicUrl(it.hub) } ?: saved ?: return@launchSafely
-      if (did == null && link !is Link.Hub) return@launchSafely
+    if (saved == null || did == null && saved !is Link.Hub) {
+      _state.update { it.copy(connecting = false) }
+      return
+    }
+    launchSafely(failed = { reason -> unreached(reason, did) }) {
       _state.update { it.copy(connecting = true) }
+      val link = (saved as? Link.Hub)?.let { followPublicUrl(it.hub) } ?: saved
       val devices = listed(link)
       val alert = _state.value.alert
       val wanted = alert?.tap?.robot?.let { id -> devices.find { it.did == id } }
       val device = wanted ?: devices.find { it.did == did }
-      _state.update { it.copy(link = link, devices = devices, connecting = false) }
+      _state.update {
+        it.copy(link = link, devices = devices, connecting = false, unreached = null)
+      }
       if (device == null) {
         _state.update { it.copy(editingConnection = true, candidate = Candidate(link, devices)) }
       } else {
@@ -272,7 +295,7 @@ class Session(
     store.server = null
     store.deviceId = null
     val link = Link.Hub(hub)
-    _state.update { it.copy(link = link, lanUrl = login.url) }
+    _state.update { it.copy(link = link, lanUrl = login.url, unreached = null) }
     val devices = listed(link)
     _state.update { it.copy(candidate = Candidate(link, devices), connecting = false) }
     uploadCurrentMapsRoomNames(hub, devices)
@@ -407,6 +430,7 @@ class Session(
 
   fun setForeground(value: Boolean) {
     foreground = value
+    if (value) retry()
     restartPolling()
   }
 
@@ -734,20 +758,21 @@ class Session(
 
   private fun launchForRobot(block: suspend () -> Unit) {
     val job = robotJob ?: return
-    launchSafely(job, block)
+    launchSafely(job, block = block)
   }
 
   private fun launchSafely(
       context: CoroutineContext = EmptyCoroutineContext,
+      failed: (Reason) -> Unit = ::fail,
       block: suspend () -> Unit,
   ) =
       scope.launch(context) {
         try {
           block()
         } catch (e: BumperException) {
-          if (!unpaired(e.reason) && stillRunning()) fail(e.reason)
+          if (!unpaired(e.reason) && stillRunning()) failed(e.reason)
         } catch (e: IllegalArgumentException) {
-          if (stillRunning()) fail(BumperException.Reason.BadResponse(e.message.orEmpty()))
+          if (stillRunning()) failed(Reason.BadResponse(e.message.orEmpty()))
         }
       }
 
@@ -771,6 +796,12 @@ class Session(
 
   private fun fail(reason: BumperException.Reason) = _state.update {
     it.copy(connecting = false, message = Message.Failure(reason))
+  }
+
+  private fun unreached(reason: Reason, did: String?) {
+    if (reason == Reason.Unauthorized) return fail(reason)
+    val robot = did?.let(store::robotName)
+    _state.update { it.copy(connecting = false, unreached = Unreached(robot, reason)) }
   }
 
   private companion object {

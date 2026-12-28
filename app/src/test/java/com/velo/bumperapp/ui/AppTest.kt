@@ -60,6 +60,10 @@ abstract class AppTest {
     activity = next.get()
   }
 
+  protected fun leaveAndReturn() {
+    controller?.pause()?.stop()?.start()?.resume()
+  }
+
   protected open fun store() = MemoryStore(Server("http://bumper.test"), FakeBumper.DEVICE.did)
 
   protected open fun remote(store: MemoryStore): Remote =
