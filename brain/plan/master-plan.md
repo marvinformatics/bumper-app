@@ -65,7 +65,7 @@ only API, installed on the phone through Obtainium
 | Pre-release `v0.1.0-rc.4` with the robot switch, the App section in Settings and the pairing fix ([decision](../decisions/rc4-robot-switch.md)) | done 2026-12-24: published as a pre-release on the owner's "Publish now (Recommended)", 400 app tests passing and `main` green; tag at `32ba8ce`, versionCode 10004, same EC signing certificate as rc.1 to rc.3; not yet confirmed installed on the owner's phone | [#34](https://github.com/marvinformatics/bumper-app/pull/34) |
 | Pre-release `v0.1.0-rc.5` with the "stopped answering" alert with map and time, error alerts that stay while the robot is stuck, the position's time on alert pictures, and names for the ROIDMI's 25 fault codes ([decision](../decisions/rc5-silent-robot.md)) | done 2026-12-26: published as a pre-release on the owner's "Publicar agora (Recommended)", from `3931b64`, versionCode 10005, same EC signing key as rc.4, checks passed; the hub runs `a5784c0`, with all the hub code rc.5 needs; not yet installed on the owner's phone | [#41](https://github.com/marvinformatics/bumper-app/pull/41) |
 | Pre-release `v0.1.0-rc.6`: tapping an alert opens the robot's map with a red ring where it stopped ([decision](../decisions/rc6-alert-tap.md)) | approved 2026-12-28 on the owner's "Publicar agora (Recommended)" and "Pode liberar", this release only, the OK now used; done 2026-12-28: published from `b1c28b5`, versionCode 10006, the APK's checksum, version and signing certificate checked, found by an Obtainium-style check; not yet confirmed installed or an alert tapped on the owner's phone | [#46](https://github.com/marvinformatics/bumper-app/pull/46) |
-| Pre-release `v0.1.0-rc.7`: a paired phone that cannot reach its hub keeps the pairing, shows its robot's name, says it has no connection and retries by itself ([decision](../decisions/rc7-hub-out-of-reach.md)) | approved 2026-12-28 on the owner's "Publicar agora (Recommended)", this release only, from `61f3b46`; being published, not yet confirmed | [#47](https://github.com/marvinformatics/bumper-app/pull/47) |
+| Pre-release `v0.1.0-rc.7`: a paired phone that cannot reach its hub keeps the pairing, shows its robot's name, says it has no connection and retries by itself ([decision](../decisions/rc7-hub-out-of-reach.md)) | approved 2026-12-28 on the owner's "Publicar agora (Recommended)", this release only, the OK now used; done 2026-12-28: published from `61f3b46`, versionCode 10007, with rc.6's alert tap, the APK's checksum, version and signing certificate checked, found by an Obtainium-style check; not yet confirmed installed, an alert tapped, or the out-of-reach screen seen away from home | [#47](https://github.com/marvinformatics/bumper-app/pull/47) |
 | Map image in every push that needs the owner (stuck, error, anything to step in for), showing where the robot is; both robots, the ROIDMI's error pushes with the map picture since the owner's order 2026-12-24 ([decision](../decisions/robot-location-in-alerts.md)) | merged 2026-12-23 as `33bd76c` after two reviews (an attention push is never dropped or delayed; the position read capped at 5 s, cancellable); hub side deployed 2026-12-23, healthy, the new route answers 401 without a token; the phone side reaches the owner with rc.3 | [#27](https://github.com/marvinformatics/bumper-app/pull/27) |
 | T9 live trail: the path drawn on the app's map during a clean ([decision](../decisions/robot-location-in-alerts.md)) | merged 2026-12-23 as `8f208c6` after two reviews; hub side deployed 2026-12-23: the T9 lists "trace", the endpoint returned the last job's trace in pages, 401 without a token; the phone side ships with rc.3 | [#28](https://github.com/marvinformatics/bumper-app/pull/28) |
 | ROIDMI local stand-in for Xiaomi's cloud in the owner's cluster, fast and secure ([decision](../decisions/roidmi-feasibility.md)) | closed 2026-12-23 as not feasible without opening the robot (a per-device cloud key, no public root); the owner chose "Tudo local, sem mapa", no cloud-login route | |
@@ -99,14 +99,10 @@ only API, installed on the phone through Obtainium
 
 ## Next
 
-1. The owner installs rc.6, published 2026-12-28, through Obtainium and
-   taps an alert to see the robot's map
-   ([decision](../decisions/rc6-alert-tap.md)).
-2. rc.7 published, approved by the owner 2026-12-28, with #47: a paired
-   phone that cannot reach its hub keeps the pairing, shows its robot's
-   name and retries by itself
-   ([decision](../decisions/rc7-hub-out-of-reach.md)); then #47's small
-   review follow-ups and the Map screen's own landscape layout
+1. The owner installs rc.7, published 2026-12-28, through Obtainium, taps
+   an alert to see the robot's map, and sees the out-of-reach screen away
+   from home ([decision](../decisions/rc7-hub-out-of-reach.md)).
+2. #47's small review follow-ups and the Map screen's own landscape layout
    ([alerts](../decisions/alert-tap-opens-robot.md)).
 3. The owner sees the ROIDMI map in the app's Map tab: #36 is merged and on
    the hub; so far the owner has seen it only in an alert picture

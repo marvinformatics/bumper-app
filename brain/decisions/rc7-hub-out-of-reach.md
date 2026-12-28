@@ -5,6 +5,7 @@ updated: 2026-12-28
 sources:
   - owner dialog 2026-12-28 "Publicar agora (Recommended)"
   - https://github.com/marvinformatics/bumper-app/pull/47
+  - https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.7
 ---
 
 # Pre-release v0.1.0-rc.7, where a phone that cannot reach its hub keeps its robot
@@ -37,4 +38,11 @@ Nothing.
 
 ## Applied
 
-Being published; not yet confirmed ([master plan](../plan/master-plan.md)).
+Published 2026-12-28 on the owner's word as the
+[pre-release `v0.1.0-rc.7`](https://github.com/marvinformatics/bumper-app/releases/tag/v0.1.0-rc.7)
+from `61f3b46`, versionCode 10007; it includes rc.6's
+[alert tap](rc6-alert-tap.md). The APK's checksum, version and signing
+certificate were checked, and an Obtainium-style check finds it. The OK is
+used. Not yet confirmed: the owner installing it, tapping an alert, and
+seeing the out-of-reach screen away from home
+([master plan](../plan/master-plan.md)).
