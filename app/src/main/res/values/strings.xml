@@ -289,4 +289,12 @@
     <string name="alert_kept">Save or discard the no-go zone changes, then pick %1$s to see it.</string>
     <string name="alert_unknown">The hub no longer lists this robot.</string>
     <string name="alert_from">%1$s · %2$s</string>
+    <string name="unreached_hub">Can\'t reach the hub</string>
+    <string name="unreached_hub_detail">This phone is still paired. The hub may answer only on your home network: connect to it, or check that the hub is on. The app keeps trying while it is open, less often as time goes on, and right away when the network changes.</string>
+    <string name="unreached_server">Can\'t reach the Bumper server</string>
+    <string name="unreached_server_detail">The Bumper login is kept. The server may answer only on your home network: connect to it, or check that the server is on. The app keeps trying while it is open, less often as time goes on, and right away when the network changes.</string>
+    <string name="unreached_change">Change connection</string>
+    <string name="unreached_connecting_hub">Connecting to the hub…</string>
+    <string name="unreached_connecting_server">Connecting to the Bumper server…</string>
+    <string name="unreached_no_answer">No answer: the connection failed or timed out.</string>
 </resources>

@@ -3,8 +3,12 @@ package com.velo.bumperapp.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -37,6 +41,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -112,6 +117,17 @@ internal fun App(session: Session) {
     session.setForeground(true)
     onStopOrDispose { session.setForeground(false) }
   }
+  DisposableEffect(session) {
+    val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    val back =
+        object : ConnectivityManager.NetworkCallback() {
+          override fun onAvailable(network: Network) = session.networkChanged(network)
+
+          override fun onLost(network: Network) = session.networkChanged(null)
+        }
+    connectivity.registerDefaultNetworkCallback(back, Handler(Looper.getMainLooper()))
+    onDispose { connectivity.unregisterNetworkCallback(back) }
+  }
 
   LaunchedEffect(state.message) {
     val message = state.message ?: return@LaunchedEffect
@@ -137,7 +153,7 @@ internal fun App(session: Session) {
     session.alertTabOpened()
   }
   fun back() =
-      AppBack.of(state.device != null, state.editingConnection, shown == Tab.HOME, alert != null)
+      AppBack.of(state.configured, state.editingConnection, shown == Tab.HOME, alert != null)
   BackHandler(enabled = back() != null) {
     when (back() ?: return@BackHandler) {
       AppBack.CLOSE_ALERT -> session.dismissAlert()
@@ -162,6 +178,7 @@ internal fun App(session: Session) {
               } else {
                 Text(
                     device?.label
+                        ?: state.unreached?.let { it.robot ?: stringResource(R.string.app_name) }
                         ?: stringResource(
                             if (state.link is Link.Bumper) R.string.connection_title
                             else R.string.pairing_title
@@ -203,7 +220,10 @@ internal fun App(session: Session) {
           AlertCard(it, state, session::dismissAlert, Modifier.heightIn(max = cap), beside)
         }
         val modifier = Modifier.weight(1f)
-        if (device == null || state.editingConnection) {
+        val unreached = state.unreached
+        if (device == null && unreached != null && !state.editingConnection) {
+          UnreachedScreen(state, unreached, session, modifier)
+        } else if (device == null || state.editingConnection) {
           ConnectionScreen(state, session, modifier)
         } else {
           key(device.did) {
